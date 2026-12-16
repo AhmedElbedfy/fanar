@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en" data-theme="night">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fanar</title>
+<link id="favicon" rel="icon" type="image/svg+xml" href="icon.svg">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<header id="top">
+  <div class="brand"><img src="icon.svg" alt="" width="30" height="30"><b>Fanar</b></div>
+  <nav id="tabs" aria-label="Maps"></nav>
+  <div id="lamps" role="group" aria-label="Device status"></div>
+  <div id="views" class="seg" role="group" aria-label="View"></div>
+  <label id="find"><span class="i" data-i="search"></span><input id="q" type="search" placeholder="Find a device" aria-label="Find a device" autocomplete="off" spellcheck="false"><kbd>/</kbd></label>
+  <div id="acts"></div>
+</header>
+<main id="main">
+  <section id="stage" aria-label="Network map">
+    <svg id="svg" tabindex="-1">
+      <defs>
+        <pattern id="grid" width="50" height="50" patternUnits="userSpaceOnUse"><path d="M50 0H0V50" class="gridline"/></pattern>
+        <pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0V6" class="hatchline"/></pattern>
+      </defs>
+      <rect id="sea" width="100%" height="100%" fill="url(#grid)"/>
+      <g id="world"><g id="gz"></g><g id="gl"></g><g id="gn"></g><g id="go"></g></g>
+    </svg>
+    <i class="tick tx t1"></i><i class="tick tx t2"></i><i class="tick ty t3"></i><i class="tick ty t4"></i>
+    <div id="banner" role="status" hidden></div>
+    <aside id="tools" aria-label="Drawing tools" hidden></aside>
+    <div id="empty" hidden></div>
+    <div id="zoom"></div>
+    <div id="hint" hidden></div>
+  </section>
+  <section id="table" hidden></section>
+  <aside id="panel" aria-label="Details"></aside>
+</main>
+<div id="wall" hidden></div>
+<dialog id="dlg"></dialog>
+<div id="toast" role="status"></div>
+</body>
+</html>

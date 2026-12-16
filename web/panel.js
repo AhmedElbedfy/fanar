@@ -1,0 +1,286 @@
+// The right-hand panel: what is happening now, one device, or an edit form.
+import { S, h, svg, icon, ICON, KINDS, $, ib, btn, dot, stat, dev, title, tally, ms, pct, span, now, when, clock, many, uid, change, pickSel, one, ups, loops, kindName, monitored, toast, api, STATUS, mapDevs } from './util.js'
+import { reveal, flash, tidy, join, draw } from './map.js'
+
+const el = $('#panel')
+let range = '24h', hist = null, histFor = ''
+
+export function panel() {
+  const { kind } = S.sel, id = one()
+  el.scrollTop = 0
+  if (S.edit && kind === 'dev' && S.sel.ids.size > 1) return el.replaceChildren(...bulk())
+  if (S.edit && kind === 'dev' && dev(id)) return el.replaceChildren(...form(dev(id)))
+  if (S.edit && kind === 'link') { const l = S.cfg.links.find(l => l.id === id); if (l) return el.replaceChildren(...linkForm(l)) }
+  if (S.edit && kind === 'zone') { const z = S.cfg.zones.find(z => z.id === id); if (z) return el.replaceChildren(...zoneForm(z)) }
+  if (kind === 'dev' && dev(id)) { histFor = ''; hist = null; el.replaceChildren(h('div', { id: 'p-live' }), h('div', { id: 'p-chart', class: 'sec' }), h('div', { id: 'p-rest' })); details(); chart(); return }
+  if (S.edit) return el.replaceChildren(...mapForm())
+  el.replaceChildren(...overview())
+}
+
+// Called when states change. Forms are left alone so typing is never lost.
+export function panelLive(ids) {
+  if (S.edit) { const s = $('#p-state'); if (s && one()) s.replaceChildren(stateLine(dev(one()))); return }
+  if (S.sel.kind === 'dev' && one() && dev(one())) { if (!ids || ids.includes(one())) { details(); chart(true) } return }
+  el.replaceChildren(...overview())
+}
+
+const open = id => { pickSel('dev', [id]) }
+const go = id => { const d = dev(id); if (!d) return; if (S.view === 'map') { const m = S.map; reveal(id); if (m !== S.map) S.on.cfg({}); else draw() } pickSel('dev', [id]); if (S.view === 'map') flash(id) }
+export const goTo = go
+
+// ---------- Now ----------
+
+export function headline() {
+  const t = tally(), n = S.cfg.devices.filter(d => monitored(d) && !d.paused).length
+  if (!n) return S.cfg.devices.length ? 'Nothing is being checked yet' : 'No devices yet'
+  if (S.blind) return 'No device answers'
+  if (t.down) return `${t.down} down` + (t.unreach ? `, ${t.unreach} unreachable` : '')
+  if (t.warn) return `All up, ${many(t.warn, 'warning')}`
+  if (t.unknown === n) return 'Checking'
+  return 'Everything is up'
+}
+
+function overview() {
+  const list = S.cfg.devices, n = list.filter(d => monitored(d) && !d.paused).length
+  const bad = list.filter(d => ['down', 'warn'].includes(stat(d))).sort((a, b) => STATUS[stat(a)][1] - STATUS[stat(b)][1] || S.live.get(b.id).since - S.live.get(a.id).since)
+  const cut = new Map()
+  for (const d of list) if (stat(d) === 'unreach') { const w = S.live.get(d.id).why || ''; cut.set(w, (cut.get(w) || 0) + 1) }
+  const out = [h('div', { class: 'sec' }, h('h2', {}, headline()), h('p', { class: 'dim', style: 'margin-top:3px' }, n ? `${many(n, 'device')} checked every ${S.cfg.settings.interval} seconds` : 'Add an IP address to a device to start checking it.'))]
+  if (bad.length) out.push(h('div', { class: 'sec' }, h('h3', {}, 'Needs attention'), h('div', {}, bad.slice(0, 60).map(d => {
+    const l = S.live.get(d.id), s = stat(d)
+    return h('button', { class: 'li s-' + s, type: 'button', onclick: () => go(d.id) }, dot(s), h('span', {}, h('b', { dir: 'auto' }, title(d)), h('span', { class: 'r' }, l.why === 'slow' ? `Slow: ${ms(l.ms)}` : l.why)), h('span', { class: 't' }, span(now() - l.since)))
+  }), [...cut].map(([w, n]) => h('div', { class: 'li' }, dot('unreach'), h('span', {}, h('b', {}, many(n, 'device') + ' unreachable'), h('span', { class: 'r' }, w.replace(/^b/, 'B'))))))))
+  const ev = fold(S.events.slice(-250)).reverse().slice(0, 25)
+  if (ev.length) out.push(h('div', { class: 'sec' }, h('h3', {}, 'Recent changes'), h('div', {}, ev.map(e => {
+    const [s, b, r] = say(e)
+    return h(e.dev && dev(e.dev) && !e.n ? 'button' : 'div', { class: 'li', type: 'button', onclick: e.dev && !e.n && dev(e.dev) ? () => go(e.dev) : null }, dot(s), h('span', {}, h('b', { dir: 'auto' }, b), h('span', { class: 'r' }, r)), h('span', { class: 't', title: when(e.t) }, when(e.t)))
+  }))))
+  return out
+}
+
+// Forty branches behind one dead link are one line, not forty.
+export function fold(list) {
+  const out = []
+  for (const e of list) {
+    const key = e.kind === 'dev' && (e.to === 'unreach' ? 'cut' + e.reason : e.from === 'unreach' && e.to === 'up' ? 'back' : '')
+    if (key) {
+      let hit
+      for (let i = out.length - 1; i >= Math.max(0, out.length - 12); i--) if (out[i].key === key && e.t - out[i].t < 240) { hit = out[i]; break }
+      if (hit) { hit.n = (hit.n || 1) + 1; continue }
+    }
+    out.push({ ...e, key })
+  }
+  return out
+}
+
+// One event as [status, what, detail]
+export function say(e) {
+  if (e.kind === 'start') return ['none', 'Fanar started', '']
+  if (e.kind === 'stop') return ['none', 'Fanar stopped', '']
+  if (e.kind === 'sleep') return ['none', 'This PC was asleep', 'for ' + span(e.dur)]
+  if (e.kind === 'blind') return ['unseen', 'No device answered', 'This PC may have been off the work network']
+  if (e.kind === 'sight') return ['up', 'Devices answered again', 'after ' + span(e.dur)]
+  const name = e.n ? many(e.n, 'device') : (dev(e.dev) && title(dev(e.dev))) || e.name || 'Deleted device'
+  if (e.to === 'down') return ['down', name, 'Down. ' + e.reason]
+  if (e.to === 'unreach') return ['unreach', name, 'Unreachable, ' + e.reason]
+  if (e.to === 'warn') return ['warn', name, e.reason === 'slow' ? 'Slow' : e.reason]
+  if (e.to === 'paused') return ['paused', name, 'Paused']
+  if (e.from === 'down') return ['up', name, 'Back up after ' + span(e.dur)]
+  if (e.from === 'unreach') return ['up', name, 'Reachable again']
+  return ['up', name, 'Back to normal']
+}
+
+// ---------- One device ----------
+
+function stateLine(d) {
+  const s = stat(d), l = S.live.get(d.id)
+  return h('div', { class: 'state s-' + s }, dot(s), STATUS[s][0], s !== 'none' && s !== 'unknown' && l ? h('span', { class: 't' }, `for ${span(now() - l.since)}`) : '')
+}
+
+function details() {
+  const d = dev(one()), l = S.live.get(d.id) || {}, s = stat(d), box = $('#p-live')
+  if (!box) return
+  const web = d.http || (d.addr ? 'https://' + d.addr : '')
+  box.replaceChildren(h('div', { class: 'sec' },
+    h('div', { class: 'head' }, h('div', {}, h('h2', { dir: 'auto' }, title(d)), h('p', { class: 'dim' }, kindName(d.type), d.addr ? [', ', h('button', { class: 'lk', type: 'button', title: 'Copy', onclick: () => navigator.clipboard.writeText(d.addr).then(() => toast('Copied ' + d.addr)) }, d.addr)] : '')), h('span', { class: 'x' }, ib('x', 'Close', () => pickSel('', [])))),
+    stateLine(d),
+    l.why && ['down', 'unreach', 'warn'].includes(s) && l.why !== 'slow' ? h('p', { class: 'dim', style: 'margin-top:2px' }, l.why.replace(/^b/, 'B')) : '',
+    s === 'none' ? h('p', { class: 'dim', style: 'margin-top:2px' }, 'It has no IP address, so it is only drawn.') : '',
+    h('div', { class: 'row', style: 'margin-top:13px' }, btn('Edit', () => S.on.edit(true), '', 'pencil'),
+      monitored(d) && !d.paused && btn('Check now', () => api('POST', 'check', { ids: [d.id] }).then(() => toast('Checking ' + title(d)))),
+      web && h('a', { class: 'btn', href: web, target: '_blank', rel: 'noreferrer' }, 'Open page')),
+    l.parts?.length ? h('div', { style: 'margin-top:13px' }, l.parts.map(p => h('div', { class: 'part' + (p.ok ? '' : ' bad') }, dot(p.ok ? 'up' : 'down'), p.n, h('span', { class: 'r' }, p.ok ? [ms(p.ms), p.note ? ', ' + p.note : ''] : p.note)))) : ''))
+  $('#p-chart').hidden = s === 'none'
+  const up = ups(d.id), dn = S.cfg.links.filter(x => x.dep && x.a === d.id).map(x => dev(x.b)), peer = S.cfg.links.filter(x => !x.dep && (x.a === d.id || x.b === d.id)).map(x => dev(x.a === d.id ? x.b : x.a))
+  const rows = [...up.map(x => [x, 'upstream']), ...peer.map(x => [x, 'same level']), ...dn.map(x => [x, 'behind it'])]
+  const ev = S.events.filter(e => e.dev === d.id).slice(-12).reverse()
+  $('#p-rest').replaceChildren(
+    ...(rows.length ? [h('div', { class: 'sec' }, h('h3', {}, 'Connected to'), h('div', {}, rows.slice(0, 40).map(([x, r]) => h('div', { class: 'conn' }, dot(stat(x)), h('button', { class: 'lk', type: 'button', dir: 'auto', onclick: () => go(x.id) }, title(x)), h('span', { class: 'r' }, r))), rows.length > 40 ? h('p', { class: 'dim' }, `and ${rows.length - 40} more`) : ''))] : []),
+    ...(d.notes ? [h('div', { class: 'sec' }, h('h3', {}, 'Notes'), h('p', { dir: 'auto', style: 'white-space:pre-wrap' }, d.notes))] : []),
+    ...(ev.length ? [h('div', { class: 'sec' }, h('h3', {}, 'History'), h('div', {}, ev.map(e => { const [s, , r] = say(e); return h('div', { class: 'li' }, dot(s), h('span', {}, r), h('span', { class: 't' }, when(e.t))) })))] : []))
+}
+
+async function chart(soft) {
+  const box = $('#p-chart'), id = one()
+  if (!box || box.hidden) return
+  if (soft && hist && histFor === id + range && now() - hist.got < (range === '2h' ? 5 : 60)) return
+  const key = id + range
+  if (soft && histFor === 'wait' + key) return
+  histFor = 'wait' + key
+  let v
+  try { v = await api('GET', `history?id=${id}&range=${range}`) } catch { return }
+  if (one() !== id || S.edit || histFor !== 'wait' + key) return
+  histFor = key; hist = v; v.got = now()
+  const st = v.stats, hover = box.querySelector('.plot:hover')
+  if (soft && hover) return
+  box.replaceChildren(
+    h('h3', {}, 'Uptime'), h('div', { class: 'trio' }, [['Last 24 hours', st.up24], ['Last 7 days', st.up7], ['Last 30 days', st.up30]].map(([t, n]) => h('div', {}, h('b', {}, pct(n) || 'No data'), h('span', {}, t)))),
+    st.loss24 > 0 ? h('p', { class: 'dim', style: 'font-size:12.5px;margin-top:5px' }, `${pct(st.loss24)} of checks missed in 24 hours`) : '',
+    h('div', { style: 'display:flex;justify-content:space-between;align-items:center;margin-top:15px' }, h('h3', {}, 'Latency'), h('div', { class: 'seg' }, [['2h', '2 h'], ['24h', '24 h'], ['7d', '7 d']].map(([r, t]) => h('button', { type: 'button', 'aria-pressed': String(r === range), onclick: () => { range = r; chart() } }, t)))),
+    plot(v))
+}
+
+function plot(v) {
+  const W = 286, H = 118, L = 34, B = 16, T = 8, len = { '2h': 7200, '24h': 86400, '7d': 604800 }[range], t1 = v.now, t0 = t1 - len
+  const pts = v.points.filter(p => p[0] + v.step >= t0)
+  if (pts.length < 2) return h('p', { class: 'dim', style: 'margin-top:10px' }, 'The graph appears after a few checks.')
+  const top = Math.max(...pts.map(p => p[1]), 1), nice = [1, 2, 4, 5, 10, 20, 40, 50, 100, 200, 400, 500, 1000, 2000, 4000, 5000, 10000].find(n => n >= top) || top
+  const x = t => L + (W - L) * Math.max(0, (t - t0) / len), y = m => T + (H - T - B) * (1 - m / nice), base = H - B
+  const s = svg('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': 'Latency over time' })
+  for (const m of [0, nice / 2, nice]) s.append(svg('path', { class: 'ax', d: `M${L} ${y(m)}H${W}` }), svg('text', { x: L - 6, y: y(m) + 3.5, 'text-anchor': 'end' }, m < 1 && m > 0 ? m.toFixed(1) : m))
+  const day = t => new Date(t * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
+  const lab = range === '7d' ? day : clock
+  s.append(svg('text', { x: L, y: H - 2 }, lab(t0)), svg('text', { x: (L + W) / 2, y: H - 2, 'text-anchor': 'middle' }, lab((t0 + t1) / 2)), svg('text', { x: W, y: H - 2, 'text-anchor': 'end' }, 'now'))
+  let path = '', last = null, missed = false
+  const wide = Math.max(1.5, (W - L) * v.step / len)
+  for (const p of pts) {
+    if (p[3] >= .5) { s.append(svg('rect', { class: 'gone', x: x(p[0]), y: T, width: Math.min(wide, W - x(p[0])), height: base - T })); missed = true }
+    else if (p[3] > 0) { s.append(svg('rect', { class: 'miss', x: x(p[0]), y: base - 5, width: Math.max(1.5, Math.min(wide, 3)), height: 5 })); missed = true }
+    if (p[1] < 0) { last = null; continue }
+    path += (last && p[0] - last < v.step * 3.5 ? 'L' : 'M') + x(p[0]).toFixed(1) + ' ' + y(p[1]).toFixed(1)
+    last = p[0]
+  }
+  s.append(svg('path', { class: 'ln', d: path }))
+  const cur = svg('path', { class: 'cur', visibility: 'hidden' }), cd = svg('circle', { class: 'cd', r: 4, visibility: 'hidden' }), tip = h('div', { class: 'tip', hidden: true })
+  s.append(cur, cd)
+  const wrap = h('div', { class: 'plot' }, s, tip)
+  const hide = () => { cur.setAttribute('visibility', 'hidden'); cd.setAttribute('visibility', 'hidden'); tip.hidden = true }
+  wrap.addEventListener('pointerleave', hide)
+  wrap.addEventListener('pointermove', e => {
+    const b = s.getBoundingClientRect(), t = t0 + len * ((e.clientX - b.left) / b.width * W - L) / (W - L)
+    const p = pts.reduce((m, q) => Math.abs(q[0] - t) < Math.abs(m[0] - t) ? q : m), px = x(p[0])
+    cur.setAttribute('d', `M${px} ${T}V${base}`); cur.setAttribute('visibility', 'visible')
+    if (p[1] >= 0) { cd.setAttribute('cx', px); cd.setAttribute('cy', y(p[1])); cd.setAttribute('visibility', 'visible') } else cd.setAttribute('visibility', 'hidden')
+    tip.hidden = false
+    tip.replaceChildren(h('b', {}, p[1] >= 0 ? ms(p[1]) : 'No answer'), range === '2h' || p[1] < 0 ? '' : ` avg, ${ms(p[2])} max`, p[3] > 0 && p[1] >= 0 ? h('div', {}, pct(p[3] * 100) + ' of checks missed') : '', h('div', {}, range === '2h' ? clock(p[0], true) : when(p[0])))
+    const f = (px / W) * b.width, w = tip.offsetWidth
+    tip.style.left = Math.max(0, Math.min(b.width - w, f + (f > b.width / 2 ? -w - 10 : 10))) + 'px'
+  })
+  return h('div', {}, wrap, h('div', { class: 'legend' }, h('span', {}, h('i'), 'ms'), missed ? h('span', {}, h('i', { class: 'g' }), 'no answer') : ''))
+}
+
+// ---------- Forms ----------
+
+const quiet = { keepPanel: true }
+function field(label, input, help) { return h('label', { class: 'f' }, h('span', {}, label), input, help && h('span', { class: 'help' }, help)) }
+const top = (t, sub) => h('div', { class: 'head' }, h('div', {}, h('h2', {}, t), sub && h('p', { class: 'dim' }, sub)), h('span', { class: 'x' }, ib('x', 'Close', () => pickSel('', []))))
+const enter = e => { if (e.key === 'Enter') e.target.blur() }
+
+const okAddr = v => v === '' || /^[^\s/\\"'<>|&;]+$/.test(v)
+const okNum = (v, lo, hi) => v === '' || (/^\d+$/.test(v) && +v >= lo && +v <= hi)
+
+function form(d) {
+  const set = (k, v) => change(() => { d[k] = v }, quiet)
+  // say: the message when the value cannot be used; null when it is fine
+  const text = (name, value, put, o = {}) => {
+    const msg = h('span', { class: 'help', role: 'alert', style: 'color:var(--down)', hidden: true })
+    const i = h('input', { type: 'text', name, value, dir: o.dir, placeholder: o.ph, spellcheck: 'false', autocomplete: 'off', onkeydown: enter, onchange: () => {
+      const v = i.value.trim(), bad = o.check?.(v)
+      i.classList.toggle('bad', !!bad); msg.hidden = !bad; msg.textContent = bad || ''
+      if (!bad) put(v)
+    } })
+    return [i, msg]
+  }
+  const S2 = S.cfg.settings
+  const dupe = v => { const o = v && S.cfg.devices.find(x => x !== d && x.addr === v); if (o) toast(`${title(o)} has the same address.`) }
+  const links = S.cfg.links.filter(l => l.a === d.id || l.b === d.id)
+  const rest = S.cfg.devices.filter(o => o !== d && !links.some(l => l.a === o.id || l.b === o.id)).sort((a, b) => title(a).localeCompare(title(b), 'en', { numeric: true }))
+  const others = S.cfg.maps.filter(m => m.id !== S.map)
+  return [h('div', { class: 'sec' },
+    top('Edit device'), h('div', { id: 'p-state' }, stateLine(d)),
+    field('Name', text('name', d.name, v => set('name', v), { dir: 'auto' })),
+    field('IP address or host name', text('addr', d.addr, v => { dupe(v); set('addr', v) }, { ph: '10.20.30.1', check: v => okAddr(v) ? '' : 'Use only an IP or a host name, like 10.20.30.1' })),
+    field('Type', h('select', { name: 'type', onchange: e => set('type', e.target.value) }, KINDS.map(([k, n]) => h('option', { value: k, selected: k === d.type }, n))))),
+  h('div', { class: 'sec' }, h('h3', {}, 'What to check'),
+    h('label', { class: 'ck' }, h('input', { type: 'checkbox', checked: d.ping, onchange: e => set('ping', e.target.checked) }), 'Ping'),
+    field('TCP ports', text('tcp', d.tcp.join(', '), v => set('tcp', [...new Set(v.split(/[\s,;]+/).filter(Boolean).map(Number))]), { ph: '443, 22', check: v => v.split(/[\s,;]+/).filter(Boolean).every(p => /^\d+$/.test(p) && +p > 0 && +p < 65536) ? '' : 'Write port numbers with commas between them, like 443, 22' }), 'For a device that blocks ping, or a service that must stay open.'),
+    field('Web page', text('http', d.http, v => set('http', v), { ph: 'https://10.20.30.1', check: v => !v || /^https?:\/\/[^\s/]+/i.test(v) ? '' : 'Start it with http:// or https://' })),
+    h('div', { class: 'two' },
+      field('Check every (s)', text('interval', d.interval || '', v => set('interval', +v), { ph: String(S2.interval), check: v => okNum(v, 5, 3600) ? '' : 'From 5 to 3600' })),
+      field('Slow above (ms)', text('slowMs', d.slowMs || '', v => set('slowMs', +v), { ph: String(S2.slowMs), check: v => okNum(v, 1, 10000) ? '' : 'From 1 to 10000' }))),
+    h('label', { class: 'ck', style: 'margin-top:10px' }, h('input', { type: 'checkbox', checked: d.paused, onchange: e => set('paused', e.target.checked) }), 'Pause, for planned work')),
+  h('div', { class: 'sec' }, h('h3', {}, 'Connected to'),
+    h('div', { class: links.length > 7 ? 'many' : '' }, links.length ? links.map(l => { const o = dev(l.a === d.id ? l.b : l.a); return h('div', { class: 'conn' }, h('button', { class: 'lk', type: 'button', dir: 'auto', title: 'Edit this connection', onclick: () => pickSel('link', [l.id]) }, title(o)), h('span', { class: 'r' }, !l.dep ? 'same level' : l.b === d.id ? 'upstream' : 'behind it'), ib('x', 'Remove this connection', () => change(c => { c.links = c.links.filter(x => x !== l) }))) }) : h('p', { class: 'dim' }, 'Nothing yet. If its upstream device goes down, this one shows as unreachable instead of raising its own alert.')),
+    rest.length ? h('select', { style: 'margin-top:8px', 'aria-label': 'Connect to an upstream device', onchange: e => e.target.value && join(e.target.value, d.id) }, h('option', { value: '' }, 'Connect to an upstream device'), rest.map(o => h('option', { value: o.id }, title(o)))) : ''),
+  h('div', { class: 'sec' },
+    field('Notes', h('textarea', { rows: 3, dir: 'auto', value: d.notes, onchange: e => set('notes', e.target.value) })),
+    others.length ? h('div', { class: 'f' }, h('span', {}, 'Also show on'), others.map(m => h('label', { class: 'ck' }, h('input', { type: 'checkbox', checked: !!d.pos[m.id], onchange: e => change(() => { if (e.target.checked) d.pos[m.id] = [...d.pos[S.map]]; else if (Object.keys(d.pos).length > 1) delete d.pos[m.id] }, quiet) }), m.name))) : '',
+    h('div', { class: 'row', style: 'margin-top:16px' }, Object.keys(d.pos).length > 1 ? btn('Take off this map', () => { change(() => { delete d.pos[S.map] }); pickSel('', []) }) : '', btn('Delete device', () => remove(), 'warnout')))]
+}
+
+export function remove() {
+  const { kind, ids } = S.sel
+  if (!kind) return
+  const n = ids.size
+  change(c => {
+    if (kind === 'dev') { c.devices = c.devices.filter(d => !ids.has(d.id)); c.links = c.links.filter(l => !ids.has(l.a) && !ids.has(l.b)) }
+    if (kind === 'link') c.links = c.links.filter(l => !ids.has(l.id))
+    if (kind === 'zone') c.zones = c.zones.filter(z => !ids.has(z.id))
+  })
+  pickSel('', [])
+  toast(kind === 'dev' ? many(n, 'device') + ' deleted' : kind === 'link' ? 'Connection deleted' : 'Area deleted', 'Undo', S.on.undo)
+}
+
+function bulk() {
+  const list = [...S.sel.ids].map(dev).filter(Boolean), paused = list.every(d => d.paused)
+  const rest = S.cfg.devices.filter(o => !S.sel.ids.has(o.id)).sort((a, b) => title(a).localeCompare(title(b), 'en', { numeric: true }))
+  const line = (axis) => change(() => { const ps = list.map(d => d.pos[S.map]).filter(Boolean), v = Math.round(ps.reduce((s, p) => s + p[axis], 0) / ps.length / 10) * 10; for (const p of ps) p[axis] = v })
+  return [h('div', { class: 'sec' }, top(many(list.length, 'device'), 'selected'),
+    h('div', { class: 'row', style: 'margin-top:14px' }, btn(paused ? 'Resume checks' : 'Pause checks', () => { change(() => list.forEach(d => { d.paused = !paused })); panel() }), btn('Line up in a row', () => line(1)), btn('Line up in a column', () => line(0))),
+    field('Connect all to an upstream device', h('select', { onchange: e => { const a = e.target.value; if (a) change(c => { for (const d of list) if (!c.links.some(l => (l.a === a && l.b === d.id) || (l.b === a && l.a === d.id))) c.links.push({ id: uid(), a, b: d.id, dep: !loops(a, d.id), label: '' }) }) } }, h('option', { value: '' }, 'Choose a device'), rest.map(o => h('option', { value: o.id }, title(o))))),
+    field('Change type to', h('select', { onchange: e => { const t = e.target.value; if (t) change(() => list.forEach(d => { d.type = t })) } }, h('option', { value: '' }, 'Keep as they are'), KINDS.map(([k, n]) => h('option', { value: k }, n)))),
+    h('div', { style: 'margin-top:18px' }, btn(`Delete ${many(list.length, 'device')}`, () => remove(), 'warnout')))]
+}
+
+function linkForm(l) {
+  const a = dev(l.a), b = dev(l.b)
+  const pick = (label, help, on, fn) => h('label', { class: 'ck', style: 'align-items:flex-start;padding:5px 0' }, h('input', { type: 'radio', name: 'dep', checked: on, style: 'margin-top:2px', onchange: () => change(fn, quiet) }), h('span', {}, label, h('span', { class: 'help', style: 'margin-top:1px' }, help)))
+  const turn = (x, y) => () => { l.dep = false; if (loops(x.id, y.id)) return toast('That would make the devices depend on each other in a circle.'); l.a = x.id; l.b = y.id; l.dep = true }
+  return [h('div', { class: 'sec' }, top('Connection', `${title(a)} and ${title(b)}`),
+    h('div', { class: 'f' }, h('span', {}, 'Which one is upstream?'),
+      pick(title(a), `${title(b)} is reached through it`, l.dep, turn(a, b)),
+      pick(title(b), `${title(a)} is reached through it`, false, turn(b, a)),
+      pick('Neither', 'An HA pair or a link between equals', !l.dep, () => { l.dep = false })),
+    field('Label', h('input', { type: 'text', value: l.label, placeholder: 'WAN1, VLAN 20, 1 Gbps', dir: 'auto', onkeydown: enter, onchange: e => change(() => { l.label = e.target.value.trim() }, quiet) })),
+    h('div', { style: 'margin-top:18px' }, btn('Delete connection', () => remove(), 'warnout')))]
+}
+
+function zoneForm(z) {
+  return [h('div', { class: 'sec' }, top('Area', 'Drag it to move everything inside'),
+    field('Name', h('input', { type: 'text', name: 'label', value: z.label, dir: 'auto', onkeydown: enter, onchange: e => change(() => { z.label = e.target.value.trim() }, quiet) })),
+    h('div', { style: 'margin-top:18px' }, btn('Delete area', () => remove(), 'warnout'), h('span', { class: 'help' }, 'The devices inside stay on the map.')))]
+}
+
+function mapForm() {
+  const m = S.cfg.maps.find(m => m.id === S.map), n = mapDevs().length
+  const key = (k, t) => h('div', { class: 'conn' }, t, h('span', { class: 'r' }, k.split(' ').map(x => h('kbd', { style: 'margin-left:4px' }, x))))
+  return [h('div', { class: 'sec' }, h('h2', {}, 'Edit map'), h('p', { class: 'dim', style: 'margin-top:3px' }, 'Changes save by themselves.'),
+    field('Map name', h('input', { type: 'text', value: m.name, dir: 'auto', onkeydown: enter, onchange: e => change(() => { m.name = e.target.value.trim() || m.name }, quiet) })),
+    h('div', { style: 'display:grid;gap:7px;margin-top:16px' }, btn('Paste a list of devices', () => S.on.paste(), '', 'paste'), btn('Scan a subnet', () => S.on.scan(), '', 'scan'), btn('Tidy up the layout', tidy, '', 'tidy'))),
+  h('div', { class: 'sec' }, h('h3', {}, 'Good to know'), h('div', {},
+    key('Drag +', 'Connect two devices'), key('Shift Drag', 'Select several'), key('Arrows', 'Nudge'), key('Del', 'Delete'), key('Ctrl Z', 'Undo'), key('F', 'Show the whole map'), key('E', 'Finish editing'))),
+  S.cfg.maps.length > 1 ? h('div', { class: 'sec' }, btn('Delete this map', () => {
+    change(c => { for (const d of c.devices) delete d.pos[m.id]; c.devices = c.devices.filter(d => Object.keys(d.pos).length); const ids = new Set(c.devices.map(d => d.id)); c.links = c.links.filter(l => ids.has(l.a) && ids.has(l.b)); c.zones = c.zones.filter(z => z.map !== m.id); c.maps = c.maps.filter(x => x.id !== m.id); S.map = c.maps[0].id })
+    toast(`${m.name} deleted`, 'Undo', S.on.undo)
+  }, 'warnout'), h('span', { class: 'help' }, n ? `${many(n, 'device')} on it. The ones shown on other maps stay there.` : 'It is empty.')) : '']
+}

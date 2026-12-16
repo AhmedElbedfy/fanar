@@ -1,0 +1,366 @@
+// Start-up, top bar, device list, log, dialogs and live updates.
+import { S, h, svg, icon, $, ib, btn, dot, stat, dev, title, tally, worst, ms, pct, span, now, when, clock, dayName, many, uid, change, commit, pickSel, one, kindName, KINDS, monitored, toast, api, STATUS, index, doUndo, doRedo, saving, mapDevs } from './util.js'
+import { draw, paint, camera, fit, zoom, tools, setTool, stop, zoomBar, addBlock, newDevice, reveal } from './map.js'
+import { panel, panelLive, fold, say, remove, headline, goTo } from './panel.js'
+
+// ---------- Theme, sound, window title ----------
+
+const pref = (k, v) => { try { if (v === undefined) return localStorage.getItem('fanar.' + k); localStorage.setItem('fanar.' + k, v) } catch { return null } }
+const setTheme = t => { document.documentElement.dataset.theme = t; pref('theme', t) }
+setTheme(pref('theme') || (matchMedia('(prefers-color-scheme: light)').matches ? 'day' : 'night'))
+
+let ac
+addEventListener('pointerdown', () => { ac ||= new AudioContext() }, { once: true })
+function chime(bad) {
+  if (!ac || !S.cfg.settings.sound) return
+  ac.resume()
+  ;(bad ? [660, 440] : [523, 784]).forEach((f, i) => {
+    const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + i * .19
+    o.frequency.value = f; o.type = 'triangle'; o.connect(g).connect(ac.destination)
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.2, t + .02); g.gain.exponentialRampToValueAtTime(.001, t + .34)
+    o.start(t); o.stop(t + .36)
+  })
+}
+
+let iconText = '', shown = ''
+fetch('icon.svg').then(r => r.text()).then(t => { iconText = t; shown = ''; if (S.cfg) badge() })
+function badge() {
+  const t = tally(), c = S.blind || !(t.up + t.warn + t.down + t.unreach) ? '#b8c7d0' : t.down ? '#ff4b3e' : t.warn ? '#ffc233' : '#3fd07c'
+  document.title = (t.down ? `${t.down} down, ` : '') + 'Fanar'
+  if (c === shown || !iconText) return
+  shown = c
+  const url = 'data:image/svg+xml,' + encodeURIComponent(iconText.replaceAll('#3fd07c', c))
+  $('#favicon').href = url; $('.brand img').src = url
+}
+
+// ---------- Top bar ----------
+
+const ORDER = ['down', 'unreach', 'warn', 'unseen', 'unknown', 'up', 'paused']
+function lamps(click = true) {
+  const t = tally()
+  return ORDER.filter(s => t[s] || s === 'up').map(s => h(click ? 'button' : 'span', { class: 'lamp s-' + s, type: 'button', title: click ? 'Show these devices' : null, onclick: click ? () => { S.filter = S.filter === s && S.view === 'list' ? '' : s; view('list') } : null }, h('span', { class: 'dot' }), h('b', {}, t[s]), STATUS[s][0].toLowerCase()))
+}
+
+function bar() {
+  $('#tabs').replaceChildren(...S.cfg.maps.map(m => h('button', { type: 'button', 'aria-current': String(m.id === S.map && S.view === 'map'), dir: 'auto', onclick: () => { S.map = m.id; pref('map', m.id); if (S.sel.kind !== 'dev' || ![...S.sel.ids].every(i => dev(i)?.pos[m.id])) S.sel = { kind: '', ids: new Set() }; view('map') } }, dot(S.blind ? 'unseen' : worst(mapDevs(m.id).filter(d => !d.paused))), m.name)),
+    S.edit || S.cfg.maps.length > 1 ? ib('plus', 'Add another map', () => { const m = { id: uid(), name: 'New map' }; S.sel = { kind: '', ids: new Set() }; change(c => { c.maps.push(m); S.map = m.id }); S.on.edit(true); view('map') }) : '')
+  $('#lamps').replaceChildren(...lamps())
+  $('#views').replaceChildren(...[['map', 'Map'], ['list', 'List'], ['log', 'Log']].map(([v, t]) => h('button', { type: 'button', 'aria-pressed': String(S.view === v), onclick: () => { if (v !== 'list') S.filter = ''; view(v) } }, t)))
+  $('#acts').replaceChildren(btn(S.edit ? 'Done' : 'Edit map', () => S.on.edit(!S.edit), S.edit ? 'draw' : '', S.edit ? '' : 'pencil'),
+    ib('screen', 'Wall screen (W)', () => wall(true)), ib(document.documentElement.dataset.theme === 'night' ? 'sun' : 'moon', 'Day or night colours', () => { setTheme(document.documentElement.dataset.theme === 'night' ? 'day' : 'night'); bar() }), ib('gear', 'Settings', settings))
+  badge()
+}
+
+function banner() {
+  const b = $('#banner')
+  b.hidden = !S.blind && !S.lost
+  if (S.lost) b.replaceChildren(h('b', {}, 'Fanar is not running. '), 'What you see is from the last update. Start fanar.exe again and this window will reconnect.')
+  else if (S.blind) b.replaceChildren(h('b', {}, 'No device answers. '), `This PC may be off the work network, so check its cable, Wi-Fi or VPN. Outages have not been recorded since ${clock(S.blind)}.`)
+}
+
+function view(v) {
+  if (S.edit && v !== 'map') S.edit = false
+  S.view = v
+  $('#stage').hidden = v !== 'map'; $('#table').hidden = v === 'map'
+  all()
+}
+
+function all() { bar(); tools(); banner(); if (S.view === 'map') draw(); else table(); panel(); wallBar() }
+
+// ---------- List and log ----------
+
+let sort = ['status', 1], outages = false, allEvents = null
+const natural = (a, b) => String(a).localeCompare(String(b), 'en', { numeric: true })
+
+function found() {
+  const q = $('#q').value.trim().toLowerCase()
+  return S.cfg.devices.filter(d => (!S.filter || stat(d) === S.filter) && (!q || [d.name, d.addr, kindName(d.type), d.notes].some(t => t.toLowerCase().includes(q))))
+}
+
+function table() { S.view === 'list' ? listView() : logView() }
+
+function listView() {
+  const el = $('#table'), keep = el.scrollTop, st = id => S.stats[id] || {}
+  const cols = [
+    ['status', 'Status', d => STATUS[stat(d)][1], d => h('span', { class: 'st' }, dot(stat(d)), STATUS[stat(d)][0])],
+    ['name', 'Name', d => title(d), d => h('b', { dir: 'auto', style: 'font-weight:600' }, title(d))],
+    ['addr', 'Address', d => d.addr, d => d.addr],
+    ['type', 'Type', d => kindName(d.type), d => kindName(d.type)],
+    ['ms', 'Latency', d => S.live.get(d.id)?.ms ?? -1, d => ms(S.live.get(d.id)?.ms), 'n'],
+    ['avg', '24 h average', d => st(d.id).avg24 ?? -1, d => ms(st(d.id).avg24), 'n'],
+    ['loss', 'Missed, 24 h', d => st(d.id).loss24 ?? -1, d => pct(st(d.id).loss24), 'n'],
+    ['up24', 'Uptime, 24 h', d => st(d.id).up24 ?? -1, d => pct(st(d.id).up24), 'n'],
+    ['up7', '7 days', d => st(d.id).up7 ?? -1, d => pct(st(d.id).up7), 'n'],
+    ['up30', '30 days', d => st(d.id).up30 ?? -1, d => pct(st(d.id).up30), 'n'],
+    ['since', 'Same state for', d => -(S.live.get(d.id)?.since || 0), d => ['none', 'unknown'].includes(stat(d)) ? '' : span(now() - (S.live.get(d.id)?.since || now())), 'n'],
+  ]
+  const key = cols.find(c => c[0] === sort[0])[2]
+  const rows = found().sort((a, b) => { const x = key(a), y = key(b); return ((typeof x === 'number' ? x - y : natural(x, y)) * sort[1]) || natural(title(a), title(b)) })
+  el.replaceChildren(
+    h('div', { class: 'tb' }, h('h2', {}, S.filter ? `${STATUS[S.filter][0]}: ${many(rows.length, 'device')}` : many(rows.length, 'device')), S.filter ? btn('Show all', () => { S.filter = ''; all() }) : '', h('span', { class: 'sp' }), rows.length ? btn('Export CSV', () => download(`fanar-devices-${stamp()}.csv`, csv([['Status', 'Name', 'Address', 'Type', 'Latency ms', 'Average ms 24h', 'Missed % 24h', 'Uptime % 24h', 'Uptime % 7d', 'Uptime % 30d', 'In this state since'], ...rows.map(d => { const l = S.live.get(d.id) || {}, s = st(d.id), n = v => v == null || v < 0 ? '' : +v.toFixed(3); return [STATUS[stat(d)][0], title(d), d.addr, kindName(d.type), n(l.ms), n(s.avg24), n(s.loss24), n(s.up24), n(s.up7), n(s.up30), l.since ? iso(l.since) : ''] })]))) : ''),
+    rows.length ? h('table', {}, h('thead', {}, h('tr', {}, cols.map(([k, t, , , c]) => h('th', { class: c, 'aria-sort': sort[0] === k ? (sort[1] > 0 ? 'ascending' : 'descending') : null }, h('button', { type: 'button', onclick: () => { sort = [k, sort[0] === k ? -sort[1] : c === 'n' ? -1 : 1]; listView() } }, t, sort[0] === k ? (sort[1] > 0 ? ' ↑' : ' ↓') : ''))))),
+      h('tbody', {}, rows.map(d => h('tr', { class: `go s-${stat(d)}${one() === d.id ? ' sel' : ''}`, tabindex: '0', onclick: () => pickSel('dev', [d.id]), onkeydown: e => { if (e.key === 'Enter') pickSel('dev', [d.id]) }, ondblclick: () => { view('map'); goTo(d.id) } }, cols.map(c => h('td', { class: c[4] }, c[3](d)))))))
+      : h('div', { class: 'none' }, S.cfg.devices.length ? 'No device matches.' : 'No devices yet. Open the map to add some.'))
+  el.scrollTop = keep
+}
+
+async function logView() {
+  const el = $('#table'), keep = el.scrollTop
+  if (!allEvents) { try { allEvents = await api('GET', 'events') } catch { allEvents = S.events.slice() } if (S.view !== 'log') return }
+  const q = $('#q').value.trim().toLowerCase()
+  const list = fold(allEvents.filter(e => (!outages || e.to === 'down' || e.from === 'down') && (!q || (e.name || '').toLowerCase().includes(q) || (dev(e.dev)?.addr || '').includes(q)))).reverse()
+  const rows = []
+  let day = ''
+  for (const e of list.slice(0, 1500)) {
+    const d = dayName(e.t)
+    if (d !== day) rows.push(h('tr', { class: 'day' }, h('td', { colspan: 4 }, day = d)))
+    const [s, what, why] = say(e), x = !e.n && dev(e.dev)
+    rows.push(h('tr', { class: x ? 'go' : '', onclick: x ? () => pickSel('dev', [x.id]) : null }, h('td', { class: 'dim' }, clock(e.t, true)), h('td', {}, h('span', { class: 'st' }, dot(s), h('span', { dir: 'auto' }, what))), h('td', { class: 'dim' }, x ? x.addr : ''), h('td', { class: 'w' }, why)))
+  }
+  el.replaceChildren(h('div', { class: 'tb' }, h('h2', {}, 'Log'), h('div', { class: 'seg' }, [[false, 'Everything'], [true, 'Outages only']].map(([v, t]) => h('button', { type: 'button', 'aria-pressed': String(outages === v), onclick: () => { outages = v; logView() } }, t))), h('span', { class: 'sp' }),
+    allEvents.length ? btn('Export CSV', () => download(`fanar-log-${stamp()}.csv`, csv([['Time', 'Device', 'Address', 'From', 'To', 'Reason', 'Seconds in previous state'], ...allEvents.filter(e => !outages || e.to === 'down' || e.from === 'down').map(e => { const d = dev(e.dev); return e.kind === 'dev' ? [iso(e.t), d ? title(d) : e.name, d?.addr || '', STATUS[e.from]?.[0] || '', STATUS[e.to]?.[0] || '', e.reason || '', e.dur || ''] : [iso(e.t), say(e)[1], '', '', '', say(e)[2], e.dur || ''] })]))) : ''),
+    rows.length ? h('table', {}, h('tbody', {}, rows)) : h('div', { class: 'none' }, q || outages ? 'Nothing matches.' : 'Nothing has happened yet. Every change of state is listed here.'))
+  el.scrollTop = keep
+}
+
+const p2 = n => String(n).padStart(2, '0')
+const iso = t => { const d = new Date(t * 1000); return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())} ${clock(t, true)}` }
+const stamp = () => iso(now()).slice(0, 10)
+// A leading = + - @ would run as a formula in Excel, so it is quoted away.
+const csv = rows => '﻿' + rows.map(r => r.map(v => { let s = String(v ?? ''); if (typeof v !== 'number' && /^[=+\-@\t]/.test(s)) s = "'" + s; return /[",\n]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s }).join(',')).join('\r\n')
+function download(name, text, type = 'text/csv') {
+  const a = h('a', { href: URL.createObjectURL(new Blob([text], { type })), download: name })
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000)
+}
+
+// ---------- Dialogs ----------
+
+const dlg = $('#dlg')
+function dialog(name, body, foot, width) {
+  dlg.style.setProperty('--w', (width || 640) + 'px')
+  dlg.replaceChildren(h('div', { class: 'dh' }, h('h2', {}, name), ib('x', 'Close', () => dlg.close())), h('div', { class: 'db' }, body), h('div', { class: 'df' }, foot))
+  if (!dlg.open) dlg.showModal()
+}
+dlg.addEventListener('pointerdown', e => { if (e.target === dlg) dlg.close() })
+
+const upstreams = () => S.cfg.devices.filter(d => ['firewall', 'router', 'switch', 'internet', 'ap', 'server'].includes(d.type)).sort((a, b) => natural(title(a), title(b)))
+const options = () => {
+  const type = h('select', {}, KINDS.map(([k, n]) => h('option', { value: k, selected: k === 'branch' }, n)))
+  const up = h('select', {}, h('option', { value: '' }, 'Nothing'), upstreams().map(d => h('option', { value: d.id }, title(d))))
+  const zone = h('input', { type: 'text', dir: 'auto', placeholder: 'No area' })
+  return { type, up, zone, row: h('div', { style: 'display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px' }, h('label', { class: 'f' }, h('span', {}, 'Type'), type), h('label', { class: 'f' }, h('span', {}, 'Connect them behind'), up), h('label', { class: 'f' }, h('span', {}, 'Put them in an area'), zone)) }
+}
+
+const IP = /^(?:\d{1,3}\.){3}\d{1,3}$/, HOST = /^(?=.*[a-z])[a-z0-9_-]+(?:\.[a-z0-9_-]+)+$/i
+const isIP = s => IP.test(s) && s.split('.').every(n => +n < 256)
+function readList(text) {
+  const rows = text.split(/\r?\n/).filter(l => l.trim()).map(l => (l.includes('\t') ? l.split('\t') : /[,;]/.test(l) ? l.split(/[,;]/) : l.trim().split(/\s{2,}|\s+(?=\d{1,3}(?:\.\d{1,3}){3})|(?<=\d{1,3}(?:\.\d{1,3}){3}(?:\/\d+)?)\s+/)).map(c => c.trim().replace(/^"|"$/g, '')))
+  const bare = c => c.replace(/\/\d{1,2}$/, '')
+  return rows.map(cells => {
+    let i = cells.findIndex(c => isIP(bare(c)))
+    if (i < 0) i = cells.findIndex(c => HOST.test(c))
+    if (i < 0) return { cells }
+    const name = cells.filter((c, j) => j !== i && c && !isIP(bare(c))).slice(0, 2).join(' ')
+    return { cells, addr: bare(cells[i]), name: name || bare(cells[i]) }
+  })
+}
+
+S.on.paste = () => {
+  const o = options(), area = h('textarea', { rows: 7, dir: 'auto', spellcheck: 'false', placeholder: 'Branch 1\t10.1.0.1\nBranch 2\t10.2.0.1', 'aria-label': 'Devices to add' }), out = h('div'), note = h('span', { class: 'dim' }), add = btn('Add devices', go, 'main')
+  let list = []
+  function read() {
+    const have = new Set(S.cfg.devices.map(d => d.addr).filter(Boolean)), seen = new Set(), rows = readList(area.value)
+    const skip = { none: 0, dupe: 0 }
+    list = rows.filter(r => { if (!r.addr) return skip.none++, false; if (have.has(r.addr) || seen.has(r.addr)) return skip.dupe++, false; return seen.add(r.addr) })
+    out.replaceChildren(list.length ? h('div', { class: 'scroll' }, h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, 'Name'), h('th', {}, 'Address'))), h('tbody', {}, list.map(r => h('tr', {}, h('td', { dir: 'auto' }, r.name), h('td', {}, r.addr)))))) : '')
+    note.textContent = [skip.none && many(skip.none, 'line') + ' without an address', skip.dupe && many(skip.dupe, 'address', 'addresses') + ' already added'].filter(Boolean).join(', ')
+    add.disabled = !list.length; add.textContent = list.length ? `Add ${many(list.length, 'device')}` : 'Add devices'
+  }
+  function go() {
+    dlg.close(); ready()
+    addBlock(list.map(r => newDevice(o.type.value, 0, 0, { name: r.name.slice(0, 80), addr: r.addr })), { up: o.up.value, zone: o.zone.value.trim() })
+    toast(`${many(list.length, 'device')} added`, 'Undo', doUndo)
+  }
+  area.addEventListener('input', read)
+  dialog('Paste a list of devices', [h('p', { class: 'dim', style: 'margin-bottom:12px' }, 'Copy rows from Excel, Google Sheets or a CSV file. Fanar finds the IP address in each row and uses the text beside it as the name.'), area, o.row, out], [note, btn('Cancel', () => dlg.close()), add])
+  read(); area.focus()
+}
+
+S.on.scan = () => {
+  const o = options(), net = h('input', { type: 'text', value: S.nets[0] || '', placeholder: '10.20.30.0/24', spellcheck: 'false', 'aria-label': 'Subnet', list: 'nets', onkeydown: e => { if (e.key === 'Enter') start() } }), out = h('div'), note = h('span', { class: 'dim' }), add = btn('Add devices', go, 'main'), run = btn('Scan', start)
+  let found = [], picked = new Set(), timer
+  o.type.value = 'pc'
+  add.disabled = true
+  function count() { add.disabled = !picked.size; add.textContent = picked.size ? `Add ${many(picked.size, 'device')}` : 'Add devices' }
+  async function start() {
+    clearTimeout(timer)
+    try { await api('POST', 'scan', { net: net.value }) } catch (e) { note.textContent = e.message; return }
+    picked = new Set(); run.disabled = true; note.textContent = ''; poll(true)
+  }
+  async function poll(fresh) {
+    if (!dlg.open) return
+    const v = await api('GET', 'scan').catch(() => null)
+    if (!v) return
+    const have = new Map(S.cfg.devices.filter(d => d.addr).map(d => [d.addr, d]))
+    if (!v.busy) {
+      found = [...v.found.filter(f => !have.has(f.ip)), ...v.found.filter(f => have.has(f.ip))]; picked = new Set(found.filter(f => !have.has(f.ip)).map(f => f.ip)); run.disabled = false
+      out.replaceChildren(found.length ? h('div', { class: 'scroll' }, h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, h('input', { type: 'checkbox', checked: picked.size > 0, 'aria-label': 'Select all', onchange: e => { out.querySelectorAll('tbody input:not(:disabled)').forEach(i => { i.checked = e.target.checked; i.checked ? picked.add(i.value) : picked.delete(i.value) }); count() } })), h('th', {}, 'Address'), h('th', {}, 'Name in DNS'), h('th', { class: 'n' }, 'Latency'))),
+        h('tbody', {}, found.map(f => h('tr', {}, h('td', {}, h('input', { type: 'checkbox', value: f.ip, checked: picked.has(f.ip), disabled: have.has(f.ip), 'aria-label': f.ip, onchange: e => { e.target.checked ? picked.add(f.ip) : picked.delete(f.ip); count() } })), h('td', {}, f.ip), h('td', { class: 'w' }, have.has(f.ip) ? h('span', { class: 'dim' }, `Already added: ${title(have.get(f.ip))}`) : f.name), h('td', { class: 'n' }, ms(f.ms))))))) : h('p', { class: 'dim', style: 'margin-top:14px' }, `Nothing on ${v.net} answered a ping.`))
+      note.textContent = `${found.length} of ${v.total} addresses answered`; count(); return
+    }
+    if (fresh) out.replaceChildren(h('div', { class: 'bar' }, h('i', { style: 'width:0' })))
+    const b = out.querySelector('.bar i'); if (b) b.style.width = 100 * v.done / v.total + '%'
+    note.textContent = `${v.done} of ${v.total} checked, ${v.found.length} answered`
+    timer = setTimeout(poll, 350)
+  }
+  function go() {
+    dlg.close(); ready()
+    const list = found.filter(f => picked.has(f.ip))
+    addBlock(list.map(f => newDevice(o.type.value, 0, 0, { name: f.name ? f.name.split('.')[0] : f.ip, addr: f.ip })), { up: o.up.value, zone: o.zone.value.trim() })
+    toast(`${many(list.length, 'device')} added`, 'Undo', doUndo)
+  }
+  dialog('Scan a subnet', [h('p', { class: 'dim', style: 'margin-bottom:12px' }, 'Fanar pings each address once and looks up its name. Up to a /20 at a time.'), h('div', { style: 'display:flex;gap:8px' }, net, run, h('datalist', { id: 'nets' }, S.nets.map(n => h('option', { value: n })))), o.row, out], [note, btn('Cancel', () => dlg.close()), add])
+}
+const ready = () => { if (S.view !== 'map') view('map') }
+
+function settings() {
+  const s = S.cfg.settings
+  const num = (label, key, lo, hi, help) => h('label', { class: 'f' }, h('span', {}, label), h('input', { type: 'number', min: lo, max: hi, value: s[key], onchange: e => { const v = Math.round(+e.target.value); if (v >= lo && v <= hi) change(() => { s[key] = v }); else { e.target.value = s[key]; toast(`Use a number from ${lo} to ${hi}.`) } } }), h('span', { class: 'help' }, help))
+  const ck = (label, key) => h('label', { class: 'ck' }, h('input', { type: 'checkbox', checked: s[key], onchange: e => { change(() => { s[key] = e.target.checked }); if (key === 'sound' && e.target.checked) chime(false) } }), label)
+  const file = h('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: async () => {
+    try {
+      const v = JSON.parse(await file.files[0].text())
+      if (!Array.isArray(v.devices) || !Array.isArray(v.maps)) throw 0
+      const d = { devices: [], links: [], zones: [], maps: [], settings: s, ...v, rev: S.cfg.rev }
+      for (const x of d.devices) { x.tcp ||= []; x.pos ||= {} }
+      change(c => { Object.assign(c, { maps: d.maps, devices: d.devices, links: d.links, zones: d.zones }); S.map = d.maps[0].id })
+      S.sel = { kind: '', ids: new Set() }; dlg.close(); view('map'); fit(); toast(`${many(d.devices.length, 'device')} loaded`, 'Undo', doUndo)
+    } catch { toast('That is not a Fanar map file.') }
+    file.value = ''
+  } })
+  dialog('Settings', [
+    h('div', { class: 'two' }, num('Check every (seconds)', 'interval', 5, 3600, 'A device can have its own value.'), num('Down after (missed checks)', 'fails', 1, 10, 'After one miss, Fanar checks again every 3 seconds.'),
+      num('Wait for an answer (ms)', 'timeout', 200, 10000, 'Raise it for satellite or 4G links.'), num('Slow above (ms)', 'slowMs', 1, 10000, 'Three slow checks in a row show a warning.')),
+    h('div', { class: 'f' }, h('span', {}, 'When a device goes down or comes back'), ck('Show a Windows notification', 'popups'), ck('Play a sound in this window', 'sound')),
+    h('div', { class: 'f' }, h('span', {}, 'Backup'), h('div', { class: 'row' }, btn('Download the map', () => download(`fanar-map-${stamp()}.json`, JSON.stringify(S.cfg, null, 1), 'application/json')), btn('Load a map file', () => file.click()), file), h('span', { class: 'help' }, `Everything is stored in ${S.dir}`))],
+  [h('span', { class: 'dim' }, `Fanar ${S.version}`), btn('Quit and stop monitoring', async () => { if (saving()) await new Promise(r => setTimeout(r, 800)); await api('POST', 'quit').catch(() => {}); dlg.close() }, 'warnout'), btn('Done', () => dlg.close(), 'main')], 600)
+}
+
+// ---------- Wall screen ----------
+
+function wall(on) {
+  S.wall = on
+  if (on) { S.edit = false; S.sel = { kind: '', ids: new Set() }; view('map'); document.documentElement.requestFullscreen?.().catch(() => {}) } else if (document.fullscreenElement) document.exitFullscreen()
+  document.body.classList.toggle('wall', on)
+  $('#wall').hidden = !on
+  wallBar(); requestAnimationFrame(fit)
+}
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && S.wall) wall(false); else requestAnimationFrame(fit) })
+function wallBar() {
+  if (!S.wall) return
+  const bad = S.cfg.devices.filter(d => stat(d) === 'down').map(title)
+  $('#wall').replaceChildren(...lamps(false), h('span', { class: 'say', dir: 'auto' }, bad.length ? bad.join(', ') : headline()), h('span', { class: 'clk' }, clock(now())))
+}
+
+// ---------- Live updates ----------
+
+async function load() {
+  const v = await api('GET', 'state')
+  Object.assign(S, { cfg: v.config, events: v.events || [], blind: v.blind, nets: v.nets || [], version: v.version, dir: v.dir })
+  S.live = new Map(v.live.map(l => [l.id, l]))
+  allEvents = null
+  index()
+  const want = S.map || pref('map')
+  S.map = S.cfg.maps.some(m => m.id === want) ? want : S.cfg.maps[0].id
+  stats()
+}
+async function stats() { S.stats = await api('GET', 'stats').catch(() => S.stats); if (S.view === 'list') listView() }
+S.on.reload = async () => { await load(); all() }
+
+let es
+function listen() {
+  es = new EventSource('/api/stream')
+  es.onopen = async () => { if (S.lost) { S.lost = false; await S.on.reload() } }
+  es.onerror = () => { setTimeout(() => { if (es.readyState !== 1 && !S.lost) { S.lost = true; banner() } }, 4000); if (es.readyState === 2) setTimeout(listen, 3000) }
+  es.onmessage = m => {
+    const p = JSON.parse(m.data), was = S.blind
+    if (p.rev > S.cfg.rev && !saving()) return S.on.reload()
+    const ids = (p.live || []).map(l => { const o = S.live.get(l.id); S.live.set(l.id, l); return { id: l.id, moved: !o || o.s !== l.s || !!o.sus !== !!l.sus } })
+    S.blind = p.blind
+    if (p.events) {
+      S.events.push(...p.events); if (S.events.length > 3000) S.events.splice(0, 1000)
+      allEvents?.push(...p.events)
+      if (p.events.some(e => e.to === 'down' || e.kind === 'blind')) chime(true)
+      else if (p.events.some(e => e.from === 'down' || e.kind === 'sight')) chime(false)
+    }
+    const moved = was !== S.blind || ids.some(i => i.moved) || !!p.events
+    if (was !== S.blind) banner()
+    if (S.view === 'map') moved ? paint() : paint(ids.map(i => i.id))
+    if (moved) { bar(); wallBar() }
+    if (S.view === 'list' && !$('#table').matches(':focus-within')) listSoon()
+    if (S.view === 'log' && p.events) logView()
+    if (moved) panelLive(); else if (S.sel.kind === 'dev') panelLive(ids.map(i => i.id))
+  }
+}
+let listTimer
+const listSoon = () => { listTimer ||= setTimeout(() => { listTimer = null; if (S.view === 'list') listView() }, 1500) }
+
+S.on.cfg = (o = {}) => { bar(); tools(); if (S.view === 'map') draw(); else table(); if (!o.keepPanel) panel() }
+S.on.sel = () => { if (S.view === 'map') paint(); else if (S.view === 'list') listView(); panel() }
+S.on.undo = doUndo
+S.on.edit = on => { S.edit = on; S.tool = ''; if (S.view !== 'map' || S.wall) { S.wall && wall(false); S.view = 'map'; $('#stage').hidden = false; $('#table').hidden = true } if (!on && S.sel.kind !== 'dev') S.sel = { kind: '', ids: new Set() }; if (!on && S.sel.ids.size > 1) S.sel = { kind: '', ids: new Set() }; all() }
+
+// ---------- Search and keys ----------
+
+$('#q').addEventListener('input', () => { if (S.view !== 'map') return table(); const l = $('#q').value.trim() ? found() : []; if (l.length === 1) goTo(l[0].id) })
+$('#q').addEventListener('keydown', e => {
+  if (e.key === 'Escape') { e.target.value = ''; e.target.blur(); if (S.view !== 'map') table() }
+  if (e.key === 'Enter' && e.target.value.trim()) { const l = found(); if (l.length === 1) { view('map'); goTo(l[0].id) } else { S.filter = ''; view('list') } }
+})
+addEventListener('keydown', e => {
+  if (dlg.open) return
+  const typing = e.target.matches?.('input,textarea,select')
+  if (e.key === 'Escape') {
+    if (S.wall) return wall(false)
+    if (typing) return e.target.blur()
+    if (stop()) return
+    if (S.tool) return setTool('')
+    if (S.sel.kind) return pickSel('', [])
+    if (S.edit) return S.on.edit(false)
+  }
+  if (typing) return
+  const ctrl = e.ctrlKey || e.metaKey, k = e.key.toLowerCase(), code = e.code // code works with an Arabic layout too
+  if (ctrl && S.edit && code === 'KeyZ') { e.preventDefault(); return e.shiftKey ? doRedo() : doUndo() }
+  if (ctrl && S.edit && code === 'KeyY') { e.preventDefault(); return doRedo() }
+  if (ctrl && S.edit && code === 'KeyA') { e.preventDefault(); return pickSel('dev', mapDevs().map(d => d.id)) }
+  if (ctrl || e.altKey) return
+  if (k === '/' || code === 'Slash') { e.preventDefault(); return $('#q').focus() }
+  if (code === 'KeyE') return S.on.edit(!S.edit)
+  if (code === 'KeyF') return S.view === 'map' && fit()
+  if (code === 'KeyW') return wall(!S.wall)
+  if (k === '+' || k === '=') return zoom(1.25)
+  if (k === '-') return zoom(1 / 1.25)
+  if (!S.edit) return
+  if (code === 'KeyV') return setTool('')
+  if (code === 'KeyC') return setTool('link')
+  if (code === 'KeyA') return setTool('zone')
+  if (k === 'delete' || k === 'backspace') return remove()
+  const step = { arrowleft: [-10, 0], arrowright: [10, 0], arrowup: [0, -10], arrowdown: [0, 10] }[k]
+  if (step && S.sel.kind === 'dev') { e.preventDefault(); change(() => { for (const id of S.sel.ids) { const p = dev(id)?.pos[S.map]; if (p) { p[0] += step[0]; p[1] += step[1] } } }, { keepPanel: true }) }
+})
+
+// ---------- Go ----------
+
+document.querySelectorAll('[data-i]').forEach(e => e.replaceWith(icon(e.dataset.i)))
+try {
+  await load()
+  zoomBar(); all(); listen()
+} catch (e) {
+  console.error(e)
+  S.lost = true
+  $('#banner').hidden = false
+  $('#banner').textContent = 'Fanar did not answer. Close this window and start fanar.exe again.'
+}
+new ResizeObserver(() => { if (S.view === 'map' && S.cfg) camera() }).observe($('#stage'))
+setInterval(() => { if (!S.cfg) return; if (S.view === 'map') paint(); wallBar(); if (!S.edit && !$('#panel').matches(':hover')) panelLive() }, 15000)
+setInterval(stats, 60000)

@@ -1,0 +1,825 @@
+package main
+
+import (
+	"encoding/json"
+	"math"
+	"sort"
+	"strings"
+	"sync"
+	"time"
+)
+
+const (
+	stUnknown = "unknown" // not checked yet
+	stUp      = "up"
+	stWarn    = "warn"    // answers, but slow or a service check fails
+	stDown    = "down"    // no answer, and the path to it works
+	stUnreach = "unreach" // no answer, because everything upstream of it is down
+	stPaused  = "paused"
+
+	bucketSec  = 300            // history resolution: 5 minutes
+	bucketKeep = 8 * 24 * 12    // 8 days of it
+	dayKeep    = 400            // daily totals
+	rawKeep    = 2 * 3600       // seconds of every single check
+	msFail     = math.MaxUint16 // a missed check, in tenths of a ms
+)
+
+type Sample struct {
+	T  uint32
+	Ms uint16 // tenths of a millisecond, msFail = no answer
+}
+
+type Bucket struct {
+	T             uint32
+	N, Lost, Down uint16
+	Avg, Max      uint16 // tenths of a ms
+}
+
+type Day struct {
+	T             uint32 // local midnight
+	N, Lost, Down uint32
+}
+
+// Run is the live state of one device.
+type Run struct {
+	d      Device
+	status string
+	since  time.Time
+	reason string
+	parts  []Part
+	ms     float64 // last latency, -1 = none
+
+	last      time.Time // last check finished
+	lastOK    time.Time // last time anything answered
+	firstFail time.Time // start of the current run of failures
+	fails     int
+	warns     int
+	goods     int
+	holds     int
+	next      time.Time
+	busy      bool
+
+	raw     []Sample
+	buckets []Bucket
+	days    []Day
+}
+
+func (r *Run) failing() bool { return r.fails > 0 }
+
+type Event struct {
+	T      int64  `json:"t"`    // unix seconds
+	Kind   string `json:"kind"` // dev, blind, sight, start, stop, sleep
+	Dev    string `json:"dev,omitempty"`
+	Name   string `json:"name,omitempty"`
+	From   string `json:"from,omitempty"`
+	To     string `json:"to,omitempty"`
+	Reason string `json:"reason,omitempty"`
+	Dur    int64  `json:"dur,omitempty"` // seconds spent in From
+}
+
+type Engine struct {
+	mu    sync.Mutex
+	cfg   *Config
+	devs  map[string]*Run
+	ups   map[string][]string // device -> upstream neighbours
+	downs map[string][]string
+	store *Store
+
+	events     []Event
+	blind      bool
+	blindSince time.Time
+	lastTick   time.Time
+
+	probe    func(Device, time.Duration) []Part
+	slots    chan struct{}
+	dirty    map[string]bool // devices changed since the last push
+	newEvs   []Event
+	cfgDirty bool
+	subs     map[chan []byte]bool
+
+	onAlert func(title, text string, bad bool)
+	onTally func(Tally)
+	alerts  []Event
+	alertAt time.Time
+	tally   Tally
+}
+
+type Tally struct {
+	Up, Warn, Down, Unreach, Paused, Unknown int
+	Blind                                    bool
+}
+
+func NewEngine(s *Store) *Engine {
+	return &Engine{
+		cfg: defaultConfig(), devs: map[string]*Run{}, store: s, probe: probe,
+		slots: make(chan struct{}, 64), dirty: map[string]bool{}, subs: map[chan []byte]bool{},
+	}
+}
+
+// SetConfig swaps in a new drawing and keeps the state of devices that stay.
+func (e *Engine) SetConfig(c *Config, now time.Time) {
+	e.cfg = c
+	e.ups, e.downs = map[string][]string{}, map[string][]string{}
+	for _, l := range c.Links {
+		if l.Dep {
+			e.ups[l.B] = append(e.ups[l.B], l.A)
+			e.downs[l.A] = append(e.downs[l.A], l.B)
+		}
+	}
+	keep := map[string]bool{}
+	fresh := 0
+	for _, d := range c.Devices {
+		keep[d.ID] = true
+		r := e.devs[d.ID]
+		if r == nil {
+			r = &Run{d: d, status: stUnknown, since: now, ms: -1, next: now.Add(time.Duration(fresh) * 40 * time.Millisecond)}
+			fresh++
+			e.devs[d.ID] = r
+			if d.Paused {
+				r.status = stPaused
+			}
+			e.dirty[d.ID] = true
+			continue
+		}
+		old := r.d
+		r.d = d
+		if d.Paused != old.Paused {
+			r.reset()
+			if d.Paused {
+				e.set(r, stPaused, "", now, now)
+			} else {
+				e.set(r, stUnknown, "", now, now)
+				r.next = now
+			}
+		} else if d.Addr != old.Addr || d.HTTP != old.HTTP || d.Ping != old.Ping || !sameInts(d.TCP, old.TCP) {
+			r.reset()
+			r.next = now
+			if d.Addr != old.Addr && !d.Paused { // a different target starts clean
+				r.status, r.since, r.reason = stUnknown, now, ""
+				r.raw = nil
+			}
+		}
+		if lim := now.Add(e.interval(r)); r.next.After(lim) {
+			r.next = lim
+		}
+		e.dirty[d.ID] = true
+	}
+	for id := range e.devs {
+		if !keep[id] {
+			delete(e.devs, id)
+		}
+	}
+	e.cfgDirty = true
+}
+
+func sameInts(a, b []int) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i] != b[i] {
+			return false
+		}
+	}
+	return true
+}
+
+func (r *Run) reset() {
+	r.fails, r.warns, r.goods, r.holds = 0, 0, 0, 0
+	r.firstFail, r.lastOK, r.last = time.Time{}, time.Time{}, time.Time{}
+	r.parts, r.ms = nil, -1
+}
+
+func (r *Run) checkable() bool {
+	d := r.d
+	return !d.Paused && ((d.Addr != "" && (d.Ping || len(d.TCP) > 0)) || d.HTTP != "")
+}
+
+func (r *Run) target() string {
+	if r.d.Addr == "" && r.d.HTTP != "" {
+		h := strings.TrimPrefix(strings.TrimPrefix(r.d.HTTP, "https://"), "http://")
+		h, _, _ = strings.Cut(h, "/")
+		h, _, _ = strings.Cut(h, ":")
+		return h
+	}
+	return r.d.Addr
+}
+
+func (e *Engine) interval(r *Run) time.Duration {
+	s := r.d.Interval
+	if s == 0 {
+		s = e.cfg.Settings.Interval
+	}
+	return time.Duration(s) * time.Second
+}
+
+// Loop runs until stop is closed.
+func (e *Engine) Loop(stop <-chan struct{}) {
+	t := time.NewTicker(250 * time.Millisecond)
+	save := time.NewTicker(5 * time.Minute)
+	defer t.Stop()
+	defer save.Stop()
+	n := 0
+	for {
+		select {
+		case <-stop:
+			return
+		case <-save.C:
+			e.SaveHistory()
+		case <-t.C:
+			now := time.Now()
+			e.mu.Lock()
+			due := e.tick(now)
+			timeout := time.Duration(e.cfg.Settings.Timeout) * time.Millisecond
+			e.mu.Unlock()
+			for _, d := range due {
+				go func() {
+					e.slots <- struct{}{}
+					began := time.Now()
+					parts := e.probe(d, timeout)
+					<-e.slots
+					e.mu.Lock()
+					e.apply(d, parts, began, time.Now())
+					e.mu.Unlock()
+				}()
+			}
+			if n++; n%2 == 0 {
+				e.flush(now)
+			}
+		}
+	}
+}
+
+// tick returns the devices whose turn it is.
+func (e *Engine) tick(now time.Time) []Device {
+	// Round(0) drops the monotonic clock, so a sleeping PC shows as a jump.
+	if !e.lastTick.IsZero() {
+		if gap := now.Round(0).Sub(e.lastTick.Round(0)); gap > 45*time.Second {
+			e.log(Event{T: e.lastTick.Unix(), Kind: "sleep", Dur: int64(gap.Seconds())})
+			for _, r := range e.devs {
+				r.fails, r.warns, r.goods, r.holds = 0, 0, 0, 0
+				r.firstFail, r.lastOK = time.Time{}, time.Time{}
+				r.next = now.Add(10 * time.Second) // let Wi-Fi or VPN come back first
+			}
+		}
+	}
+	e.lastTick = now
+	var due []Device
+	for _, r := range e.devs {
+		if !r.busy && !now.Before(r.next) && r.checkable() {
+			r.busy = true
+			r.next = now.Add(e.interval(r))
+			due = append(due, r.d)
+		}
+	}
+	return due
+}
+
+// apply takes the result of one round of checks.
+func (e *Engine) apply(d Device, parts []Part, began, now time.Time) {
+	r := e.devs[d.ID]
+	if r == nil {
+		return
+	}
+	r.busy = false
+	if r.d.Paused || r.d.Addr != d.Addr || r.d.HTTP != d.HTTP || len(parts) == 0 {
+		r.next = now
+		return
+	}
+	// A check that was in flight while the PC slept says nothing.
+	if now.Round(0).Sub(began.Round(0)) > 40*time.Second {
+		return
+	}
+	r.last, r.parts = now, parts
+	e.dirty[r.d.ID] = true
+
+	alive, ms := false, -1.0
+	var bad []string
+	for _, p := range parts {
+		if p.OK {
+			if !alive {
+				ms = p.Ms
+			}
+			alive = true
+		} else {
+			bad = append(bad, p.Name+": "+p.Note)
+		}
+	}
+	r.ms = ms
+
+	if alive {
+		r.lastOK, r.fails, r.holds, r.firstFail = now, 0, 0, time.Time{}
+		if e.blind && (isPrivate(r.target()) || !e.privateWitness()) {
+			e.endBlind(now)
+		}
+		slow := r.d.SlowMs
+		if slow == 0 {
+			slow = e.cfg.Settings.SlowMs
+		}
+		why := strings.Join(bad, ", ")
+		if why == "" && ms >= float64(slow) {
+			why = "slow"
+		}
+		if why != "" {
+			r.warns++
+			r.goods = 0
+		} else {
+			r.goods++
+			r.warns = 0
+		}
+		switch r.status {
+		case stUnknown, stDown, stUnreach:
+			to := stUp
+			if len(bad) > 0 {
+				to = stWarn
+			}
+			was := r.status
+			e.set(r, to, pick(to == stWarn, why, ""), now, now)
+			if was != stUnknown {
+				e.hurry(e.downs[r.d.ID], now, 400)
+			}
+		case stUp:
+			if r.warns >= 3 {
+				e.set(r, stWarn, why, now, now)
+			} else if r.warns > 0 && len(bad) > 0 {
+				r.next = now.Add(e.retryGap(r))
+			}
+		case stWarn:
+			if r.goods >= 2 {
+				e.set(r, stUp, "", now, now)
+			} else if why != "" {
+				r.reason = why
+			}
+		}
+	} else {
+		r.fails++
+		r.warns, r.goods = 0, 0
+		if r.firstFail.IsZero() {
+			r.firstFail = began
+		}
+		need := e.cfg.Settings.Fails
+		switch {
+		case r.status == stDown:
+			r.reason = strings.Join(bad, ", ")
+		case r.fails < need:
+			r.next = now.Add(e.retryGap(r))
+		default:
+			e.judge(r, strings.Join(bad, ", "), now)
+		}
+	}
+	if !e.blind || alive {
+		r.record(now, alive, ms)
+	}
+}
+
+func pick[T any](c bool, a, b T) T {
+	if c {
+		return a
+	}
+	return b
+}
+
+// retryGap re-checks a suspect quickly instead of waiting a whole interval.
+func (e *Engine) retryGap(r *Run) time.Duration { return min(e.interval(r), 3*time.Second) }
+
+// judge decides what a silent device means: down, unreachable, or that this
+// PC itself cannot see the network.
+func (e *Engine) judge(r *Run, why string, now time.Time) {
+	hold := func(ids []string) {
+		e.hurry(ids, now, 25)
+		r.holds++
+		r.next = now.Add(2 * time.Second)
+	}
+
+	if ups := e.activeUps(r.d.ID); len(ups) > 0 {
+		dead, names := 0, []string{}
+		var ask []string
+		for _, u := range ups {
+			if u.lastOK.After(r.firstFail) {
+				e.down(r, why, now) // the path to it works, so the device itself is down
+				return
+			}
+			if u.status == stDown || u.status == stUnreach {
+				dead++
+				names = append(names, u.d.Name)
+			} else {
+				ask = append(ask, u.d.ID)
+			}
+		}
+		if dead == len(ups) {
+			sort.Strings(names)
+			e.set(r, stUnreach, "behind "+strings.Join(names, " and "), r.firstFail, now)
+			return
+		}
+		if e.blind {
+			return
+		}
+		if r.holds < 12 {
+			hold(ask)
+			return
+		}
+		e.down(r, why, now)
+		return
+	}
+
+	// Top of the tree. Before calling it down, make sure this PC can still
+	// see something else on the same side of the network.
+	if e.blind {
+		return
+	}
+	private := isPrivate(r.target())
+	onlyPrivate := e.privateWitness()
+	var ask []string
+	others, silent := 0, 0
+	for _, o := range e.devs {
+		if o == r || !o.checkable() || (onlyPrivate && !isPrivate(o.target())) {
+			continue
+		}
+		if o.lastOK.After(r.firstFail) && (!private || isPrivate(o.target())) {
+			e.down(r, why, now)
+			return
+		}
+		others++
+		if o.failing() && o.last.After(r.firstFail) {
+			silent++
+		} else {
+			ask = append(ask, o.d.ID)
+		}
+	}
+	if others < 2 {
+		e.down(r, why, now)
+		return
+	}
+	if silent == others {
+		e.blind, e.blindSince = true, r.firstFail
+		e.log(Event{T: r.firstFail.Unix(), Kind: "blind"})
+		e.alerts = append(e.alerts, Event{Kind: "blind"})
+		return
+	}
+	if r.holds < 60 {
+		hold(ask)
+		return
+	}
+	e.down(r, why, now)
+}
+
+// privateWitness: with three or more devices on private addresses, only those
+// prove that this PC can see the work network. 8.8.8.8 also answers from home.
+func (e *Engine) privateWitness() bool {
+	n := 0
+	for _, o := range e.devs {
+		if o.checkable() && isPrivate(o.target()) {
+			if n++; n >= 3 {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func (e *Engine) endBlind(now time.Time) {
+	e.blind = false
+	e.log(Event{T: now.Unix(), Kind: "sight", Dur: int64(now.Sub(e.blindSince).Seconds())})
+	e.alerts = append(e.alerts, Event{Kind: "sight"})
+	i := 0
+	for _, r := range e.devs {
+		r.fails, r.holds, r.firstFail = 0, 0, time.Time{}
+		if r.checkable() {
+			r.next = now.Add(time.Second + time.Duration(i)*20*time.Millisecond)
+			i++
+		}
+		e.dirty[r.d.ID] = true
+	}
+}
+
+// activeUps lists the monitored devices directly upstream. It looks through
+// devices that are paused or have no address, such as an unmanaged switch.
+func (e *Engine) activeUps(id string) []*Run {
+	var out []*Run
+	seen := map[string]bool{id: true}
+	var walk func(string)
+	walk = func(at string) {
+		for _, u := range e.ups[at] {
+			r := e.devs[u]
+			if r == nil || seen[u] {
+				continue
+			}
+			seen[u] = true
+			if r.checkable() {
+				out = append(out, r)
+			} else {
+				walk(u)
+			}
+		}
+	}
+	walk(id)
+	return out
+}
+
+func (e *Engine) hurry(ids []string, now time.Time, limit int) {
+	for i, id := range ids {
+		if i >= limit {
+			return
+		}
+		if r := e.devs[id]; r != nil {
+			if at := now.Add(time.Duration(i) * 20 * time.Millisecond); r.next.After(at) {
+				r.next = at
+			}
+		}
+	}
+}
+
+func (e *Engine) down(r *Run, why string, now time.Time) {
+	e.set(r, stDown, why, r.firstFail, now)
+	e.hurry(e.downs[r.d.ID], now, 400)
+}
+
+// set moves a device to a new state. at is when the change really began.
+func (e *Engine) set(r *Run, to, reason string, at, now time.Time) {
+	r.reason = reason
+	e.dirty[r.d.ID] = true
+	if r.status == to {
+		return
+	}
+	from, since := r.status, r.since
+	if at.Before(since) || at.IsZero() {
+		at = now
+	}
+	r.status, r.since = to, at
+
+	// Right after a start or an un-pause: say nothing about what is fine.
+	if from == stUnknown && (to == stUp || to == stPaused) || to == stUnknown {
+		return
+	}
+	ev := Event{T: at.Unix(), Kind: "dev", Dev: r.d.ID, Name: r.d.Name, From: from, To: to, Reason: reason}
+	if from != stUnknown {
+		ev.Dur = int64(at.Sub(since).Seconds())
+	}
+	e.log(ev)
+	if to == stDown || (from == stDown && (to == stUp || to == stWarn)) {
+		e.alerts = append(e.alerts, ev)
+	}
+}
+
+func (e *Engine) log(ev Event) {
+	e.events = append(e.events, ev)
+	if len(e.events) > 6000 {
+		e.events = append([]Event(nil), e.events[1000:]...)
+	}
+	e.newEvs = append(e.newEvs, ev)
+	if e.store != nil {
+		e.store.AppendEvent(ev)
+	}
+}
+
+func tenth(ms float64) uint16 { return uint16(min(math.Max(ms, 0)*10, msFail-1)) }
+
+func (r *Run) record(now time.Time, alive bool, ms float64) {
+	t := uint32(now.Unix())
+	v := uint16(msFail)
+	if alive {
+		v = tenth(ms)
+	}
+	r.raw = append(r.raw, Sample{t, v})
+	if n := 0; len(r.raw) > 0 && r.raw[0].T+rawKeep+600 < t {
+		for n < len(r.raw) && r.raw[n].T+rawKeep < t {
+			n++
+		}
+		r.raw = append([]Sample(nil), r.raw[n:]...)
+	}
+
+	isDown := r.status == stDown || r.status == stUnreach
+	bt := t - t%bucketSec
+	if len(r.buckets) == 0 || r.buckets[len(r.buckets)-1].T < bt {
+		r.buckets = append(r.buckets, Bucket{T: bt})
+		if len(r.buckets) > bucketKeep+288 {
+			r.buckets = append([]Bucket(nil), r.buckets[288:]...)
+		}
+	}
+	b := &r.buckets[len(r.buckets)-1]
+	if b.N < math.MaxUint16 {
+		b.N++
+		if alive {
+			k := uint32(b.N - b.Lost) // answered so far, this one included
+			b.Avg = uint16((uint32(b.Avg)*(k-1) + uint32(v)) / k)
+			b.Max = max(b.Max, v)
+		} else {
+			b.Lost++
+		}
+		if isDown {
+			b.Down++
+		}
+	}
+
+	y, m, dd := now.Date()
+	mid := uint32(time.Date(y, m, dd, 0, 0, 0, 0, now.Location()).Unix())
+	if len(r.days) == 0 || r.days[len(r.days)-1].T < mid {
+		r.days = append(r.days, Day{T: mid})
+		if len(r.days) > dayKeep {
+			r.days = append([]Day(nil), r.days[len(r.days)-dayKeep:]...)
+		}
+	}
+	y2 := &r.days[len(r.days)-1]
+	y2.N++
+	if !alive {
+		y2.Lost++
+	}
+	if isDown {
+		y2.Down++
+	}
+}
+
+// Stats holds percentages, or -1 when there is nothing to measure yet.
+type Stats struct {
+	Up24   float64 `json:"up24"`
+	Up7    float64 `json:"up7"`
+	Up30   float64 `json:"up30"`
+	Loss24 float64 `json:"loss24"`
+	Avg24  float64 `json:"avg24"`
+}
+
+func (r *Run) stats(now time.Time) Stats {
+	t := now.Unix()
+	var n1, l1, d1, n7, d7, n30, d30 uint64
+	var sum, cnt float64
+	for i := len(r.buckets) - 1; i >= 0; i-- {
+		b := r.buckets[i]
+		age := t - int64(b.T)
+		if age > 7*86400 {
+			break
+		}
+		n7 += uint64(b.N)
+		d7 += uint64(b.Down)
+		if age <= 86400 {
+			n1 += uint64(b.N)
+			l1 += uint64(b.Lost)
+			d1 += uint64(b.Down)
+			k := float64(b.N - b.Lost)
+			sum += float64(b.Avg) / 10 * k
+			cnt += k
+		}
+	}
+	for i := len(r.days) - 1; i >= 0 && t-int64(r.days[i].T) <= 30*86400; i-- {
+		n30 += uint64(r.days[i].N)
+		d30 += uint64(r.days[i].Down)
+	}
+	pct := func(part, all uint64) float64 {
+		if all == 0 {
+			return -1
+		}
+		return 100 * float64(part) / float64(all)
+	}
+	s := Stats{Up24: pct(n1-d1, n1), Up7: pct(n7-d7, n7), Up30: pct(n30-d30, n30), Loss24: pct(l1, n1), Avg24: -1}
+	if cnt > 0 {
+		s.Avg24 = sum / cnt
+	}
+	return s
+}
+
+// ---------- Pushing changes to the window and the tray ----------
+
+type Live struct {
+	ID     string  `json:"id"`
+	Status string  `json:"s"`
+	Since  int64   `json:"since"`
+	Reason string  `json:"why,omitempty"`
+	Ms     float64 `json:"ms"`
+	Last   int64   `json:"last"`
+	Sus    bool    `json:"sus,omitempty"` // missed a check, being verified
+	Parts  []Part  `json:"parts,omitempty"`
+}
+
+func (r *Run) live() Live {
+	l := Live{ID: r.d.ID, Status: r.status, Since: r.since.Unix(), Reason: r.reason, Ms: math.Round(r.ms*10) / 10, Parts: r.parts}
+	if !r.last.IsZero() {
+		l.Last = r.last.Unix()
+	}
+	l.Sus = r.fails > 0 && r.status != stDown && r.status != stUnreach
+	return l
+}
+
+type push struct {
+	Now    int64   `json:"now"`
+	Live   []Live  `json:"live,omitempty"`
+	Events []Event `json:"events,omitempty"`
+	Rev    int     `json:"rev,omitempty"`
+	Blind  int64   `json:"blind"` // unix time, 0 = can see the network
+}
+
+func (e *Engine) blindAt() int64 {
+	if e.blind {
+		return e.blindSince.Unix()
+	}
+	return 0
+}
+
+func (e *Engine) flush(now time.Time) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+
+	if len(e.dirty) > 0 || len(e.newEvs) > 0 || e.cfgDirty {
+		p := push{Now: now.Unix(), Events: e.newEvs, Blind: e.blindAt()}
+		for id := range e.dirty {
+			if r := e.devs[id]; r != nil {
+				p.Live = append(p.Live, r.live())
+			}
+		}
+		if e.cfgDirty {
+			p.Rev = e.cfg.Rev
+		}
+		e.dirty, e.newEvs, e.cfgDirty = map[string]bool{}, nil, false
+		if len(e.subs) > 0 {
+			b, _ := json.Marshal(p)
+			for ch := range e.subs {
+				select {
+				case ch <- b:
+				default: // window stopped reading: drop it, it will reconnect
+					delete(e.subs, ch)
+					close(ch)
+				}
+			}
+		}
+		if t := e.count(); t != e.tally {
+			e.tally = t
+			if e.onTally != nil {
+				e.onTally(t)
+			}
+		}
+	}
+
+	// Group alerts that arrive together into one popup.
+	if len(e.alerts) == 0 {
+		e.alertAt = time.Time{}
+	} else if e.alertAt.IsZero() {
+		e.alertAt = now.Add(4 * time.Second)
+	} else if now.After(e.alertAt) {
+		if e.onAlert != nil && e.cfg.Settings.Popups {
+			if title, text, bad := alertText(e.alerts); title != "" {
+				go e.onAlert(title, text, bad)
+			}
+		}
+		e.alerts, e.alertAt = nil, time.Time{}
+	}
+}
+
+func alertText(evs []Event) (title, text string, bad bool) {
+	var down, up []string
+	for _, v := range evs {
+		switch {
+		case v.Kind == "blind":
+			return "No device answers", "This PC may be off the work network. Fanar is not recording outages until something answers.", true
+		case v.Kind == "sight":
+			title, text = "Devices answer again", "Fanar is recording again."
+		case v.To == stDown:
+			down = append(down, v.Name)
+		default:
+			up = append(up, v.Name+" (was down "+span(v.Dur)+")")
+		}
+	}
+	list := func(a []string) string {
+		if len(a) > 5 {
+			return strings.Join(a[:5], ", ") + " and " + itoa(len(a)-5) + " more"
+		}
+		return strings.Join(a, ", ")
+	}
+	switch {
+	case len(down) == 1:
+		title, text = down[0]+" is down", ""
+	case len(down) > 1:
+		title, text = itoa(len(down))+" devices are down", list(down)
+	}
+	if len(up) > 0 {
+		if title == "" || len(down) == 0 {
+			title, text = pick(len(up) == 1, "Back up", itoa(len(up))+" devices are back up"), list(up)
+		} else {
+			text = strings.TrimSpace(text + "\nBack up: " + list(up))
+		}
+	}
+	if len(down) > 0 && text == "" {
+		text = "No answer to its checks."
+	}
+	return title, text, len(down) > 0
+}
+
+func (e *Engine) count() Tally {
+	t := Tally{Blind: e.blind}
+	for _, r := range e.devs {
+		switch r.status {
+		case stUp:
+			t.Up++
+		case stWarn:
+			t.Warn++
+		case stDown:
+			t.Down++
+		case stUnreach:
+			t.Unreach++
+		case stPaused:
+			t.Paused++
+		default:
+			if r.checkable() {
+				t.Unknown++
+			}
+		}
+	}
+	return t
+}

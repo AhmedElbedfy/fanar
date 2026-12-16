@@ -1,0 +1,213 @@
+package main
+
+import (
+	"errors"
+	"fmt"
+	"net"
+	"net/url"
+	"regexp"
+	"strings"
+)
+
+// ---------- What the user draws (saved in data/fanar.json) ----------
+
+type Config struct {
+	Rev      int      `json:"rev"`
+	Settings Settings `json:"settings"`
+	Maps     []Map    `json:"maps"`
+	Devices  []Device `json:"devices"`
+	Links    []Link   `json:"links"`
+	Zones    []Zone   `json:"zones"`
+}
+
+type Settings struct {
+	Interval int  `json:"interval"` // seconds between checks
+	Timeout  int  `json:"timeout"`  // ms to wait for an answer
+	Fails    int  `json:"fails"`    // missed checks in a row before "down"
+	SlowMs   int  `json:"slowMs"`   // latency that counts as a warning
+	Sound    bool `json:"sound"`
+	Popups   bool `json:"popups"`
+}
+
+type Map struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
+type Device struct {
+	ID       string                `json:"id"`
+	Name     string                `json:"name"`
+	Type     string                `json:"type"`
+	Addr     string                `json:"addr"`
+	Ping     bool                  `json:"ping"`
+	TCP      []int                 `json:"tcp"`
+	HTTP     string                `json:"http"`
+	Interval int                   `json:"interval"` // 0 = use the setting
+	SlowMs   int                   `json:"slowMs"`   // 0 = use the setting
+	Paused   bool                  `json:"paused"`
+	Notes    string                `json:"notes"`
+	Pos      map[string][2]float64 `json:"pos"` // map id -> x,y
+}
+
+// Link joins A to B. When Dep is true, A is upstream of B: if every
+// upstream neighbour of B is down, B is "unreachable" instead of "down".
+type Link struct {
+	ID    string `json:"id"`
+	A     string `json:"a"`
+	B     string `json:"b"`
+	Dep   bool   `json:"dep"`
+	Label string `json:"label"`
+}
+
+type Zone struct {
+	ID    string  `json:"id"`
+	Map   string  `json:"map"`
+	Label string  `json:"label"`
+	X     float64 `json:"x"`
+	Y     float64 `json:"y"`
+	W     float64 `json:"w"`
+	H     float64 `json:"h"`
+}
+
+func defaultConfig() *Config {
+	return &Config{
+		Rev:      1,
+		Settings: Settings{Interval: 30, Timeout: 1500, Fails: 3, SlowMs: 200, Sound: true, Popups: true},
+		Maps:     []Map{{ID: "main", Name: "Network"}},
+		Devices:  []Device{}, Links: []Link{}, Zones: []Zone{},
+	}
+}
+
+var idRe = regexp.MustCompile(`^[A-Za-z0-9_-]{1,40}$`)
+
+func clampInt(v, lo, hi, def int) int {
+	if v == 0 {
+		return def
+	}
+	if v < lo {
+		return lo
+	}
+	if v > hi {
+		return hi
+	}
+	return v
+}
+
+func cut(s string, n int) string {
+	s = strings.TrimSpace(s)
+	r := []rune(s)
+	if len(r) > n {
+		return string(r[:n])
+	}
+	return s
+}
+
+// clean repairs what it can and rejects what it cannot.
+func (c *Config) clean() error {
+	s := &c.Settings
+	s.Interval = clampInt(s.Interval, 5, 3600, 30)
+	s.Timeout = clampInt(s.Timeout, 200, 10000, 1500)
+	s.Fails = clampInt(s.Fails, 1, 10, 3)
+	s.SlowMs = clampInt(s.SlowMs, 1, 10000, 200)
+
+	if len(c.Maps) == 0 {
+		c.Maps = []Map{{ID: "main", Name: "Network"}}
+	}
+	if len(c.Maps) > 50 || len(c.Devices) > 5000 || len(c.Links) > 20000 || len(c.Zones) > 1000 {
+		return errors.New("too many items")
+	}
+	maps := map[string]bool{}
+	for i := range c.Maps {
+		m := &c.Maps[i]
+		if !idRe.MatchString(m.ID) || maps[m.ID] {
+			return fmt.Errorf("map %d has a bad or repeated id", i+1)
+		}
+		maps[m.ID] = true
+		if m.Name = cut(m.Name, 60); m.Name == "" {
+			m.Name = "Map"
+		}
+	}
+
+	devs := map[string]bool{}
+	for i := range c.Devices {
+		d := &c.Devices[i]
+		if !idRe.MatchString(d.ID) || devs[d.ID] {
+			return fmt.Errorf("device %d has a bad or repeated id", i+1)
+		}
+		devs[d.ID] = true
+		d.Name, d.Addr, d.Type, d.Notes = cut(d.Name, 80), cut(d.Addr, 253), cut(d.Type, 20), cut(d.Notes, 4000)
+		if strings.ContainsAny(d.Addr, " \t\r\n/\\\"'<>|&;") {
+			return fmt.Errorf("%q is not an address. Use an IP address or a host name", d.Addr)
+		}
+		if d.HTTP = cut(d.HTTP, 500); d.HTTP != "" {
+			u, err := url.Parse(d.HTTP)
+			if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+				return fmt.Errorf("%q is not a web address. Start it with http:// or https://", d.HTTP)
+			}
+		}
+		ports := []int{}
+		seen := map[int]bool{}
+		for _, p := range d.TCP {
+			if p > 0 && p < 65536 && !seen[p] && len(ports) < 10 {
+				ports, seen[p] = append(ports, p), true
+			}
+		}
+		d.TCP = ports
+		if d.Interval != 0 {
+			d.Interval = clampInt(d.Interval, 5, 3600, 0)
+		}
+		if d.SlowMs != 0 {
+			d.SlowMs = clampInt(d.SlowMs, 1, 10000, 0)
+		}
+		pos := map[string][2]float64{}
+		for k, v := range d.Pos {
+			if maps[k] {
+				pos[k] = v
+			}
+		}
+		if len(pos) == 0 {
+			pos[c.Maps[0].ID] = [2]float64{0, 0}
+		}
+		d.Pos = pos
+	}
+
+	links := []Link{}
+	lid, pair := map[string]bool{}, map[string]bool{}
+	for _, l := range c.Links {
+		key := l.A + ">" + l.B
+		if l.B < l.A {
+			key = l.B + ">" + l.A
+		}
+		if !idRe.MatchString(l.ID) || lid[l.ID] || !devs[l.A] || !devs[l.B] || l.A == l.B || pair[key] {
+			continue
+		}
+		lid[l.ID], pair[key] = true, true
+		l.Label = cut(l.Label, 60)
+		links = append(links, l)
+	}
+	c.Links = links
+
+	zones := []Zone{}
+	for _, z := range c.Zones {
+		if idRe.MatchString(z.ID) && maps[z.Map] && z.W > 0 && z.H > 0 {
+			z.Label = cut(z.Label, 60)
+			zones = append(zones, z)
+		}
+	}
+	c.Zones = zones
+	if c.Devices == nil {
+		c.Devices = []Device{}
+	}
+	return nil
+}
+
+var cgnat = &net.IPNet{IP: net.IPv4(100, 64, 0, 0).To4(), Mask: net.CIDRMask(10, 32)}
+
+// isPrivate reports whether an address is inside a private network. A bare
+// host name with no dots counts as private.
+func isPrivate(addr string) bool {
+	if ip := net.ParseIP(addr); ip != nil {
+		return ip.IsPrivate() || ip.IsLinkLocalUnicast() || cgnat.Contains(ip)
+	}
+	return addr != "" && !strings.Contains(addr, ".")
+}

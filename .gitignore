@@ -1,0 +1,4 @@
+# built program and its saved maps, log and history
+*.exe
+data/
+__pycache__/
