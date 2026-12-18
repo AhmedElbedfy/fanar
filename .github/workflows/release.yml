@@ -1,0 +1,37 @@
+# Push a tag such as v1.1.0 to publish fanar.exe as a GitHub release.
+# install.ps1 downloads the newest release.
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Test
+        run: go test ./...
+      - name: Check the version
+        run: |
+          want="${GITHUB_REF_NAME#v}"
+          grep -q "const version = \"$want\"" main.go || { echo "main.go says another version than the tag $GITHUB_REF_NAME"; exit 1; }
+      - name: Build
+        env:
+          CGO_ENABLED: "0"
+          GOOS: windows
+          GOARCH: amd64
+        run: |
+          go build -trimpath -ldflags "-s -w -H windowsgui" -o fanar.exe .
+          sha256sum fanar.exe | cut -d' ' -f1 > fanar.exe.sha256
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" fanar.exe fanar.exe.sha256 --title "Fanar $GITHUB_REF_NAME" --generate-notes

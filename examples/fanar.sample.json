@@ -1,0 +1,402 @@
+{
+ "rev": 1,
+ "settings": {
+  "interval": 30,
+  "timeout": 1500,
+  "fails": 3,
+  "slowMs": 200,
+  "sound": true,
+  "popups": true
+ },
+ "maps": [
+  {
+   "id": "main",
+   "name": "Network"
+  }
+ ],
+ "devices": [
+  {
+   "id": "isp",
+   "name": "Internet uplink",
+   "type": "internet",
+   "addr": "203.0.113.1",
+   "ping": true,
+   "tcp": [],
+   "http": "",
+   "interval": 0,
+   "slowMs": 0,
+   "paused": false,
+   "notes": "The provider's gateway. Replace with yours.",
+   "pos": {
+    "main": [
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "id": "fw",
+   "name": "Head office firewall",
+   "type": "firewall",
+   "addr": "192.0.2.1",
+   "ping": true,
+   "tcp": [
+    443
+   ],
+   "http": "https://192.0.2.1/",
+   "interval": 0,
+   "slowMs": 0,
+   "paused": false,
+   "notes": "",
+   "pos": {
+    "main": [
+     0,
+     110
+    ]
+   }
+  },
+  {
+   "id": "core",
+   "name": "Core switch",
+   "type": "switch",
+   "addr": "192.0.2.2",
+   "ping": true,
+   "tcp": [],
+   "http": "",
+   "interval": 0,
+   "slowMs": 0,
+   "paused": false,
+   "notes": "",
+   "pos": {
+    "main": [
+     -130,
+     220
+    ]
+   }
+  },
+  {
+   "id": "srv",
+   "name": "File server",
+   "type": "server",
+   "addr": "192.0.2.10",
+   "ping": true,
+   "tcp": [
+    445
+   ],
+   "http": "",
+   "interval": 0,
+   "slowMs": 0,
+   "paused": false,
+   "notes": "",
+   "pos": {
+    "main": [
+     -260,
+     330
+    ]
+   }
+  },
+  {
+   "id": "prn",
+   "name": "Office printer",
+   "type": "printer",
+   "addr": "192.0.2.20",
+   "ping": true,
+   "tcp": [],
+   "http": "http://192.0.2.20/",
+   "interval": 0,
+   "slowMs": 0,
+   "paused": false,
+   "notes": "",
+   "pos": {
+    "main": [
+     -130,
+     330
+    ]
+   }
+  },
+  {
+   "id": "ap",
+   "name": "Wi-Fi AP",
+   "type": "ap",
+   "addr": "192.0.2.30",
+   "ping": true,
+   "tcp": [],
+   "http": "",
+   "interval": 0,
+   "slowMs": 0,
+   "paused": false,
+   "notes": "",
+   "pos": {
+    "main": [
+     0,
+     330
+    ]
+   }
+  },
+  {
+   "id": "ua",
+   "name": "Unmanaged switch",
+   "type": "switch",
+   "addr": "",
+   "ping": false,
+   "tcp": [],
+   "http": "",
+   "interval": 0,
+   "slowMs": 0,
+   "paused": false,
+   "notes": "No address: drawn only. Fanar looks through it to the devices behind it.",
+   "pos": {
+    "main": [
+     -390,
+     330
+    ]
+   }
+  },
+  {
+   "id": "cam",
+   "name": "Door camera",
+   "type": "camera",
+   "addr": "192.0.2.40",
+   "ping": true,
+   "tcp": [],
+   "http": "",
+   "interval": 0,
+   "slowMs": 0,
+   "paused": false,
+   "notes": "",
+   "pos": {
+    "main": [
+     -390,
+     440
+    ]
+   }
+  },
+  {
+   "id": "b1r",
+   "name": "Branch 1 router",
+   "type": "router",
+   "addr": "198.51.100.1",
+   "ping": true,
+   "tcp": [],
+   "http": "",
+   "interval": 0,
+   "slowMs": 0,
+   "paused": false,
+   "notes": "Reached over a site-to-site VPN.",
+   "pos": {
+    "main": [
+     260,
+     220
+    ]
+   }
+  },
+  {
+   "id": "b1p",
+   "name": "Branch 1 POS",
+   "type": "pos",
+   "addr": "198.51.100.10",
+   "ping": true,
+   "tcp": [],
+   "http": "",
+   "interval": 0,
+   "slowMs": 0,
+   "paused": false,
+   "notes": "",
+   "pos": {
+    "main": [
+     195,
+     330
+    ]
+   }
+  },
+  {
+   "id": "b1c",
+   "name": "Branch 1 camera",
+   "type": "camera",
+   "addr": "198.51.100.20",
+   "ping": true,
+   "tcp": [],
+   "http": "",
+   "interval": 0,
+   "slowMs": 0,
+   "paused": false,
+   "notes": "",
+   "pos": {
+    "main": [
+     325,
+     330
+    ]
+   }
+  },
+  {
+   "id": "b2r",
+   "name": "Branch 2 router",
+   "type": "router",
+   "addr": "198.51.100.65",
+   "ping": true,
+   "tcp": [],
+   "http": "",
+   "interval": 0,
+   "slowMs": 0,
+   "paused": false,
+   "notes": "Reached over a site-to-site VPN.",
+   "pos": {
+    "main": [
+     520,
+     220
+    ]
+   }
+  },
+  {
+   "id": "b2p",
+   "name": "Branch 2 POS",
+   "type": "pos",
+   "addr": "198.51.100.74",
+   "ping": true,
+   "tcp": [],
+   "http": "",
+   "interval": 0,
+   "slowMs": 0,
+   "paused": false,
+   "notes": "",
+   "pos": {
+    "main": [
+     455,
+     330
+    ]
+   }
+  },
+  {
+   "id": "b2c",
+   "name": "Branch 2 camera",
+   "type": "camera",
+   "addr": "198.51.100.84",
+   "ping": true,
+   "tcp": [],
+   "http": "",
+   "interval": 0,
+   "slowMs": 0,
+   "paused": false,
+   "notes": "",
+   "pos": {
+    "main": [
+     585,
+     330
+    ]
+   }
+  }
+ ],
+ "links": [
+  {
+   "id": "isp-fw",
+   "a": "isp",
+   "b": "fw",
+   "dep": true,
+   "label": ""
+  },
+  {
+   "id": "fw-core",
+   "a": "fw",
+   "b": "core",
+   "dep": true,
+   "label": ""
+  },
+  {
+   "id": "core-srv",
+   "a": "core",
+   "b": "srv",
+   "dep": true,
+   "label": ""
+  },
+  {
+   "id": "core-prn",
+   "a": "core",
+   "b": "prn",
+   "dep": true,
+   "label": ""
+  },
+  {
+   "id": "core-ap",
+   "a": "core",
+   "b": "ap",
+   "dep": true,
+   "label": ""
+  },
+  {
+   "id": "core-ua",
+   "a": "core",
+   "b": "ua",
+   "dep": true,
+   "label": ""
+  },
+  {
+   "id": "ua-cam",
+   "a": "ua",
+   "b": "cam",
+   "dep": true,
+   "label": ""
+  },
+  {
+   "id": "fw-b1r",
+   "a": "fw",
+   "b": "b1r",
+   "dep": true,
+   "label": "VPN"
+  },
+  {
+   "id": "b1r-b1p",
+   "a": "b1r",
+   "b": "b1p",
+   "dep": true,
+   "label": ""
+  },
+  {
+   "id": "b1r-b1c",
+   "a": "b1r",
+   "b": "b1c",
+   "dep": true,
+   "label": ""
+  },
+  {
+   "id": "fw-b2r",
+   "a": "fw",
+   "b": "b2r",
+   "dep": true,
+   "label": "VPN"
+  },
+  {
+   "id": "b2r-b2p",
+   "a": "b2r",
+   "b": "b2p",
+   "dep": true,
+   "label": ""
+  },
+  {
+   "id": "b2r-b2c",
+   "a": "b2r",
+   "b": "b2c",
+   "dep": true,
+   "label": ""
+  }
+ ],
+ "zones": [
+  {
+   "id": "hq",
+   "map": "main",
+   "label": "Head office",
+   "x": -460,
+   "y": 170,
+   "w": 530,
+   "h": 340
+  },
+  {
+   "id": "branches",
+   "map": "main",
+   "label": "Branches",
+   "x": 170,
+   "y": 170,
+   "w": 440,
+   "h": 230
+  }
+ ]
+}

@@ -42,13 +42,13 @@ export function headline() {
 
 function overview() {
   const list = S.cfg.devices, n = list.filter(d => monitored(d) && !d.paused).length
-  const bad = list.filter(d => ['down', 'warn'].includes(stat(d))).sort((a, b) => STATUS[stat(a)][1] - STATUS[stat(b)][1] || S.live.get(b.id).since - S.live.get(a.id).since)
+  const bad = list.filter(d => ['down', 'warn'].includes(stat(d)) || S.live.get(d.id)?.flap).sort((a, b) => STATUS[stat(a)][1] - STATUS[stat(b)][1] || S.live.get(b.id).since - S.live.get(a.id).since)
   const cut = new Map()
   for (const d of list) if (stat(d) === 'unreach') { const w = S.live.get(d.id).why || ''; cut.set(w, (cut.get(w) || 0) + 1) }
   const out = [h('div', { class: 'sec' }, h('h2', {}, headline()), h('p', { class: 'dim', style: 'margin-top:3px' }, n ? `${many(n, 'device')} checked every ${S.cfg.settings.interval} seconds` : 'Add an IP address to a device to start checking it.'))]
   if (bad.length) out.push(h('div', { class: 'sec' }, h('h3', {}, 'Needs attention'), h('div', {}, bad.slice(0, 60).map(d => {
     const l = S.live.get(d.id), s = stat(d)
-    return h('button', { class: 'li s-' + s, type: 'button', onclick: () => go(d.id) }, dot(s), h('span', {}, h('b', { dir: 'auto' }, title(d)), h('span', { class: 'r' }, l.why === 'slow' ? `Slow: ${ms(l.ms)}` : l.why)), h('span', { class: 't' }, span(now() - l.since)))
+    return h('button', { class: 'li s-' + s, type: 'button', onclick: () => go(d.id) }, dot(s), h('span', {}, h('b', { dir: 'auto' }, title(d)), h('span', { class: 'r' }, l.flap ? 'Keeps going down and up' : l.why === 'slow' ? `Slow: ${ms(l.ms)}` : l.why)), h('span', { class: 't' }, span(now() - l.since)))
   }), [...cut].map(([w, n]) => h('div', { class: 'li' }, dot('unreach'), h('span', {}, h('b', {}, many(n, 'device') + ' unreachable'), h('span', { class: 'r' }, w.replace(/^b/, 'B'))))))))
   const ev = fold(S.events.slice(-250)).reverse().slice(0, 25)
   if (ev.length) out.push(h('div', { class: 'sec' }, h('h3', {}, 'Recent changes'), h('div', {}, ev.map(e => {
@@ -81,6 +81,8 @@ export function say(e) {
   if (e.kind === 'blind') return ['unseen', 'No device answered', 'This PC may have been off the work network']
   if (e.kind === 'sight') return ['up', 'Devices answered again', 'after ' + span(e.dur)]
   const name = e.n ? many(e.n, 'device') : (dev(e.dev) && title(dev(e.dev))) || e.name || 'Deleted device'
+  if (e.kind === 'flap') return ['warn', name, `Went down ${e.reason}. Alerts on hold`]
+  if (e.kind === 'steady') return e.to === 'down' ? ['down', name, 'Stopped going up and down, and stays down'] : ['up', name, 'Steady again']
   if (e.to === 'down') return ['down', name, 'Down. ' + e.reason]
   if (e.to === 'unreach') return ['unreach', name, 'Unreachable, ' + e.reason]
   if (e.to === 'warn') return ['warn', name, e.reason === 'slow' ? 'Slow' : e.reason]
@@ -104,6 +106,7 @@ function details() {
   box.replaceChildren(h('div', { class: 'sec' },
     h('div', { class: 'head' }, h('div', {}, h('h2', { dir: 'auto' }, title(d)), h('p', { class: 'dim' }, kindName(d.type), d.addr ? [', ', h('button', { class: 'lk', type: 'button', title: 'Copy', onclick: () => navigator.clipboard.writeText(d.addr).then(() => toast('Copied ' + d.addr)) }, d.addr)] : '')), h('span', { class: 'x' }, ib('x', 'Close', () => pickSel('', [])))),
     stateLine(d),
+    l.flap ? h('p', { class: 'dim', style: 'margin-top:2px' }, 'It keeps going down and up. Alerts for it are on hold until it stays up or down for 15 minutes.') : '',
     l.why && ['down', 'unreach', 'warn'].includes(s) && l.why !== 'slow' ? h('p', { class: 'dim', style: 'margin-top:2px' }, l.why.replace(/^b/, 'B')) : '',
     s === 'none' ? h('p', { class: 'dim', style: 'margin-top:2px' }, 'It has no IP address, so it is only drawn.') : '',
     h('div', { class: 'row', style: 'margin-top:13px' }, btn('Edit', () => S.on.edit(true), '', 'pencil'),
