@@ -138,6 +138,23 @@ export function stat(d) {
   return l.s
 }
 export const worst = list => list.reduce((w, d) => { const s = stat(d); return STATUS[s][1] < STATUS[w][1] ? s : w }, 'none')
+// Planned maintenance: Fanar keeps checking but sends no alerts.
+// until is unix seconds, 0 means until someone ends it.
+export const maintActive = m => !!m?.on && (!m.until || m.until > now())
+export const mapInMaint = (id = S.map) => maintActive(S.cfg.maps.find(m => m.id === id)?.maint)
+// The device's own switch, or any map it is drawn on.
+export function inMaint(d) {
+  if (maintActive(d.maint)) return true
+  return S.cfg.maps.some(m => d.pos[m.id] && maintActive(m.maint))
+}
+export function maintEnd(list) { // the latest end, 0 if any has none
+  let end = -1
+  for (const m of list) if (maintActive(m)) end = !m.until || end === 0 ? 0 : Math.max(end, m.until)
+  return end
+}
+export const untilText = t => t ? `until ${when(t)}` : 'until you end it'
+export const MAINT_FOR = [[3600, '1 hour'], [7200, '2 hours'], [14400, '4 hours'], [28800, '8 hours'], [0, 'Until I end it']]
+export const startMaint = secs => ({ on: true, until: secs ? Math.round(now()) + secs : 0 })
 export const title = d => d.name || d.addr || kindName(d.type)
 export function tally(list = S.cfg.devices) {
   const t = { down: 0, unreach: 0, warn: 0, unseen: 0, unknown: 0, up: 0, paused: 0, none: 0 }

@@ -134,8 +134,10 @@ export function howItWorks() {
   const st = S.cfg.settings, dlg = $('#dlg')
   const sec = (t, ...kids) => h('section', { class: 'how' }, h('h3', {}, t), ...kids)
   const order = ['up', 'warn', 'down', 'unreach', 'unseen', 'paused', 'none']
+  const a = S.alerts || {}, tg = a.telegram?.on, dc = a.discord?.on
+  const away = tg || dc ? `The only thing sent anywhere else is the alert text, to ${tg && dc ? 'Telegram and Discord' : tg ? 'Telegram' : 'Discord'}, because you turned that on.` : 'Nothing is sent anywhere else, unless you turn on Telegram or Discord alerts.'
   dialog('How Fanar works', [
-    h('p', { class: 'dim' }, 'Fanar runs on this PC and checks your devices from here. Nothing is sent anywhere else.'),
+    h('p', { class: 'dim' }, 'Fanar runs on this PC and checks your devices from here. ' + away),
     sec('1. You add devices',
       h('p', {}, 'Give each device an IP address or host name, and pick what to check. Connect each one behind the device it is reached through, for example a branch switch behind the branch firewall.')),
     sec('2. Fanar checks them',
@@ -143,12 +145,25 @@ export function howItWorks() {
         h('li', {}, h('b', {}, 'Ping: '), 'sends an echo request and waits for the answer.'),
         h('li', {}, h('b', {}, 'TCP port: '), 'opens a connection to the port, for example 443 for HTTPS or 22 for SSH, then closes it.'),
         h('li', {}, h('b', {}, 'Web page: '), 'loads the page. Any answer below HTTP 500 counts as working.')),
-      h('p', {}, `Each device is checked every ${st.interval} seconds, unless it has its own value. Fanar waits up to ${st.timeout} ms for an answer. After one miss it checks again every 3 seconds, and after ${many(st.fails, 'miss', 'misses')} in a row it calls the device down.`)),
+      h('p', {}, `Each device is checked every ${st.interval} seconds. Fanar waits up to ${st.timeout} ms for an answer. After one miss it checks again every 3 seconds, and after ${many(st.fails, 'miss', 'misses')} in a row it calls the device down.`),
+      h('p', {}, 'A device can have its own values for all of this, in Edit. You can also set it to count any failed check as down, for a server whose service matters more than its ping. Otherwise a failed port or web check only shows a warning.')),
     sec('3. The map shows what it found',
       h('div', { class: 'legendlist' }, order.map(s => h('div', { class: 's-' + s }, dot(s), h('b', {}, STATUS[s][0]), h('span', { class: 'dim' }, MEANS[s]))))),
     sec('4. You get an alert',
-      h('p', {}, 'When a device goes down and when it comes back, Fanar shows a Windows notification and can play a sound. If everything behind a dead link stops answering, you get one alert for the link, not one for each device. A device that keeps going down and up alerts once, then waits until it is steady for 15 minutes.')),
+      h('p', {}, 'When a device goes down and when it comes back, Fanar shows a Windows notification and can play a sound. If everything behind a dead link stops answering, you get one alert for the link, not one for each device. A device that keeps going down and up alerts once, then waits until it is steady for 15 minutes.'),
+      h('p', {}, 'You can also get the same alerts in Telegram or Discord. They follow the same rules: one message for a dead link, one for a device that keeps going down and up, and none during maintenance. They are sent even when Windows notifications are off.')),
+    sec('5. Maintenance',
+      h('p', {}, 'Before planned work, start maintenance for one device or for a whole map, for a few hours or until you end it. Fanar keeps checking and logging every change, so you can watch the work, but it sends no alerts, does not count a device that keeps going down and up, and does not count the time as downtime in uptime.'),
+      h('p', {}, 'When maintenance ends, a device that is still down sends one alert, so a change that went wrong does not stay hidden. The map shows devices in maintenance with a blue dotted ring.')),
+    sec('Telegram and Discord keys',
+      h('ul', {},
+        h('li', {}, h('b', {}, 'What they are: '), 'a Telegram bot token, or a Discord webhook address. Whoever has one can post as your bot or into your channel, so treat them like passwords.'),
+        h('li', {}, h('b', {}, 'Where they are kept: '), `in alerts.json in ${S.dir || "Fanar's folder"}. Never in the map file, its daily copies or a map you download, so you can share a map safely.`),
+        h('li', {}, h('b', {}, 'Who can read the file: '), 'The file takes the permissions of Fanar\'s folder. In the usual place, inside your own Windows user folder, that is your account, the administrators of this PC and Windows itself. Other people who sign in to this PC with their own accounts cannot open it. If you run Fanar from a shared folder, for example on D:, anyone who can read that folder can read the file. Fanar does not encrypt it.'),
+        h('li', {}, h('b', {}, 'What this window sees: '), 'only that a key is saved and its last four characters. Fanar never sends a key back to the window, even to you.'),
+        h('li', {}, h('b', {}, 'What is sent: '), 'the alert text, for example "Shop 7 is down" with the time, straight to Telegram or Discord over HTTPS. Nothing else about your network.'),
+        h('li', {}, h('b', {}, 'To stop it: '), 'press Remove in Settings. Fanar deletes the key from this PC. To stop the key working everywhere, also delete the bot in @BotFather or the webhook in Discord.'))),
     sec('What Fanar never does',
-      h('p', {}, 'It never signs in to a device and stores no passwords. The window is served on this PC only, so other PCs cannot open it.'))],
+      h('p', {}, 'It never signs in to a device and stores no device passwords. The window is served on this PC only, so other PCs cannot open it.'))],
   [h('span', { class: 'dim' }, 'Keys: N add a device, / search, E edit the map, W wall screen'), btn('Got it', () => dlg.close(), 'main')], 640)
 }

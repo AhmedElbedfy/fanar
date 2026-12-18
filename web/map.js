@@ -1,5 +1,5 @@
 // The map: drawing, moving, joining.
-import { S, h, svg, icon, ICON, KINDS, $, ib, btn, stat, dev, title, mapDevs, worst, tally, ms, span, now, uid, change, begin, commit, pickSel, one, loops, kindName, monitored, toast, doUndo, doRedo, canUndo, canRedo } from './util.js'
+import { S, h, svg, icon, ICON, KINDS, $, ib, btn, stat, dev, title, mapDevs, worst, tally, ms, span, now, uid, change, begin, commit, pickSel, one, loops, kindName, monitored, toast, doUndo, doRedo, canUndo, canRedo, inMaint } from './util.js'
 
 const root = $('#svg'), world = $('#world'), gz = $('#gz'), gl = $('#gl'), gn = $('#gn'), go = $('#go'), stage = $('#stage')
 const R = 20
@@ -73,6 +73,8 @@ const label = d => short(title(d), world.classList.contains('far') ? 15 : 21)
 
 function subline(d, s, l) {
   if (l.flap && (s === 'up' || s === 'warn' || s === 'down')) return 'flapping'
+  if (l.maint && s === 'down') return 'down, maintenance'
+  if (l.maint && s !== 'paused' && s !== 'none') return 'maintenance'
   if (s === 'down') return 'down ' + span(now() - l.since)
   if (s === 'unreach') return 'unreachable'
   if (s === 'unseen') return 'not visible'
@@ -163,9 +165,9 @@ export function paint(ids) {
     const g = nodes.get(d.id)
     if (!g) continue
     const s = stat(d), l = S.live.get(d.id) || {}, [x, y] = d.pos[S.map]
-    g.setAttribute('class', `node s-${s}${l.flap ? ' flap' : ''}${l.sus && s !== 'unseen' ? ' sus' : ''}${selD.has(d.id) ? ' sel' : ''}${selD.has(d.id) && selD.size === 1 ? ' one' : ''}${zoneAt(x, y) ? ' land' : ''}`)
+    g.setAttribute('class', `node s-${s}${l.flap ? ' flap' : ''}${l.maint || inMaint(d) ? ' maint' : ''}${l.sus && s !== 'unseen' ? ' sus' : ''}${selD.has(d.id) ? ' sel' : ''}${selD.has(d.id) && selD.size === 1 ? ' one' : ''}${zoneAt(x, y) ? ' land' : ''}`)
     g.querySelector('.sub').textContent = subline(d, s, l)
-    g.querySelector('title').textContent = [title(d), d.addr, s === 'none' ? 'Not monitored: it has no address' : '', l.flap ? 'Keeps going down and up' : '', l.why].filter(Boolean).join('\n')
+    g.querySelector('title').textContent = [title(d), d.addr, s === 'none' ? 'Not monitored: it has no address' : '', l.flap ? 'Keeps going down and up' : '', l.maint || inMaint(d) ? 'In maintenance: checked, but no alerts' : '', l.why].filter(Boolean).join('\n')
   }
   for (const l of S.cfg.links) {
     const g = wires.get(l.id)

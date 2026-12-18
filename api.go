@@ -24,6 +24,7 @@ type Server struct {
 	dir  string
 	quit func()
 	scan Scan
+	n    *Notifier
 }
 
 func (s *Server) Handler() http.Handler {
@@ -48,6 +49,30 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/check", s.check)
 	mux.HandleFunc("GET /api/scan", func(w http.ResponseWriter, r *http.Request) { send(w, s.scan.view()) })
 	mux.HandleFunc("POST /api/scan", s.startScan)
+	mux.HandleFunc("GET /api/alerts", func(w http.ResponseWriter, r *http.Request) { send(w, s.n.View()) })
+	mux.HandleFunc("PUT /api/alerts", func(w http.ResponseWriter, r *http.Request) {
+		var ch AlertChange
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8192)).Decode(&ch); err != nil {
+			fail(w, 400, "Fanar could not read that.")
+			return
+		}
+		if err := s.n.Change(ch); err != nil {
+			fail(w, 400, err.Error())
+			return
+		}
+		send(w, s.n.View())
+	})
+	mux.HandleFunc("POST /api/alerts/test", func(w http.ResponseWriter, r *http.Request) {
+		var q struct {
+			To string `json:"to"`
+		}
+		json.NewDecoder(http.MaxBytesReader(w, r.Body, 1024)).Decode(&q)
+		if err := s.n.Test(q.To); err != nil {
+			fail(w, 502, err.Error())
+			return
+		}
+		send(w, s.n.View())
+	})
 	mux.HandleFunc("POST /api/quit", func(w http.ResponseWriter, r *http.Request) {
 		send(w, "ok")
 		go func() { time.Sleep(200 * time.Millisecond); s.quit() }()
@@ -106,7 +131,7 @@ func (s *Server) state(w http.ResponseWriter, r *http.Request) {
 		live = append(live, d.live())
 	}
 	ev := slices.Clone(e.events[max(0, len(e.events)-1500):])
-	out := map[string]any{"version": version, "dir": s.dir, "now": time.Now().Unix(), "config": e.cfg, "live": live, "events": ev, "blind": e.blindAt(), "nets": localNets()}
+	out := map[string]any{"version": version, "dir": s.dir, "now": time.Now().Unix(), "config": e.cfg, "live": live, "events": ev, "blind": e.blindAt(), "nets": localNets(), "alerts": s.n.View()}
 	b, _ := json.Marshal(out)
 	e.mu.Unlock()
 	w.Header().Set("Content-Type", "application/json")

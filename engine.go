@@ -66,8 +66,10 @@ type Run struct {
 	next      time.Time
 	busy      bool
 
-	drops    []time.Time // when it went down, within flapWindow
-	flapping bool
+	drops      []time.Time // when it went down, within flapWindow
+	flapping   bool
+	maint      bool  // in planned maintenance: checked, but no alerts
+	maintUntil int64 // when it ends, 0 = when someone turns it off
 
 	raw     []Sample
 	buckets []Bucket
@@ -78,13 +80,16 @@ func (r *Run) failing() bool { return r.fails > 0 }
 
 type Event struct {
 	T      int64  `json:"t"`    // unix seconds
-	Kind   string `json:"kind"` // dev, blind, sight, start, stop, sleep, flap, steady
+	Kind   string `json:"kind"` // dev, blind, sight, start, stop, sleep, flap, steady, maint, stilldown
 	Dev    string `json:"dev,omitempty"`
 	Name   string `json:"name,omitempty"`
 	From   string `json:"from,omitempty"`
 	To     string `json:"to,omitempty"`
 	Reason string `json:"reason,omitempty"`
 	Dur    int64  `json:"dur,omitempty"` // seconds spent in From
+	Map    string `json:"map,omitempty"` // maint: the map it is for
+	Until  int64  `json:"until,omitempty"`
+	Maint  bool   `json:"maint,omitempty"` // happened during maintenance, so no alert
 }
 
 type Engine struct {
@@ -107,11 +112,15 @@ type Engine struct {
 	cfgDirty bool
 	subs     map[chan []byte]bool
 
-	onAlert func(title, text string, bad bool)
-	onTally func(Tally)
-	alerts  []Event
-	alertAt time.Time
-	tally   Tally
+	onAlert  func(title, text string, bad bool) // Windows notification
+	onRemote func(title, text string, bad bool) // Telegram and Discord
+	onTally  func(Tally)
+
+	maintOn   map[string]bool // maintenance switches seen on: "m:"+map, "d:"+device
+	maintSeen bool
+	alerts    []Event
+	alertAt   time.Time
+	tally     Tally
 }
 
 type Tally struct {
@@ -123,6 +132,7 @@ func NewEngine(s *Store) *Engine {
 	return &Engine{
 		cfg: defaultConfig(), devs: map[string]*Run{}, store: s, probe: probe,
 		slots: make(chan struct{}, 64), dirty: map[string]bool{}, subs: map[chan []byte]bool{},
+		maintOn: map[string]bool{},
 	}
 }
 
@@ -216,6 +226,21 @@ func (r *Run) target() string {
 	return r.d.Addr
 }
 
+func (e *Engine) timeout(d Device) time.Duration {
+	ms := d.Timeout
+	if ms == 0 {
+		ms = e.cfg.Settings.Timeout
+	}
+	return time.Duration(ms) * time.Millisecond
+}
+
+func (e *Engine) fails(r *Run) int {
+	if r.d.Fails > 0 {
+		return r.d.Fails
+	}
+	return e.cfg.Settings.Fails
+}
+
 func (e *Engine) interval(r *Run) time.Duration {
 	s := r.d.Interval
 	if s == 0 {
@@ -241,13 +266,16 @@ func (e *Engine) Loop(stop <-chan struct{}) {
 			now := time.Now()
 			e.mu.Lock()
 			due := e.tick(now)
-			timeout := time.Duration(e.cfg.Settings.Timeout) * time.Millisecond
+			waits := make([]time.Duration, len(due))
+			for i, d := range due {
+				waits[i] = e.timeout(d)
+			}
 			e.mu.Unlock()
-			for _, d := range due {
+			for i, d := range due {
 				go func() {
 					e.slots <- struct{}{}
 					began := time.Now()
-					parts := e.probe(d, timeout)
+					parts := e.probe(d, waits[i])
 					<-e.slots
 					e.mu.Lock()
 					e.apply(d, parts, began, time.Now())
@@ -275,6 +303,7 @@ func (e *Engine) tick(now time.Time) []Device {
 		}
 	}
 	e.lastTick = now
+	e.maintTick(now)
 	var due []Device
 	for _, r := range e.devs {
 		if !r.busy && !now.Before(r.next) && r.checkable() {
@@ -317,6 +346,15 @@ func (e *Engine) apply(d Device, parts []Part, began, now time.Time) {
 		}
 	}
 	r.ms = ms
+	// Strict: a server whose service is closed is down, even if it pings.
+	strict := r.d.Strict && len(bad) > 0 && alive
+	if strict {
+		alive = false
+		r.lastOK = now // it answered, so the path to it works
+		if e.blind && (isPrivate(r.target()) || !e.privateWitness()) {
+			e.endBlind(now)
+		}
+	}
 
 	if alive {
 		r.lastOK, r.fails, r.holds, r.firstFail = now, 0, 0, time.Time{}
@@ -369,7 +407,7 @@ func (e *Engine) apply(d Device, parts []Part, began, now time.Time) {
 		if r.firstFail.IsZero() {
 			r.firstFail = began
 		}
-		need := e.cfg.Settings.Fails
+		need := e.fails(r)
 		switch {
 		case r.status == stDown:
 			r.reason = strings.Join(bad, ", ")
@@ -380,7 +418,7 @@ func (e *Engine) apply(d Device, parts []Part, began, now time.Time) {
 			e.judge(r, strings.Join(bad, ", "), now)
 		}
 	}
-	if !e.blind || alive {
+	if !e.blind || alive || strict {
 		r.record(now, alive, ms)
 	}
 }
@@ -466,7 +504,9 @@ func (e *Engine) judge(r *Run, why string, now time.Time) {
 	if silent == others {
 		e.blind, e.blindSince = true, r.firstFail
 		e.log(Event{T: r.firstFail.Unix(), Kind: "blind"})
-		e.alerts = append(e.alerts, Event{Kind: "blind"})
+		if !e.allMaint() {
+			e.alerts = append(e.alerts, Event{Kind: "blind"})
+		}
 		return
 	}
 	if r.holds < 60 {
@@ -493,7 +533,9 @@ func (e *Engine) privateWitness() bool {
 func (e *Engine) endBlind(now time.Time) {
 	e.blind = false
 	e.log(Event{T: now.Unix(), Kind: "sight", Dur: int64(now.Sub(e.blindSince).Seconds())})
-	e.alerts = append(e.alerts, Event{Kind: "sight"})
+	if !e.allMaint() {
+		e.alerts = append(e.alerts, Event{Kind: "sight"})
+	}
 	i := 0
 	for _, r := range e.devs {
 		r.fails, r.holds, r.firstFail = 0, 0, time.Time{}
@@ -568,6 +610,12 @@ func (e *Engine) set(r *Run, to, reason string, at, now time.Time) {
 	if from != stUnknown {
 		ev.Dur = int64(at.Sub(since).Seconds())
 	}
+	// Planned work: log it, but no alert, and it does not count as flapping.
+	if e.inMaint(r.d, now) {
+		ev.Maint = true
+		e.log(ev)
+		return
+	}
 	e.log(ev)
 	if to == stDown && e.drop(r, at, now) {
 		return // the flap alert stands for this drop
@@ -604,8 +652,13 @@ func (e *Engine) calm(r *Run, now time.Time) {
 	}
 	r.flapping, r.drops = false, nil
 	ev := Event{T: now.Unix(), Kind: "steady", Dev: r.d.ID, Name: r.d.Name, To: r.status, Reason: r.reason}
-	e.log(ev)
-	e.alerts = append(e.alerts, ev)
+	if e.inMaint(r.d, now) {
+		ev.Maint = true
+		e.log(ev)
+	} else {
+		e.log(ev)
+		e.alerts = append(e.alerts, ev)
+	}
 	e.dirty[r.d.ID] = true
 }
 
@@ -636,7 +689,8 @@ func (r *Run) record(now time.Time, alive bool, ms float64) {
 		r.raw = append([]Sample(nil), r.raw[n:]...)
 	}
 
-	isDown := r.status == stDown || r.status == stUnreach
+	// Downtime during planned maintenance does not lower uptime.
+	isDown := (r.status == stDown || r.status == stUnreach) && !r.maint
 	bt := t - t%bucketSec
 	if len(r.buckets) == 0 || r.buckets[len(r.buckets)-1].T < bt {
 		r.buckets = append(r.buckets, Bucket{T: bt})
@@ -733,8 +787,10 @@ type Live struct {
 	Reason string  `json:"why,omitempty"`
 	Ms     float64 `json:"ms"`
 	Last   int64   `json:"last"`
-	Sus    bool    `json:"sus,omitempty"`  // missed a check, being verified
-	Flap   bool    `json:"flap,omitempty"` // keeps going down and up; alerts on hold
+	Sus    bool    `json:"sus,omitempty"`   // missed a check, being verified
+	Flap   bool    `json:"flap,omitempty"`  // keeps going down and up; alerts on hold
+	Maint  bool    `json:"maint,omitempty"` // planned maintenance: no alerts
+	Until  int64   `json:"until,omitempty"` // when maintenance ends, 0 = when turned off
 	Parts  []Part  `json:"parts,omitempty"`
 }
 
@@ -745,6 +801,10 @@ func (r *Run) live() Live {
 	}
 	l.Sus = r.fails > 0 && r.status != stDown && r.status != stUnreach
 	l.Flap = r.flapping
+	l.Maint = r.maint
+	if r.maint {
+		l.Until = r.maintUntil
+	}
 	return l
 }
 
@@ -797,15 +857,18 @@ func (e *Engine) flush(now time.Time) {
 		}
 	}
 
-	// Group alerts that arrive together into one popup.
+	// Group alerts that arrive together into one popup and one message.
 	if len(e.alerts) == 0 {
 		e.alertAt = time.Time{}
 	} else if e.alertAt.IsZero() {
 		e.alertAt = now.Add(4 * time.Second)
 	} else if now.After(e.alertAt) {
-		if e.onAlert != nil && e.cfg.Settings.Popups {
-			if title, text, bad := alertText(e.alerts); title != "" {
+		if title, text, bad := alertText(e.alerts); title != "" {
+			if e.onAlert != nil && e.cfg.Settings.Popups {
 				go e.onAlert(title, text, bad)
+			}
+			if e.onRemote != nil {
+				e.onRemote(title, text, bad) // queues, never blocks
 			}
 		}
 		e.alerts, e.alertAt = nil, time.Time{}
@@ -814,6 +877,7 @@ func (e *Engine) flush(now time.Time) {
 
 func alertText(evs []Event) (title, text string, bad bool) {
 	var down, up, flap []string
+	after := false // a device is still down when its maintenance ended
 	for _, v := range evs {
 		switch {
 		case v.Kind == "blind":
@@ -824,6 +888,9 @@ func alertText(evs []Event) (title, text string, bad bool) {
 			flap = append(flap, v.Name)
 		case v.Kind == "steady" && v.To == stDown:
 			down = append(down, v.Name)
+		case v.Kind == "stilldown":
+			down = append(down, v.Name)
+			after = true
 		case v.Kind == "steady":
 			up = append(up, v.Name+" (steady again)")
 		case v.To == stDown:
@@ -852,7 +919,9 @@ func alertText(evs []Event) (title, text string, bad bool) {
 		}
 	}
 	if len(down) > 0 && text == "" {
-		text = "No answer to its checks."
+		text = pick(after, "Its maintenance has ended, and it still does not answer.", "No answer to its checks.")
+	} else if after {
+		text = strings.TrimSpace(text + "\nMaintenance has ended for some of them.")
 	}
 	if len(flap) > 0 {
 		hold := "Alerts for it are on hold until it stays up or down for " + span(int64(flapCalm.Seconds())) + "."
@@ -890,4 +959,129 @@ func (e *Engine) count() Tally {
 		}
 	}
 	return t
+}
+
+// ---------- Planned maintenance ----------
+
+// maintSource reports whether d is in maintenance, and until when. 0 means
+// until someone turns it off.
+func (e *Engine) maintSource(d Device, now time.Time) (bool, int64) {
+	on, open := false, false
+	var until int64
+	add := func(m Maint) {
+		if !m.active(now) {
+			return
+		}
+		on = true
+		if m.Until == 0 {
+			open = true
+		}
+		until = max(until, m.Until)
+	}
+	add(d.Maint)
+	for _, m := range e.cfg.Maps {
+		if _, ok := d.Pos[m.ID]; ok {
+			add(m.Maint)
+		}
+	}
+	if open {
+		until = 0
+	}
+	return on, until
+}
+
+func (e *Engine) inMaint(d Device, now time.Time) bool {
+	on, _ := e.maintSource(d, now)
+	return on
+}
+
+// allMaint: every checked device is in maintenance, so "no device answers"
+// is expected and needs no alert.
+func (e *Engine) allMaint() bool {
+	n := 0
+	for _, r := range e.devs {
+		if r.checkable() {
+			if !r.maint {
+				return false
+			}
+			n++
+		}
+	}
+	return n > 0
+}
+
+// maintTick logs maintenance that starts or ends, and alerts for a device
+// that is still down when its maintenance is over.
+func (e *Engine) maintTick(now time.Time) {
+	want := map[string]Event{}
+	for _, m := range e.cfg.Maps {
+		if m.Maint.active(now) {
+			want["m:"+m.ID] = Event{Kind: "maint", Map: m.ID, Name: m.Name, Until: m.Maint.Until}
+		}
+	}
+	for _, r := range e.devs {
+		if r.d.Maint.active(now) {
+			want["d:"+r.d.ID] = Event{Kind: "maint", Dev: r.d.ID, Name: r.d.Name, Until: r.d.Maint.Until}
+		}
+	}
+	if e.maintSeen { // after a restart, carry on without logging it again
+		keys := make([]string, 0, len(want))
+		for k := range want {
+			if !e.maintOn[k] {
+				keys = append(keys, k)
+			}
+		}
+		sort.Strings(keys)
+		for _, k := range keys {
+			ev := want[k]
+			ev.T, ev.To = now.Unix(), "on"
+			e.log(ev)
+		}
+		var gone []string
+		for k := range e.maintOn {
+			if _, ok := want[k]; !ok {
+				gone = append(gone, k)
+			}
+		}
+		sort.Strings(gone)
+		for _, k := range gone {
+			ev := Event{T: now.Unix(), Kind: "maint", To: "off"}
+			id := k[2:]
+			if k[0] == 'm' {
+				ev.Map = id
+				for _, m := range e.cfg.Maps {
+					if m.ID == id {
+						ev.Name = m.Name
+					}
+				}
+			} else {
+				ev.Dev = id
+				if r := e.devs[id]; r != nil {
+					ev.Name = r.d.Name
+				}
+			}
+			e.log(ev)
+		}
+	}
+	e.maintSeen = true
+	e.maintOn = map[string]bool{}
+	for k := range want {
+		e.maintOn[k] = true
+	}
+
+	for _, r := range e.devs {
+		on, until := e.maintSource(r.d, now)
+		if on == r.maint && until == r.maintUntil {
+			continue
+		}
+		was := r.maint
+		r.maint, r.maintUntil = on, until
+		e.dirty[r.d.ID] = true
+		// Blind, this PC cannot tell, so it says nothing until it can see again.
+		if was && !on && r.status == stDown && !e.blind {
+			ev := Event{T: now.Unix(), Kind: "stilldown", Dev: r.d.ID, Name: r.d.Name, Reason: r.reason}
+			e.log(ev)
+			e.alerts = append(e.alerts, ev)
+		}
+	}
 }
