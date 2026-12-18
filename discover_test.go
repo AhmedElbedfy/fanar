@@ -95,8 +95,8 @@ func TestNeighboursFromLLDPAndCDP(t *testing.T) {
 }
 
 func discoverOne1(t *testing.T, ag map[string]*fakeAgent, ip string) *sysInfo {
-	withAgents(t, ag)
-	info := discoverOne(ip, SnmpProfile{Version: "2c", Community: community})
+	useFakes(t, ag)
+	info := discoverOne(ip, SnmpProfile{Version: "2c", Community: fakeCommunity})
 	if info.err != "" {
 		t.Fatal(info.err)
 	}
@@ -104,8 +104,8 @@ func discoverOne1(t *testing.T, ag map[string]*fakeAgent, ip string) *sysInfo {
 }
 
 func TestMergeBuildsOneDrawing(t *testing.T) {
-	withAgents(t, branch())
-	p := SnmpProfile{Version: "2c", Community: community}
+	useFakes(t, branch())
+	p := SnmpProfile{Version: "2c", Community: fakeCommunity}
 	infos := map[string]*sysInfo{}
 	for _, ip := range []string{"192.0.2.1", "192.0.2.2", "192.0.2.3"} {
 		infos[ip] = discoverOne(ip, p)
@@ -177,7 +177,7 @@ func TestOrientLeavesEqualsLevel(t *testing.T) {
 
 func TestDiscoveryRunsOnlyOnTheSubnetGiven(t *testing.T) {
 	ag := branch()
-	withAgents(t, ag)
+	useFakes(t, ag)
 	oldPing, oldLookup := pingFn, lookupFn
 	t.Cleanup(func() { pingFn, lookupFn = oldPing, oldLookup })
 	var pinged []string
@@ -198,7 +198,7 @@ func TestDiscoveryRunsOnlyOnTheSubnetGiven(t *testing.T) {
 	if err := d.Start("192.0.2.0/16", nil); err == nil {
 		t.Error("a /16 was accepted")
 	}
-	prof := SnmpProfile{ID: "pbranch", Version: "2c", Community: community}
+	prof := SnmpProfile{ID: "pbranch", Version: "2c", Community: fakeCommunity}
 	if err := d.Start("192.0.2.0/29", &prof); err != nil {
 		t.Fatal(err)
 	}
@@ -256,3 +256,5 @@ func TestNames(t *testing.T) {
 		}
 	}
 }
+
+func useFakes(t *testing.T, agents map[string]*fakeAgent) { t.Cleanup(useAgents(agents)) }

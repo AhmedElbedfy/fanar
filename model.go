@@ -100,28 +100,6 @@ func defaultConfig() *Config {
 
 var idRe = regexp.MustCompile(`^[A-Za-z0-9_-]{1,40}$`)
 
-func clampInt(v, lo, hi, def int) int {
-	if v == 0 {
-		return def
-	}
-	if v < lo {
-		return lo
-	}
-	if v > hi {
-		return hi
-	}
-	return v
-}
-
-func cut(s string, n int) string {
-	s = strings.TrimSpace(s)
-	r := []rune(s)
-	if len(r) > n {
-		return string(r[:n])
-	}
-	return s
-}
-
 // clean repairs what it can and rejects what it cannot.
 func (c *Config) clean() error {
 	s := &c.Settings
@@ -252,4 +230,18 @@ func isPrivate(addr string) bool {
 		return ip.IsPrivate() || ip.IsLinkLocalUnicast() || cgnat.Contains(ip)
 	}
 	return addr != "" && !strings.Contains(addr, ".")
+}
+
+type Event struct {
+	T      int64  `json:"t"`    // unix seconds
+	Kind   string `json:"kind"` // dev, blind, sight, start, stop, sleep, flap, steady, maint, stilldown
+	Dev    string `json:"dev,omitempty"`
+	Name   string `json:"name,omitempty"`
+	From   string `json:"from,omitempty"`
+	To     string `json:"to,omitempty"`
+	Reason string `json:"reason,omitempty"`
+	Dur    int64  `json:"dur,omitempty"` // seconds spent in From
+	Map    string `json:"map,omitempty"` // maint: the map it is for
+	Until  int64  `json:"until,omitempty"`
+	Maint  bool   `json:"maint,omitempty"` // happened during maintenance, so no alert
 }

@@ -78,20 +78,6 @@ type Run struct {
 
 func (r *Run) failing() bool { return r.fails > 0 }
 
-type Event struct {
-	T      int64  `json:"t"`    // unix seconds
-	Kind   string `json:"kind"` // dev, blind, sight, start, stop, sleep, flap, steady, maint, stilldown
-	Dev    string `json:"dev,omitempty"`
-	Name   string `json:"name,omitempty"`
-	From   string `json:"from,omitempty"`
-	To     string `json:"to,omitempty"`
-	Reason string `json:"reason,omitempty"`
-	Dur    int64  `json:"dur,omitempty"` // seconds spent in From
-	Map    string `json:"map,omitempty"` // maint: the map it is for
-	Until  int64  `json:"until,omitempty"`
-	Maint  bool   `json:"maint,omitempty"` // happened during maintenance, so no alert
-}
-
 type Engine struct {
 	mu    sync.Mutex
 	cfg   *Config
@@ -1084,4 +1070,15 @@ func (e *Engine) maintTick(now time.Time) {
 			e.alerts = append(e.alerts, ev)
 		}
 	}
+}
+
+func (e *Engine) CheckNow(ids []string) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if len(ids) == 0 {
+		for id := range e.devs {
+			ids = append(ids, id)
+		}
+	}
+	e.hurry(ids, time.Now(), len(ids))
 }

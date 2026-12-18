@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math/rand"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 )
@@ -346,18 +347,18 @@ func TestThirtyDays(t *testing.T) {
 	}
 }
 
-func TestCleanRejects(t *testing.T) {
-	for _, addr := range []string{"10.0.0.1; rm", "a b", "<x>", "http://1.1.1.1"} {
-		c := defaultConfig()
-		c.Devices = []Device{{ID: "a", Addr: addr}}
-		if c.clean() == nil {
-			t.Errorf("accepted %q", addr)
-		}
+// One open port among closed ones keeps a device up, with a warning.
+func TestEnginePartialAnswerIsAWarning(t *testing.T) {
+	c := defaultConfig()
+	up, down := openPort(t), closedPort(t)
+	c.Devices = []Device{{ID: "srv", Name: "srv", Addr: "127.0.0.1", TCP: []int{up, down}}}
+	w := newWorld(c)
+	for range 4 {
+		w.e.apply(c.Devices[0], probe(c.Devices[0], quick), w.now, w.now)
+		w.now = w.now.Add(30 * time.Second)
 	}
-	if _, l, err := hosts("10.1.2.9/24"); err != nil || len(l) != 254 {
-		t.Errorf("hosts: %d %v", len(l), err)
-	}
-	if _, _, err := hosts("10.0.0.0/8"); err == nil {
-		t.Error("accepted a /8")
+	w.want(t, "srv", stWarn)
+	if r := w.e.devs["srv"].reason; !strings.Contains(r, "refused") {
+		t.Errorf("reason %q", r)
 	}
 }

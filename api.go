@@ -1,17 +1,14 @@
 package main
 
 import (
-	"context"
 	"embed"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io/fs"
 	"net"
 	"net/http"
-	"net/netip"
-	"slices"
 	"strings"
-	"sync"
 	"time"
 )
 
@@ -29,6 +26,20 @@ type Server struct {
 	disc Discovery
 }
 
+// Options are what the server needs from the rest of the app.
+type Options struct {
+	Engine *Engine
+	Host   string // 127.0.0.1:port, the only host name the window may use
+	Dir    string // data folder, shown in settings
+	Quit   func() // stops the app
+	Alerts *Notifier
+	SNMP   *Poller
+}
+
+func NewServer(o Options) *Server {
+	return &Server{e: o.Engine, host: o.Host, dir: o.Dir, quit: o.Quit, n: o.Alerts, p: o.SNMP}
+}
+
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	sub, _ := fs.Sub(webFS, "web")
@@ -42,10 +53,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/stats", s.stats)
 	mux.HandleFunc("GET /api/history", s.history)
 	mux.HandleFunc("GET /api/events", func(w http.ResponseWriter, r *http.Request) {
-		s.e.mu.Lock()
-		ev := slices.Clone(s.e.events)
-		s.e.mu.Unlock()
-		send(w, ev)
+		send(w, s.e.Events())
 	})
 	mux.HandleFunc("PUT /api/config", s.putConfig)
 	mux.HandleFunc("POST /api/check", s.check)
@@ -127,30 +135,14 @@ func fail(w http.ResponseWriter, code int, msg string) {
 }
 
 func (s *Server) state(w http.ResponseWriter, r *http.Request) {
-	e := s.e
-	e.mu.Lock()
-	live := make([]Live, 0, len(e.devs))
-	for _, d := range e.devs {
-		live = append(live, d.live())
-	}
-	ev := slices.Clone(e.events[max(0, len(e.events)-1500):])
-	out := map[string]any{"version": version, "dir": s.dir, "now": time.Now().Unix(), "config": e.cfg, "live": live, "events": ev, "blind": e.blindAt(), "nets": localNets(), "alerts": s.n.View(), "snmp": s.p.View()}
-	b, _ := json.Marshal(out)
-	e.mu.Unlock()
+	extra := map[string]any{"version": version, "dir": s.dir, "now": time.Now().Unix(), "nets": localNets(), "alerts": s.n.View(), "snmp": s.p.View()}
 	w.Header().Set("Content-Type", "application/json")
-	w.Write(b)
+	w.Write(s.e.MarshalState(extra))
 }
 
 func (s *Server) stream(w http.ResponseWriter, r *http.Request) {
-	ch := make(chan []byte, 32)
-	s.e.mu.Lock()
-	s.e.subs[ch] = true
-	s.e.mu.Unlock()
-	defer func() {
-		s.e.mu.Lock()
-		delete(s.e.subs, ch)
-		s.e.mu.Unlock()
-	}()
+	ch, stop := s.e.Subscribe()
+	defer stop()
 	w.Header().Set("Content-Type", "text/event-stream")
 	rc := http.NewResponseController(w)
 	fmt.Fprint(w, "retry: 2000\n\n")
@@ -176,79 +168,17 @@ func (s *Server) stream(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) stats(w http.ResponseWriter, r *http.Request) {
-	now := time.Now()
-	s.e.mu.Lock()
-	out := make(map[string]Stats, len(s.e.devs))
-	for id, d := range s.e.devs {
-		out[id] = d.stats(now)
-	}
-	s.e.mu.Unlock()
-	send(w, out)
+	send(w, s.e.AllStats())
 }
 
 // history sends [time, avg ms, max ms, share lost, share down] points.
 func (s *Server) history(w http.ResponseWriter, r *http.Request) {
-	s.e.mu.Lock()
-	defer s.e.mu.Unlock()
-	d := s.e.devs[r.URL.Query().Get("id")]
-	if d == nil {
+	out, ok := s.e.History(r.URL.Query().Get("id"), r.URL.Query().Get("range"))
+	if !ok {
 		fail(w, 404, "That device is not on any map.")
 		return
 	}
-	now := time.Now()
-	pts := [][5]float64{}
-	var step int64
-	switch r.URL.Query().Get("range") {
-	case "2h":
-		step = int64(s.e.interval(d).Seconds())
-		from := uint32(now.Unix() - rawKeep)
-		for _, v := range d.raw {
-			if v.T < from {
-				continue
-			}
-			if v.Ms == msFail {
-				pts = append(pts, [5]float64{float64(v.T), -1, -1, 1, 1})
-			} else {
-				ms := float64(v.Ms) / 10
-				pts = append(pts, [5]float64{float64(v.T), ms, ms, 0, 0})
-			}
-		}
-	default:
-		length := int64(86400)
-		step = bucketSec
-		if r.URL.Query().Get("range") == "7d" {
-			length, step = 7*86400, 1800
-		}
-		var cur Bucket
-		var n, lost, down, sum float64
-		put := func() {
-			if n == 0 {
-				return
-			}
-			p := [5]float64{float64(cur.T), -1, -1, lost / n, down / n}
-			if n > lost {
-				p[1], p[2] = sum/(n-lost)/10, float64(cur.Max)/10
-			}
-			pts = append(pts, p)
-			n, lost, down, sum, cur.Max = 0, 0, 0, 0, 0
-		}
-		for _, b := range d.buckets {
-			if int64(b.T) < now.Unix()-length {
-				continue
-			}
-			if t := b.T - b.T%uint32(step); t != cur.T {
-				put()
-				cur.T = t
-			}
-			n += float64(b.N)
-			lost += float64(b.Lost)
-			down += float64(b.Down)
-			sum += float64(b.Avg) * float64(b.N-b.Lost)
-			cur.Max = max(cur.Max, b.Max)
-		}
-		put()
-	}
-	send(w, map[string]any{"step": step, "now": now.Unix(), "points": pts, "stats": d.stats(now)})
+	send(w, out)
 }
 
 func (s *Server) putConfig(w http.ResponseWriter, r *http.Request) {
@@ -261,20 +191,17 @@ func (s *Server) putConfig(w http.ResponseWriter, r *http.Request) {
 		fail(w, 400, err.Error())
 		return
 	}
-	s.e.mu.Lock()
-	defer s.e.mu.Unlock()
-	if c.Rev != s.e.cfg.Rev {
+	rev, err := s.e.ApplyConfig(&c)
+	if errors.Is(err, ErrChanged) {
 		fail(w, 409, "The map was changed in another window.")
 		return
 	}
-	c.Rev++
-	if err := s.e.store.SaveConfig(&c); err != nil {
+	if err != nil {
 		fail(w, 500, "Could not write to "+s.dir+". Check that the disk is not full and the folder is not read-only.")
 		return
 	}
-	s.e.SetConfig(&c, time.Now())
 	s.p.Sync(&c)
-	send(w, map[string]int{"rev": c.Rev})
+	send(w, map[string]int{"rev": rev})
 }
 
 func (s *Server) check(w http.ResponseWriter, r *http.Request) {
@@ -286,144 +213,17 @@ func (s *Server) check(w http.ResponseWriter, r *http.Request) {
 	send(w, "ok")
 }
 
-func (e *Engine) CheckNow(ids []string) {
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	if len(ids) == 0 {
-		for id := range e.devs {
-			ids = append(ids, id)
-		}
-	}
-	e.hurry(ids, time.Now(), len(ids))
-}
-
-// ---------- Finding devices on a subnet ----------
-
-type Found struct {
-	IP   string  `json:"ip"`
-	Name string  `json:"name"`
-	Ms   float64 `json:"ms"`
-}
-
-type Scan struct {
-	mu    sync.Mutex
-	Net   string  `json:"net"`
-	Total int     `json:"total"`
-	Done  int     `json:"done"`
-	Busy  bool    `json:"busy"`
-	Found []Found `json:"found"`
-}
-
-func (s *Scan) view() any {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return map[string]any{"net": s.Net, "total": s.Total, "done": s.Done, "busy": s.Busy, "found": append([]Found{}, s.Found...)}
-}
-
-func hosts(text string) (netip.Prefix, []netip.Addr, error) {
-	text = strings.TrimSpace(text)
-	if !strings.Contains(text, "/") {
-		text += "/24"
-	}
-	p, err := netip.ParsePrefix(text)
-	if err != nil || !p.Addr().Is4() {
-		return p, nil, fmt.Errorf("Write the subnet like 10.20.30.0/24")
-	}
-	p = p.Masked()
-	if p.Bits() < 20 {
-		return p, nil, fmt.Errorf("That is too large. The limit is /20, which is 4096 addresses")
-	}
-	var out []netip.Addr
-	for a := p.Addr(); p.Contains(a); a = a.Next() {
-		out = append(out, a)
-	}
-	if p.Bits() < 31 { // skip the network and broadcast addresses
-		out = out[1 : len(out)-1]
-	}
-	return p, out, nil
-}
-
 func (s *Server) startScan(w http.ResponseWriter, r *http.Request) {
 	var q struct {
 		Net string `json:"net"`
 	}
 	json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&q)
-	p, list, err := hosts(q.Net)
-	if err != nil {
-		fail(w, 400, err.Error()+".")
+	if err := s.scan.Start(q.Net); errors.Is(err, ErrScanBusy) {
+		fail(w, 409, err.Error())
+		return
+	} else if err != nil {
+		fail(w, 400, err.Error())
 		return
 	}
-	sc := &s.scan
-	sc.mu.Lock()
-	defer sc.mu.Unlock()
-	if sc.Busy {
-		fail(w, 409, "A scan is already running. Wait for it to finish.")
-		return
-	}
-	sc.Net, sc.Total, sc.Done, sc.Busy, sc.Found = p.String(), len(list), 0, true, nil
-	go func() {
-		jobs := make(chan netip.Addr)
-		var wg sync.WaitGroup
-		for range 32 {
-			wg.Add(1)
-			go func() {
-				defer wg.Done()
-				for a := range jobs {
-					ip := a.As4()
-					ms, err := ping4(net.IP(ip[:]), 900*time.Millisecond)
-					f := Found{IP: a.String(), Ms: ms}
-					if err == nil {
-						ctx, cancel := context.WithTimeout(context.Background(), 1500*time.Millisecond)
-						if names, e := net.DefaultResolver.LookupAddr(ctx, f.IP); e == nil && len(names) > 0 {
-							f.Name = strings.TrimSuffix(names[0], ".")
-						}
-						cancel()
-					}
-					sc.mu.Lock()
-					sc.Done++
-					if err == nil {
-						sc.Found = append(sc.Found, f)
-					}
-					sc.mu.Unlock()
-				}
-			}()
-		}
-		for _, a := range list {
-			jobs <- a
-		}
-		close(jobs)
-		wg.Wait()
-		sc.mu.Lock()
-		slices.SortFunc(sc.Found, func(a, b Found) int {
-			return netip.MustParseAddr(a.IP).Compare(netip.MustParseAddr(b.IP))
-		})
-		sc.Busy = false
-		sc.mu.Unlock()
-	}()
 	send(w, "ok")
-}
-
-// localNets suggests subnets to scan: the ones this PC is connected to.
-func localNets() []string {
-	out := []string{}
-	ifs, _ := net.Interfaces()
-	for _, i := range ifs {
-		if i.Flags&net.FlagUp == 0 || i.Flags&net.FlagLoopback != 0 {
-			continue
-		}
-		as, _ := i.Addrs()
-		for _, a := range as {
-			n, ok := a.(*net.IPNet)
-			if !ok || n.IP.To4() == nil || n.IP.IsLinkLocalUnicast() {
-				continue
-			}
-			bits, _ := n.Mask.Size()
-			ip, _ := netip.AddrFromSlice(n.IP.To4())
-			p := netip.PrefixFrom(ip, min(max(bits, 24), 30)).Masked().String()
-			if !slices.Contains(out, p) {
-				out = append(out, p)
-			}
-		}
-	}
-	return out
 }

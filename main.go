@@ -15,8 +15,6 @@ import (
 	"time"
 )
 
-const version = "1.3.0"
-
 func init() { runtime.LockOSThread() } // the tray needs the main thread
 
 func main() {
@@ -49,11 +47,11 @@ func main() {
 
 	n := NewNotifier(store.path("alerts.json"))
 	e := NewEngine(store)
-	e.onRemote = n.Alert
-	e.events = store.LoadEvents(5000)
+	e.OnRemote(n.Alert)
+	e.Restore(store.LoadEvents(5000))
 	e.SetConfig(cfg, time.Now())
 	e.LoadHistory()
-	e.log(Event{T: time.Now().Unix(), Kind: "start"})
+	e.Note("start")
 	p := NewPoller(store.path("snmp.json"), store.path("snmp-history.bin"))
 	p.Sync(cfg)
 
@@ -62,9 +60,7 @@ func main() {
 	shutdown := func() {
 		once.Do(func() {
 			close(stop)
-			e.mu.Lock()
-			e.log(Event{T: time.Now().Unix(), Kind: "stop"})
-			e.mu.Unlock()
+			e.Note("stop")
 			e.SaveHistory()
 			p.SaveHistory()
 			store.Close()
@@ -72,7 +68,7 @@ func main() {
 	}
 
 	url := "http://" + host + "/"
-	s := &Server{e: e, host: host, dir: dir, quit: quitTray, n: n, p: p}
+	s := NewServer(Options{Engine: e, Host: host, Dir: dir, Quit: quitTray, Alerts: n, SNMP: p})
 	srv := &http.Server{Handler: s.Handler(), ReadHeaderTimeout: 5 * time.Second}
 	go srv.Serve(ln)
 	go e.Loop(stop)

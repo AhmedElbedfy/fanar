@@ -4,99 +4,14 @@ import (
 	"encoding/json"
 	"errors"
 	"math"
-	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"runtime"
-	"sort"
 	"strconv"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 )
-
-// fakeAgent answers like a device would, from a table of OIDs.
-type fakeAgent struct {
-	mu    sync.Mutex
-	vals  map[string]any
-	fail  error
-	gets  int
-	walks int
-}
-
-func (f *fakeAgent) set(oid string, v any) { f.mu.Lock(); f.vals[oid] = v; f.mu.Unlock() }
-
-func (f *fakeAgent) get(oids ...string) (map[string]any, error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.gets++
-	if f.fail != nil {
-		return nil, f.fail
-	}
-	out := map[string]any{}
-	for _, o := range oids {
-		if v, ok := f.vals[o]; ok {
-			out[o] = v
-		}
-	}
-	return out, nil
-}
-
-// oidLess compares OIDs number by number, the way an agent walks them.
-func oidLess(a, b string) bool {
-	x, y := strings.Split(strings.Trim(a, "."), "."), strings.Split(strings.Trim(b, "."), ".")
-	for i := 0; i < len(x) && i < len(y); i++ {
-		p, _ := strconv.Atoi(x[i])
-		q, _ := strconv.Atoi(y[i])
-		if p != q {
-			return p < q
-		}
-	}
-	return len(x) < len(y)
-}
-
-func (f *fakeAgent) walk(root string, limit int) ([]snmpVal, error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.walks++
-	if f.fail != nil {
-		return nil, f.fail
-	}
-	var out []snmpVal
-	for o, v := range f.vals {
-		if strings.HasPrefix(o, root+".") {
-			out = append(out, snmpVal{o, v})
-		}
-	}
-	sort.Slice(out, func(i, j int) bool { return oidLess(out[i].OID, out[j].OID) })
-	if len(out) > limit {
-		out = out[:limit]
-	}
-	return out, nil
-}
-
-func (f *fakeAgent) close() {}
-
-// A FortiGate with two ports up and one turned off.
-func fortigate() *fakeAgent {
-	f := &fakeAgent{vals: map[string]any{
-		oidSysName:       []byte("FGT-Branch-12"),
-		oidSysDescr:      []byte("FortiGate-60F v7.4.4"),
-		oidSysObjectID:   ".1.3.6.1.4.1.12356.101.1.641",
-		oidSysUpTime:     int64(360000), // 3600 s
-		oidFgCPU:         int64(7),
-		oidFgMem:         int64(41),
-		oidIfName + ".1": []byte("wan1"), oidIfName + ".2": []byte("internal1"), oidIfName + ".3": []byte("dmz"),
-		oidIfAlias + ".1":     []byte("WE fiber"),
-		oidIfHighSpeed + ".1": int64(1000), oidIfHighSpeed + ".2": int64(1000), oidIfHighSpeed + ".3": int64(0),
-		oidIfAdmin + ".1": int64(1), oidIfAdmin + ".2": int64(1), oidIfAdmin + ".3": int64(2),
-		oidIfOper + ".1": int64(1), oidIfOper + ".2": int64(1), oidIfOper + ".3": int64(2),
-		oidIfHCIn + ".1": uint64(1_000_000), oidIfHCIn + ".2": uint64(0), oidIfHCIn + ".3": uint64(0),
-		oidIfHCOut + ".1": uint64(2_000_000), oidIfHCOut + ".2": uint64(0), oidIfHCOut + ".3": uint64(0),
-	}}
-	return f
-}
 
 func ifByName(h Health, name string) IfNow {
 	for _, f := range h.Ifs {
@@ -225,7 +140,9 @@ func TestSeriesKeepsRawAndAverages(t *testing.T) {
 
 // ---------- Profiles ----------
 
-const community = "Br4nch-Read-0nly-2026"
+const community = fakeCommunity
+
+func withAgents(t *testing.T, agents map[string]*fakeAgent) { t.Cleanup(useAgents(agents)) }
 
 func newTestPoller(t *testing.T) *Poller {
 	dir := t.TempDir()
@@ -382,18 +299,6 @@ func TestSnmpErrorsHideTheSecret(t *testing.T) {
 
 // ---------- The poller ----------
 
-func withAgents(t *testing.T, agents map[string]*fakeAgent) {
-	old := dialSNMP
-	dialSNMP = func(host string, p SnmpProfile, _ time.Duration) (asker, error) {
-		a := agents[host]
-		if a == nil || p.Community != community && p.Version == "2c" {
-			return nil, errors.New("request timeout (after 1 retries)")
-		}
-		return a, nil
-	}
-	t.Cleanup(func() { dialSNMP = old })
-}
-
 func syncOne(t *testing.T, p *Poller, devs ...Device) *Config {
 	c := defaultConfig()
 	c.Devices = devs
@@ -495,47 +400,6 @@ func TestSnmpHistorySurvivesARestart(t *testing.T) {
 	NewPoller(p.path, p.hpath)
 	if _, err := os.Stat(p.hpath + ".damaged"); err != nil {
 		t.Errorf("damaged file: %v", err)
-	}
-}
-
-func TestSnmpAPI(t *testing.T) {
-	p := newTestPoller(t)
-	withAgents(t, map[string]*fakeAgent{"192.0.2.1": fortigate()})
-	s := &Server{host: "127.0.0.1:7171", n: newTestNotifier(t), e: NewEngine(nil), p: p}
-	h := s.Handler()
-	do := func(method, path, body string) *httptest.ResponseRecorder {
-		r := httptest.NewRequest(method, path, strings.NewReader(body))
-		r.Host = s.host
-		if body != "" {
-			r.Header.Set("Content-Type", "application/json")
-		}
-		w := httptest.NewRecorder()
-		h.ServeHTTP(w, r)
-		return w
-	}
-	w := do("PUT", "/api/snmp", `{"name":"Branches","version":"2c","community":"`+community+`"}`)
-	if w.Code != 200 {
-		t.Fatalf("PUT: %d %s", w.Code, w.Body)
-	}
-	var got struct{ ID string }
-	json.Unmarshal(w.Body.Bytes(), &got)
-	for _, path := range []string{"/api/snmp", "/api/state"} {
-		if w := do("GET", path, ""); strings.Contains(w.Body.String(), community) || !strings.Contains(w.Body.String(), got.ID) {
-			t.Errorf("%s: %s", path, w.Body)
-		}
-	}
-	if w := do("PUT", "/api/snmp", `{"version":"2c","community":"two words"}`); w.Code != 400 {
-		t.Errorf("bad community: %d", w.Code)
-	}
-	w = do("POST", "/api/snmp/test", `{"profile":"`+got.ID+`","addr":"192.0.2.1"}`)
-	if w.Code != 200 || !strings.Contains(w.Body.String(), "FGT-Branch-12") || strings.Contains(w.Body.String(), community) {
-		t.Errorf("test: %d %s", w.Code, w.Body)
-	}
-	if w := do("POST", "/api/snmp/test", `{"profile":"`+got.ID+`","addr":"192.0.2.77"}`); w.Code != 502 || !strings.Contains(w.Body.String(), "No SNMP answer") {
-		t.Errorf("test with no answer: %d %s", w.Code, w.Body)
-	}
-	if w := do("GET", "/api/snmp/dev?id=nope", ""); w.Code != 404 {
-		t.Errorf("unknown device: %d", w.Code)
 	}
 }
 

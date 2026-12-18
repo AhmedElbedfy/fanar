@@ -236,13 +236,6 @@ func scrub(s, secret string) string {
 	return s
 }
 
-func cutRunes(s string, n int) string {
-	if r := []rune(s); len(r) > n {
-		return string(r[:n-1]) + "…"
-	}
-	return s
-}
-
 // ---------- What the window sees ----------
 
 // AlertView is the settings with every key masked.

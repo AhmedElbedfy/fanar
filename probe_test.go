@@ -143,22 +143,6 @@ func TestProbeRunsEveryCheck(t *testing.T) {
 	}
 }
 
-// One open port among closed ones keeps a device up, with a warning.
-func TestEnginePartialAnswerIsAWarning(t *testing.T) {
-	c := defaultConfig()
-	up, down := openPort(t), closedPort(t)
-	c.Devices = []Device{{ID: "srv", Name: "srv", Addr: "127.0.0.1", TCP: []int{up, down}}}
-	w := newWorld(c)
-	for range 4 {
-		w.e.apply(c.Devices[0], probe(c.Devices[0], quick), w.now, w.now)
-		w.now = w.now.Add(30 * time.Second)
-	}
-	w.want(t, "srv", stWarn)
-	if r := w.e.devs["srv"].reason; !strings.Contains(r, "refused") {
-		t.Errorf("reason %q", r)
-	}
-}
-
 func TestNetErrWords(t *testing.T) {
 	for in, want := range map[string]string{
 		"dial tcp: connect: connection refused":               "refused",

@@ -244,11 +244,7 @@ func runTray(e *Engine, url string, shutdown func()) {
 	tray.ready = tray.notify(nimAdd)
 	tray.mu.Unlock()
 
-	e.mu.Lock()
-	e.onTally, e.onAlert = func(c Tally) { go tray.tally(c) }, tray.alert
-	now := e.count()
-	e.mu.Unlock()
-	tray.tally(now)
+	tray.tally(e.Watch(func(c Tally) { go tray.tally(c) }, tray.alert))
 
 	var m message
 	for {
