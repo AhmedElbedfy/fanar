@@ -1,0 +1,154 @@
+// The add-device wizard, and the "How Fanar works" page.
+import { S, h, svg, icon, ICON, KINDS, $, btn, dot, title, many, uid, toast, dialog, kindName, portName, STATUS, MEANS, doUndo } from './util.js'
+import { placeOne } from './map.js'
+import { goTo } from './panel.js'
+
+// Each template fills in the type and the checks. Everything can be changed.
+const TEMPLATES = [
+  { id: 'fortigate', name: 'FortiGate firewall', type: 'firewall', what: 'Ping and the HTTPS admin port', tcp: [443], ph: 'FW-Branch-12',
+    tip: 'A FortiGate answers ping only on an interface where ping is allowed (set allowaccess ping). If you moved the admin page off port 443, put your port here.' },
+  { id: 'cisco', name: 'Cisco switch', type: 'switch', what: 'Ping and SSH', tcp: [22], ph: 'SW-Core-1',
+    tip: 'Port 22 shows that SSH is open. Use 23 if the switch only has Telnet. Fanar only opens the connection and closes it again. It never signs in.' },
+  { id: 'server', name: 'Server', type: 'server', what: 'Ping and the services you pick', tcp: [], ph: 'SRV-Files', chips: [3389, 22, 443, 80, 1433, 445],
+    tip: 'Pick the services that must stay open. A server that blocks ping can be checked by its ports alone.' },
+  { id: 'other', name: 'Other device', type: 'other', what: 'Router, Wi-Fi AP, printer, camera, PC and more', tcp: [], ph: 'Printer 2nd floor', pick: true, chips: [80, 443, 22],
+    tip: 'Ping is enough for most devices. Add a port if the device blocks ping.' },
+]
+
+const okAddr = v => v === '' || /^[^\s/\\"'<>|&;]+$/.test(v)
+const readPorts = v => v.split(/[\s,;]+/).filter(Boolean)
+const okPorts = v => readPorts(v).every(p => /^\d+$/.test(p) && +p > 0 && +p < 65536)
+const natural = (a, b) => title(a).localeCompare(title(b), 'en', { numeric: true })
+
+// Says in plain words what Fanar will do with these checks.
+export function plan(addr, ping, tcp, http, interval) {
+  const st = S.cfg.settings, every = interval || st.interval
+  const parts = [ping && addr && `ping ${addr}`, tcp.length && addr && `open TCP ${tcp.length > 1 ? 'ports' : 'port'} ${tcp.map(portName).join(', ')}`, http && `load ${http}`].filter(Boolean)
+  if (!parts.length) return addr ? 'Nothing is checked yet. Turn on ping, a port or the web page.' : 'It will only be drawn on the map, because it has no address to check.'
+  const list = parts.length > 1 ? parts.slice(0, -1).join(', ') + ' and ' + parts.at(-1) : parts[0]
+  return `Fanar will ${list} every ${every} seconds. If ${many(st.fails, 'check')} in a row get no answer, it shows as down and you get an alert.`
+}
+
+export function addDevice(view) {
+  const w = { step: 1, t: null, name: '', addr: '', type: '', ping: true, tcp: '', web: false, http: '', map: S.map, up: '', zone: '' }
+  const dlg = $('#dlg')
+  const steps = ['Choose a template', 'Address and checks', 'Place it']
+  const head = () => h('ol', { class: 'steps' }, steps.map((t, i) => h('li', { 'aria-current': i + 1 === w.step ? 'step' : null, class: i + 1 < w.step ? 'done' : '' }, h('b', {}, i + 1), t)))
+
+  function one() {
+    dialog('Add a device', [head(),
+      h('div', { class: 'tpls' }, TEMPLATES.map(t => h('button', { type: 'button', class: 'tpl', onclick: () => pick(t) },
+        svg('svg', { class: 'ic', viewBox: '0 0 24 24' }, svg('path', { d: ICON[t.type] })), h('span', {}, h('b', {}, t.name), h('span', {}, t.what))))),
+      h('p', { class: 'dim', style: 'margin-top:14px' }, 'Adding many devices? ', h('button', { class: 'lk', type: 'button', onclick: () => { dlg.close(); S.on.paste() } }, 'Paste a list'), ' or ', h('button', { class: 'lk', type: 'button', onclick: () => { dlg.close(); S.on.scan() } }, 'scan a subnet'), '.')],
+    [h('span', { class: 'dim' }, 'You can change everything later.'), btn('Cancel', () => dlg.close())], 620)
+  }
+  function pick(t) {
+    if (w.t !== t) Object.assign(w, { t, type: t.type, tcp: t.tcp.join(', '), web: false })
+    w.step = 2; two()
+  }
+
+  function two() {
+    const t = w.t, err = h('p', { class: 'err', role: 'alert', hidden: true }), sum = h('p', { class: 'plan' })
+    const name = h('input', { type: 'text', value: w.name, dir: 'auto', placeholder: t.ph, autocomplete: 'off', oninput: e => { w.name = e.target.value } })
+    const addr = h('input', { type: 'text', value: w.addr, placeholder: '10.20.30.1', spellcheck: 'false', autocomplete: 'off', oninput: e => { w.addr = e.target.value.trim(); if (!w.webSet) web.value = w.addr ? 'https://' + w.addr : ''; again() } })
+    const ping = h('input', { type: 'checkbox', checked: w.ping, onchange: e => { w.ping = e.target.checked; again() } })
+    const tcp = h('input', { type: 'text', value: w.tcp, placeholder: '443, 22', spellcheck: 'false', oninput: e => { w.tcp = e.target.value; chips(); again() } })
+    const useWeb = h('input', { type: 'checkbox', checked: w.web, onchange: e => { w.web = e.target.checked; web.disabled = !w.web; again() } })
+    const web = h('input', { type: 'text', value: w.http || (w.addr ? 'https://' + w.addr : ''), placeholder: 'https://10.20.30.1', spellcheck: 'false', disabled: !w.web, oninput: e => { w.http = e.target.value.trim(); w.webSet = true; again() } })
+    const chipBox = h('div', { class: 'chips' })
+    function chips() {
+      const have = new Set(readPorts(w.tcp).map(Number))
+      chipBox.replaceChildren(...(t.chips || []).map(p => h('button', { type: 'button', class: 'chip', 'aria-pressed': String(have.has(p)), onclick: () => {
+        const list = readPorts(w.tcp).map(Number).filter(n => n !== p)
+        if (!have.has(p)) list.push(p)
+        w.tcp = list.join(', '); tcp.value = w.tcp; chips(); again()
+      } }, portName(p))))
+    }
+    function again() {
+      const ports = okPorts(w.tcp) ? readPorts(w.tcp).map(Number) : []
+      sum.textContent = plan(w.addr, w.ping, ports, w.web ? (w.http || (w.addr ? 'https://' + w.addr : '')) : '')
+      err.hidden = true
+    }
+    const type = t.pick ? h('label', { class: 'f' }, h('span', {}, 'Type'), h('select', { onchange: e => { w.type = e.target.value } }, KINDS.filter(k => k[0] !== 'firewall').map(([k, n]) => h('option', { value: k, selected: k === w.type }, n)))) : ''
+    function next() {
+      const http = w.web ? (w.http || (w.addr ? 'https://' + w.addr : '')) : ''
+      const bad = !okAddr(w.addr) ? 'Use only an IP address or a host name, like 10.20.30.1.' : !okPorts(w.tcp) ? 'Write port numbers with commas between them, like 443, 22.' : http && !/^https?:\/\/[^\s/]+/i.test(http) ? 'Start the web page with http:// or https://.' : ''
+      if (bad) { err.textContent = bad; err.hidden = false; return }
+      const same = w.addr && S.cfg.devices.find(d => d.addr === w.addr)
+      if (same && w.dupe !== w.addr) { w.dupe = w.addr; err.textContent = `${title(same)} already has ${w.addr}. Press Next again to add it anyway.`; err.hidden = false; return }
+      w.http = http; w.step = 3; three()
+    }
+    dialog(`Add a ${t.name.replace(/^Other device$/, 'device')}`, [head(),
+      h('div', { class: 'two' }, h('label', { class: 'f' }, h('span', {}, 'Name'), name), h('label', { class: 'f' }, h('span', {}, 'IP address or host name'), addr)),
+      type,
+      h('div', { class: 'f' }, h('span', {}, 'What to check'),
+        h('label', { class: 'ck' }, ping, h('span', {}, 'Ping', h('span', { class: 'help', style: 'margin-top:0' }, 'Sends an echo request and waits for the answer.'))),
+        h('label', { class: 'f', style: 'margin-top:6px' }, h('span', { class: 'help', style: 'margin:0 0 4px' }, 'TCP ports: Fanar opens a connection to each port, then closes it.'), tcp), chipBox,
+        h('label', { class: 'ck', style: 'margin-top:8px' }, useWeb, h('span', {}, 'Web page', h('span', { class: 'help', style: 'margin-top:0' }, 'Any answer below HTTP 500 counts as working. Self-signed certificates are fine.'))), web),
+      h('p', { class: 'note' }, icon('info'), h('span', {}, t.tip)),
+      sum, err],
+    [btn('Back', () => { w.step = 1; one() }, '', 'back'), h('span', { class: 'sp' }), btn('Cancel', () => dlg.close()), btn('Next', next, 'main')], 620)
+    chips(); again()
+    const go = e => { if (e.key === 'Enter' && e.target.matches('input[type=text]')) { e.preventDefault(); next() } }
+    $('#dlg .db').addEventListener('keydown', go)
+    name.focus()
+  }
+
+  function three() {
+    const maps = S.cfg.maps, ups = () => S.cfg.devices.filter(d => d.pos[w.map] && ['firewall', 'router', 'switch', 'internet', 'ap', 'server', 'branch'].includes(d.type)).sort(natural)
+    const zones = () => S.cfg.zones.filter(z => z.map === w.map && z.label).sort((a, b) => a.label.localeCompare(b.label, 'en', { numeric: true }))
+    const up = h('select', { onchange: e => { w.up = e.target.value; say() } }), zone = h('select', { onchange: e => { w.zone = e.target.value; say() } }), where = h('p', { class: 'plan' })
+    function fill() {
+      up.replaceChildren(h('option', { value: '' }, 'Nothing'), ...ups().map(d => h('option', { value: d.id, selected: d.id === w.up }, title(d))))
+      zone.replaceChildren(h('option', { value: '' }, 'No area'), ...zones().map(z => h('option', { value: z.id, selected: z.id === w.zone }, z.label)))
+      if (!ups().some(d => d.id === w.up)) w.up = ''
+      if (!zones().some(z => z.id === w.zone)) w.zone = ''
+    }
+    function say() {
+      const u = S.byId.get(w.up), z = S.cfg.zones.find(x => x.id === w.zone)
+      where.textContent = (u ? `It is drawn under ${title(u)}, with a cable from ${title(u)} to it. If ${title(u)} goes down, Fanar shows this device as unreachable instead of sending a second alert.` : 'It is drawn under what is already on the map, with no cable. You can connect it later in Edit map.') + (z ? ` It goes in the ${z.label} area.` : '')
+    }
+    fill(); say()
+    const add = () => {
+      const d = { id: uid(), name: w.name.trim().slice(0, 80) || w.addr || `${kindName(w.type)} ${S.cfg.devices.filter(x => x.type === w.type).length + 1}`, type: w.type, addr: w.addr, ping: w.ping, tcp: [...new Set(readPorts(w.tcp).map(Number))], http: w.http, interval: 0, slowMs: 0, paused: false, notes: '', pos: {} }
+      dlg.close()
+      if (S.edit) S.on.edit(false)
+      S.map = placeOne(d, { up: w.up, zone: w.zone, map: w.map })
+      view('map'); goTo(d.id)
+      toast(d.addr ? `${title(d)} added. Fanar is checking it now.` : `${title(d)} added to the map.`, 'Undo', doUndo)
+    }
+    dialog('Place it', [head(),
+      maps.length > 1 ? h('label', { class: 'f' }, h('span', {}, 'Map'), h('select', { onchange: e => { w.map = e.target.value; fill(); say() } }, maps.map(m => h('option', { value: m.id, selected: m.id === w.map }, m.name)))) : '',
+      h('div', { class: 'two' }, h('label', { class: 'f' }, h('span', {}, 'Connect it behind'), up), h('label', { class: 'f' }, h('span', {}, 'Put it in an area'), zone)),
+      where,
+      h('div', { class: 'sumup' }, h('b', { dir: 'auto' }, w.name.trim() || w.addr || w.t.name), h('span', { class: 'dim' }, [w.addr, kindName(w.type)].filter(Boolean).join(' · ')), h('p', {}, plan(w.addr, w.ping, readPorts(w.tcp).map(Number), w.http)))],
+    [btn('Back', () => { w.step = 2; two() }, '', 'back'), h('span', { class: 'sp' }), btn('Cancel', () => dlg.close()), btn('Add device', add, 'main', 'check')], 620)
+  }
+
+  one()
+}
+
+// ---------- How Fanar works ----------
+
+export function howItWorks() {
+  const st = S.cfg.settings, dlg = $('#dlg')
+  const sec = (t, ...kids) => h('section', { class: 'how' }, h('h3', {}, t), ...kids)
+  const order = ['up', 'warn', 'down', 'unreach', 'unseen', 'paused', 'none']
+  dialog('How Fanar works', [
+    h('p', { class: 'dim' }, 'Fanar runs on this PC and checks your devices from here. Nothing is sent anywhere else.'),
+    sec('1. You add devices',
+      h('p', {}, 'Give each device an IP address or host name, and pick what to check. Connect each one behind the device it is reached through, for example a branch switch behind the branch firewall.')),
+    sec('2. Fanar checks them',
+      h('ul', {},
+        h('li', {}, h('b', {}, 'Ping: '), 'sends an echo request and waits for the answer.'),
+        h('li', {}, h('b', {}, 'TCP port: '), 'opens a connection to the port, for example 443 for HTTPS or 22 for SSH, then closes it.'),
+        h('li', {}, h('b', {}, 'Web page: '), 'loads the page. Any answer below HTTP 500 counts as working.')),
+      h('p', {}, `Each device is checked every ${st.interval} seconds, unless it has its own value. Fanar waits up to ${st.timeout} ms for an answer. After one miss it checks again every 3 seconds, and after ${many(st.fails, 'miss', 'misses')} in a row it calls the device down.`)),
+    sec('3. The map shows what it found',
+      h('div', { class: 'legendlist' }, order.map(s => h('div', { class: 's-' + s }, dot(s), h('b', {}, STATUS[s][0]), h('span', { class: 'dim' }, MEANS[s]))))),
+    sec('4. You get an alert',
+      h('p', {}, 'When a device goes down and when it comes back, Fanar shows a Windows notification and can play a sound. If everything behind a dead link stops answering, you get one alert for the link, not one for each device. A device that keeps going down and up alerts once, then waits until it is steady for 15 minutes.')),
+    sec('What Fanar never does',
+      h('p', {}, 'It never signs in to a device and stores no passwords. The window is served on this PC only, so other PCs cannot open it.'))],
+  [h('span', { class: 'dim' }, 'Keys: N add a device, / search, E edit the map, W wall screen'), btn('Got it', () => dlg.close(), 'main')], 640)
+}

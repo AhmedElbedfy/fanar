@@ -1,13 +1,17 @@
 // Start-up, top bar, device list, log, dialogs and live updates.
-import { S, h, svg, icon, $, ib, btn, dot, stat, dev, title, tally, worst, ms, pct, span, now, when, clock, dayName, many, uid, change, commit, pickSel, one, kindName, KINDS, monitored, toast, api, STATUS, index, doUndo, doRedo, saving, mapDevs } from './util.js'
+import { S, h, svg, icon, $, ib, btn, dot, stat, dev, title, tally, worst, ms, pct, span, now, when, clock, dayName, many, uid, change, commit, pickSel, one, kindName, KINDS, monitored, toast, api, STATUS, MEANS, index, doUndo, doRedo, saving, mapDevs, dialog, pref } from './util.js'
 import { draw, paint, camera, fit, zoom, tools, setTool, stop, zoomBar, addBlock, newDevice, reveal } from './map.js'
-import { panel, panelLive, fold, say, remove, headline, goTo } from './panel.js'
+import { panel, panelLive, fold, say, remove, headline, goTo, explain } from './panel.js'
+import { addDevice, howItWorks } from './add.js'
 
 // ---------- Theme, sound, window title ----------
 
-const pref = (k, v) => { try { if (v === undefined) return localStorage.getItem('fanar.' + k); localStorage.setItem('fanar.' + k, v) } catch { return null } }
-const setTheme = t => { document.documentElement.dataset.theme = t; pref('theme', t) }
-setTheme(pref('theme') || (matchMedia('(prefers-color-scheme: light)').matches ? 'day' : 'night'))
+// The theme is day, night, or auto (follow Windows).
+const sys = matchMedia('(prefers-color-scheme: light)')
+const themeOf = t => t === 'day' || t === 'night' ? t : sys.matches ? 'day' : 'night'
+function setTheme(t) { pref('theme', t); document.documentElement.dataset.theme = themeOf(t) }
+setTheme(pref('theme') || 'auto')
+sys.addEventListener('change', () => { if (!['day', 'night'].includes(pref('theme'))) { setTheme('auto'); if (S.cfg) bar() } })
 
 let ac
 addEventListener('pointerdown', () => { ac ||= new AudioContext() }, { once: true })
@@ -35,19 +39,36 @@ function badge() {
 
 // ---------- Top bar ----------
 
+// Down and up are always shown, even at 0, so the count is never a guess.
 const ORDER = ['down', 'unreach', 'warn', 'unseen', 'unknown', 'up', 'paused']
 function lamps(click = true) {
   const t = tally()
-  return ORDER.filter(s => t[s] || s === 'up').map(s => h(click ? 'button' : 'span', { class: 'lamp s-' + s, type: 'button', title: click ? 'Show these devices' : null, onclick: click ? () => { S.filter = S.filter === s && S.view === 'list' ? '' : s; view('list') } : null }, h('span', { class: 'dot' }), h('b', {}, t[s]), STATUS[s][0].toLowerCase()))
+  return ORDER.filter(s => t[s] || s === 'up' || s === 'down').map(s => h(click ? 'button' : 'span', { class: `lamp s-${s}${t[s] ? '' : ' zero'}`, type: click ? 'button' : null, title: click ? `${STATUS[s][0]}: ${MEANS[s]}\nClick to list them.` : null, onclick: click ? () => { S.filter = S.filter === s && S.view === 'list' ? '' : s; view('list') } : null }, h('span', { class: 'dot' }), h('b', {}, t[s]), h('span', { class: 'w' }, STATUS[s][0].toLowerCase())))
+}
+
+const NAV = [['map', 'Map', 'map', 'The network as you drew it'], ['list', 'Devices', 'list', 'Every device, with latency and uptime'], ['log', 'Alerts', 'bell', 'What needs attention now, and everything that changed'], ['settings', 'Settings', 'gear', 'Checks, alerts, colours and backups']]
+function nav() {
+  const t = tally(), n = t.down + t.warn
+  $('#nav').replaceChildren(...NAV.map(([v, name, ic, tip]) => h('button', { type: 'button', title: tip, 'aria-current': S.view === v ? 'page' : null, onclick: () => { if (v !== 'list') S.filter = ''; view(v) } },
+    icon(ic), h('span', {}, name), v === 'log' && n ? h('b', { class: 'count' + (t.down ? ' bad' : ''), 'aria-label': many(n, 'problem') }, n) : '')))
 }
 
 function bar() {
-  $('#tabs').replaceChildren(...S.cfg.maps.map(m => h('button', { type: 'button', 'aria-current': String(m.id === S.map && S.view === 'map'), dir: 'auto', onclick: () => { S.map = m.id; pref('map', m.id); if (S.sel.kind !== 'dev' || ![...S.sel.ids].every(i => dev(i)?.pos[m.id])) S.sel = { kind: '', ids: new Set() }; view('map') } }, dot(S.blind ? 'unseen' : worst(mapDevs(m.id).filter(d => !d.paused))), m.name)),
+  const onMap = S.view === 'map'
+  $('#tabs').hidden = !onMap
+  $('#where').hidden = onMap
+  $('#where').textContent = NAV.find(n => n[0] === S.view)?.[1] || ''
+  if (onMap) $('#tabs').replaceChildren(...S.cfg.maps.map(m => h('button', { type: 'button', 'aria-current': String(m.id === S.map), dir: 'auto', onclick: () => { S.map = m.id; pref('map', m.id); if (S.sel.kind !== 'dev' || ![...S.sel.ids].every(i => dev(i)?.pos[m.id])) S.sel = { kind: '', ids: new Set() }; view('map') } }, dot(S.blind ? 'unseen' : worst(mapDevs(m.id).filter(d => !d.paused))), m.name)),
     S.edit || S.cfg.maps.length > 1 ? ib('plus', 'Add another map', () => { const m = { id: uid(), name: 'New map' }; S.sel = { kind: '', ids: new Set() }; change(c => { c.maps.push(m); S.map = m.id }); S.on.edit(true); view('map') }) : '')
   $('#lamps').replaceChildren(...lamps())
-  $('#views').replaceChildren(...[['map', 'Map'], ['list', 'List'], ['log', 'Log']].map(([v, t]) => h('button', { type: 'button', 'aria-pressed': String(S.view === v), onclick: () => { if (v !== 'list') S.filter = ''; view(v) } }, t)))
-  $('#acts').replaceChildren(btn(S.edit ? 'Done' : 'Edit map', () => S.on.edit(!S.edit), S.edit ? 'draw' : '', S.edit ? '' : 'pencil'),
-    ib('screen', 'Wall screen (W)', () => wall(true)), ib(document.documentElement.dataset.theme === 'night' ? 'sun' : 'moon', 'Day or night colours', () => { setTheme(document.documentElement.dataset.theme === 'night' ? 'day' : 'night'); bar() }), ib('gear', 'Settings', settings))
+  nav()
+  const night = document.documentElement.dataset.theme === 'night'
+  $('#acts').replaceChildren(
+    onMap ? btn(S.edit ? 'Done' : 'Edit map', () => S.on.edit(!S.edit), S.edit ? 'draw' : '', S.edit ? '' : 'pencil') : '',
+    h('button', { class: 'btn main add', type: 'button', title: 'Add a device (N)', onclick: () => S.on.add() }, icon('plus'), h('span', { class: 'w' }, 'Add device')),
+    ib('help', 'How Fanar works (?)', howItWorks),
+    ib('screen', 'Wall screen (W)', () => wall(true)),
+    ib(night ? 'sun' : 'moon', night ? 'Light mode' : 'Dark mode', () => { setTheme(night ? 'day' : 'night'); bar(); if (S.view === 'settings') table() }))
   badge()
 }
 
@@ -62,6 +83,9 @@ function view(v) {
   if (S.edit && v !== 'map') S.edit = false
   S.view = v
   $('#stage').hidden = v !== 'map'; $('#table').hidden = v === 'map'
+  $('#panel').hidden = v === 'settings'
+  document.body.dataset.view = v
+  hideHits()
   all()
 }
 
@@ -72,12 +96,13 @@ function all() { bar(); tools(); banner(); if (S.view === 'map') draw(); else ta
 let sort = ['status', 1], outages = false, allEvents = null
 const natural = (a, b) => String(a).localeCompare(String(b), 'en', { numeric: true })
 
+const matches = q => d => !q || [d.name, d.addr, kindName(d.type), d.notes].some(t => t.toLowerCase().includes(q))
 function found() {
   const q = $('#q').value.trim().toLowerCase()
-  return S.cfg.devices.filter(d => (!S.filter || stat(d) === S.filter) && (!q || [d.name, d.addr, kindName(d.type), d.notes].some(t => t.toLowerCase().includes(q))))
+  return S.cfg.devices.filter(d => (!S.filter || stat(d) === S.filter) && matches(q)(d))
 }
 
-function table() { S.view === 'list' ? listView() : logView() }
+function table() { S.view === 'list' ? listView() : S.view === 'settings' ? settingsPage() : logView() }
 
 function listView() {
   const el = $('#table'), keep = el.scrollTop, st = id => S.stats[id] || {}
@@ -97,10 +122,10 @@ function listView() {
   const key = cols.find(c => c[0] === sort[0])[2]
   const rows = found().sort((a, b) => { const x = key(a), y = key(b); return ((typeof x === 'number' ? x - y : natural(x, y)) * sort[1]) || natural(title(a), title(b)) })
   el.replaceChildren(
-    h('div', { class: 'tb' }, h('h2', {}, S.filter ? `${STATUS[S.filter][0]}: ${many(rows.length, 'device')}` : many(rows.length, 'device')), S.filter ? btn('Show all', () => { S.filter = ''; all() }) : '', h('span', { class: 'sp' }), rows.length ? btn('Export CSV', () => download(`fanar-devices-${stamp()}.csv`, csv([['Status', 'Name', 'Address', 'Type', 'Latency ms', 'Average ms 24h', 'Missed % 24h', 'Uptime % 24h', 'Uptime % 7d', 'Uptime % 30d', 'In this state since'], ...rows.map(d => { const l = S.live.get(d.id) || {}, s = st(d.id), n = v => v == null || v < 0 ? '' : +v.toFixed(3); return [STATUS[stat(d)][0], title(d), d.addr, kindName(d.type), n(l.ms), n(s.avg24), n(s.loss24), n(s.up24), n(s.up7), n(s.up30), l.since ? iso(l.since) : ''] })]))) : ''),
+    h('div', { class: 'tb' }, h('h2', {}, S.filter ? `${STATUS[S.filter][0]}: ${many(rows.length, 'device')}` : many(rows.length, 'device')), S.filter ? btn('Show all', () => { S.filter = ''; all() }) : '', S.filter ? h('span', { class: 'dim' }, MEANS[S.filter]) : '', h('span', { class: 'sp' }), btn('Add device', () => S.on.add(), '', 'plus'), rows.length ? btn('Export CSV', () => download(`fanar-devices-${stamp()}.csv`, csv([['Status', 'Name', 'Address', 'Type', 'Latency ms', 'Average ms 24h', 'Missed % 24h', 'Uptime % 24h', 'Uptime % 7d', 'Uptime % 30d', 'In this state since'], ...rows.map(d => { const l = S.live.get(d.id) || {}, s = st(d.id), n = v => v == null || v < 0 ? '' : +v.toFixed(3); return [STATUS[stat(d)][0], title(d), d.addr, kindName(d.type), n(l.ms), n(s.avg24), n(s.loss24), n(s.up24), n(s.up7), n(s.up30), l.since ? iso(l.since) : ''] })]))) : ''),
     rows.length ? h('table', {}, h('thead', {}, h('tr', {}, cols.map(([k, t, , , c]) => h('th', { class: c, 'aria-sort': sort[0] === k ? (sort[1] > 0 ? 'ascending' : 'descending') : null }, h('button', { type: 'button', onclick: () => { sort = [k, sort[0] === k ? -sort[1] : c === 'n' ? -1 : 1]; listView() } }, t, sort[0] === k ? (sort[1] > 0 ? ' ↑' : ' ↓') : ''))))),
       h('tbody', {}, rows.map(d => h('tr', { class: `go s-${stat(d)}${one() === d.id ? ' sel' : ''}`, tabindex: '0', onclick: () => pickSel('dev', [d.id]), onkeydown: e => { if (e.key === 'Enter') pickSel('dev', [d.id]) }, ondblclick: () => { view('map'); goTo(d.id) } }, cols.map(c => h('td', { class: c[4] }, c[3](d)))))))
-      : h('div', { class: 'none' }, S.cfg.devices.length ? 'No device matches.' : 'No devices yet. Open the map to add some.'))
+      : h('div', { class: 'none' }, S.cfg.devices.length ? 'No device matches.' : ['No devices yet. ', h('button', { class: 'lk', type: 'button', onclick: () => S.on.add() }, 'Add the first one'), '.']))
   el.scrollTop = keep
 }
 
@@ -117,10 +142,28 @@ async function logView() {
     const [s, what, why] = say(e), x = !e.n && dev(e.dev)
     rows.push(h('tr', { class: x ? 'go' : '', onclick: x ? () => pickSel('dev', [x.id]) : null }, h('td', { class: 'dim' }, clock(e.t, true)), h('td', {}, h('span', { class: 'st' }, dot(s), h('span', { dir: 'auto' }, what))), h('td', { class: 'dim' }, x ? x.addr : ''), h('td', { class: 'w' }, why)))
   }
-  el.replaceChildren(h('div', { class: 'tb' }, h('h2', {}, 'Log'), h('div', { class: 'seg' }, [[false, 'Everything'], [true, 'Outages only']].map(([v, t]) => h('button', { type: 'button', 'aria-pressed': String(outages === v), onclick: () => { outages = v; logView() } }, t))), h('span', { class: 'sp' }),
+  el.replaceChildren(attention(), h('div', { class: 'tb' }, h('h2', {}, 'Everything that changed'), h('div', { class: 'seg' }, [[false, 'Everything'], [true, 'Outages only']].map(([v, t]) => h('button', { type: 'button', 'aria-pressed': String(outages === v), onclick: () => { outages = v; logView() } }, t))), h('span', { class: 'sp' }),
     allEvents.length ? btn('Export CSV', () => download(`fanar-log-${stamp()}.csv`, csv([['Time', 'Device', 'Address', 'From', 'To', 'Reason', 'Seconds in previous state'], ...allEvents.filter(e => !outages || e.to === 'down' || e.from === 'down').map(e => { const d = dev(e.dev); return e.kind === 'dev' ? [iso(e.t), d ? title(d) : e.name, d?.addr || '', STATUS[e.from]?.[0] || '', STATUS[e.to]?.[0] || '', e.reason || '', e.dur || ''] : [iso(e.t), say(e)[1], '', '', '', say(e)[2], e.dur || ''] })]))) : ''),
     rows.length ? h('table', {}, h('tbody', {}, rows)) : h('div', { class: 'none' }, q || outages ? 'Nothing matches.' : 'Nothing has happened yet. Every change of state is listed here.'))
   el.scrollTop = keep
+}
+
+// The top of the Alerts page: what is wrong right now, in plain words.
+function attention() {
+  const list = S.cfg.devices.filter(d => ['down', 'warn'].includes(stat(d)) || S.live.get(d.id)?.flap).sort((a, b) => STATUS[stat(a)][1] - STATUS[stat(b)][1] || (S.live.get(b.id)?.since || 0) - (S.live.get(a.id)?.since || 0))
+  const cut = S.cfg.devices.filter(d => stat(d) === 'unreach').length, st = S.cfg.settings
+  const how = h('p', { class: 'dim' }, 'Fanar alerts you when a device goes down and when it comes back',
+    st.popups || st.sound ? ` (${[st.popups && 'a Windows notification', st.sound && 'a sound'].filter(Boolean).join(' and ')}). ` : '. Notifications and sound are off. ',
+    h('button', { class: 'lk', type: 'button', onclick: () => view('settings') }, 'Change this in Settings'), '.')
+  if (!list.length && !cut && !S.blind) return h('div', { class: 'now ok' }, h('h2', {}, 'Nothing needs attention'), h('p', {}, headline() + '.'), how)
+  return h('div', { class: 'now' }, h('h2', {}, `Needs attention: ${headline()}`), how,
+    h('div', { class: 'cards' }, list.slice(0, 30).map(d => {
+      const s = stat(d), l = S.live.get(d.id) || {}
+      return h('div', { class: 'card s-' + s }, h('div', { class: 'ct' }, dot(s), h('b', { dir: 'auto' }, title(d)), h('span', { class: 't' }, l.since ? span(now() - l.since) : '')),
+        h('p', { class: 'dim' }, [d.addr, kindName(d.type)].filter(Boolean).join(' · ')), h('p', {}, explain(d)),
+        h('div', { class: 'row' }, btn('Show on map', () => { view('map'); goTo(d.id) }), monitored(d) && !d.paused ? btn('Check now', () => api('POST', 'check', { ids: [d.id] }).then(() => toast('Checking ' + title(d)))) : ''))
+    })),
+    cut ? h('p', { class: 'dim', style: 'margin-top:10px' }, `${many(cut, 'more device')} cannot be reached because something upstream of them is down. They get no alerts of their own. `, h('button', { class: 'lk', type: 'button', onclick: () => { S.filter = 'unreach'; view('list') } }, 'List them')) : '')
 }
 
 const p2 = n => String(n).padStart(2, '0')
@@ -136,11 +179,6 @@ function download(name, text, type = 'text/csv') {
 // ---------- Dialogs ----------
 
 const dlg = $('#dlg')
-function dialog(name, body, foot, width) {
-  dlg.style.setProperty('--w', (width || 640) + 'px')
-  dlg.replaceChildren(h('div', { class: 'dh' }, h('h2', {}, name), ib('x', 'Close', () => dlg.close())), h('div', { class: 'db' }, body), h('div', { class: 'df' }, foot))
-  if (!dlg.open) dlg.showModal()
-}
 dlg.addEventListener('pointerdown', e => { if (e.target === dlg) dlg.close() })
 
 const upstreams = () => S.cfg.devices.filter(d => ['firewall', 'router', 'switch', 'internet', 'ap', 'server'].includes(d.type)).sort((a, b) => natural(title(a), title(b)))
@@ -223,10 +261,10 @@ S.on.scan = () => {
 }
 const ready = () => { if (S.view !== 'map') view('map') }
 
-function settings() {
-  const s = S.cfg.settings
+function settingsPage() {
+  const el = $('#table'), keep = el.scrollTop, s = S.cfg.settings
   const num = (label, key, lo, hi, help) => h('label', { class: 'f' }, h('span', {}, label), h('input', { type: 'number', min: lo, max: hi, value: s[key], onchange: e => { const v = Math.round(+e.target.value); if (v >= lo && v <= hi) change(() => { s[key] = v }); else { e.target.value = s[key]; toast(`Use a number from ${lo} to ${hi}.`) } } }), h('span', { class: 'help' }, help))
-  const ck = (label, key) => h('label', { class: 'ck' }, h('input', { type: 'checkbox', checked: s[key], onchange: e => { change(() => { s[key] = e.target.checked }); if (key === 'sound' && e.target.checked) chime(false) } }), label)
+  const ck = (label, key, help) => h('label', { class: 'ck' }, h('input', { type: 'checkbox', checked: s[key], onchange: e => { change(() => { s[key] = e.target.checked }); if (key === 'sound' && e.target.checked) chime(false) } }), h('span', {}, label, help && h('span', { class: 'help', style: 'margin-top:0' }, help)))
   const file = h('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: async () => {
     try {
       const v = JSON.parse(await file.files[0].text())
@@ -234,16 +272,27 @@ function settings() {
       const d = { devices: [], links: [], zones: [], maps: [], settings: s, ...v, rev: S.cfg.rev }
       for (const x of d.devices) { x.tcp ||= []; x.pos ||= {} }
       change(c => { Object.assign(c, { maps: d.maps, devices: d.devices, links: d.links, zones: d.zones }); S.map = d.maps[0].id })
-      S.sel = { kind: '', ids: new Set() }; dlg.close(); view('map'); fit(); toast(`${many(d.devices.length, 'device')} loaded`, 'Undo', doUndo)
+      S.sel = { kind: '', ids: new Set() }; view('map'); fit(); toast(`${many(d.devices.length, 'device')} loaded`, 'Undo', doUndo)
     } catch { toast('That is not a Fanar map file.') }
     file.value = ''
   } })
-  dialog('Settings', [
-    h('div', { class: 'two' }, num('Check every (seconds)', 'interval', 5, 3600, 'A device can have its own value.'), num('Down after (missed checks)', 'fails', 1, 10, 'After one miss, Fanar checks again every 3 seconds.'),
-      num('Wait for an answer (ms)', 'timeout', 200, 10000, 'Raise it for satellite or 4G links.'), num('Slow above (ms)', 'slowMs', 1, 10000, 'Three slow checks in a row show a warning.')),
-    h('div', { class: 'f' }, h('span', {}, 'When a device goes down or comes back'), ck('Show a Windows notification', 'popups'), ck('Play a sound in this window', 'sound')),
-    h('div', { class: 'f' }, h('span', {}, 'Backup'), h('div', { class: 'row' }, btn('Download the map', () => download(`fanar-map-${stamp()}.json`, JSON.stringify(S.cfg, null, 1), 'application/json')), btn('Load a map file', () => file.click()), file), h('span', { class: 'help' }, `Everything is stored in ${S.dir}`))],
-  [h('span', { class: 'dim' }, `Fanar ${S.version}`), btn('Quit and stop monitoring', async () => { if (saving()) await new Promise(r => setTimeout(r, 800)); await api('POST', 'quit').catch(() => {}); dlg.close() }, 'warnout'), btn('Done', () => dlg.close(), 'main')], 600)
+  const theme = pref('theme') === 'day' || pref('theme') === 'night' ? pref('theme') : 'auto'
+  const card = (name, lead, ...kids) => h('section', { class: 'card' }, h('h3', {}, name), lead && h('p', { class: 'dim' }, lead), ...kids)
+  el.replaceChildren(h('div', { class: 'page' },
+    card('Checks', `Right now Fanar checks each device every ${s.interval} seconds and calls it down after ${many(s.fails, 'missed check')} in a row.`,
+      h('div', { class: 'two' }, num('Check every (seconds)', 'interval', 5, 3600, 'A device can have its own value.'), num('Down after (missed checks)', 'fails', 1, 10, 'After one miss, Fanar checks again every 3 seconds to be sure.'),
+        num('Wait for an answer (ms)', 'timeout', 200, 10000, 'Raise it for satellite or 4G links.'), num('Slow above (ms)', 'slowMs', 1, 10000, 'Three slow checks in a row show a warning.'))),
+    card('Alerts', 'When a device goes down or comes back. A device that keeps going down and up alerts once, then waits until it is steady.',
+      ck('Show a Windows notification', 'popups'), ck('Play a sound in this window', 'sound')),
+    card('Appearance', 'Auto follows the Windows setting for light or dark apps.',
+      h('div', { class: 'seg', role: 'group', 'aria-label': 'Colours', style: 'margin-top:10px' }, [['auto', 'Auto'], ['day', 'Light'], ['night', 'Dark']].map(([v, t]) => h('button', { type: 'button', 'aria-pressed': String(theme === v), onclick: () => { setTheme(v); bar(); settingsPage() } }, t)))),
+    card('Your map', `Fanar keeps everything in ${S.dir}, and keeps a copy of the map for each of the last 14 days it changed.`,
+      h('div', { class: 'row', style: 'margin-top:10px' }, btn('Download the map', () => download(`fanar-map-${stamp()}.json`, JSON.stringify(S.cfg, null, 1), 'application/json')), btn('Load a map file', () => file.click()), file)),
+    card('How Fanar works', 'What it checks, how often, what the colours mean, and what it never does.',
+      h('div', { class: 'row', style: 'margin-top:10px' }, btn('Read how it works', howItWorks, '', 'help'))),
+    card('About', `Fanar ${S.version}. The window is served on this PC only, so other PCs cannot open it. Fanar never signs in to a device and stores no passwords.`,
+      h('div', { class: 'row', style: 'margin-top:10px' }, btn('Quit and stop monitoring', async () => { if (saving()) await new Promise(r => setTimeout(r, 800)); await api('POST', 'quit').catch(() => {}) }, 'warnout')))))
+  el.scrollTop = keep
 }
 
 // ---------- Wall screen ----------
@@ -310,12 +359,44 @@ const listSoon = () => { listTimer ||= setTimeout(() => { listTimer = null; if (
 S.on.cfg = (o = {}) => { bar(); tools(); if (S.view === 'map') draw(); else table(); if (!o.keepPanel) panel() }
 S.on.sel = () => { if (S.view === 'map') paint(); else if (S.view === 'list') listView(); panel() }
 S.on.undo = doUndo
+S.on.add = () => { if (S.wall) wall(false); addDevice(view) }
+S.on.view = v => view(v)
+S.on.help = howItWorks
 S.on.edit = on => { S.edit = on; S.tool = ''; if (S.view !== 'map' || S.wall) { S.wall && wall(false); S.view = 'map'; $('#stage').hidden = false; $('#table').hidden = true } if (!on && S.sel.kind !== 'dev') S.sel = { kind: '', ids: new Set() }; if (!on && S.sel.ids.size > 1) S.sel = { kind: '', ids: new Set() }; all() }
 
 // ---------- Search and keys ----------
 
-$('#q').addEventListener('input', () => { if (S.view !== 'map') return table(); const l = $('#q').value.trim() ? found() : []; if (l.length === 1) goTo(l[0].id) })
-$('#q').addEventListener('keydown', e => {
+// On the map and in Settings, matches show in a list under the box.
+// In Devices and Alerts the table itself is filtered as you type.
+const hits = $('#hits'), q = $('#q')
+let hitList = [], hitAt = 0
+function hideHits() { hits.hidden = true; q.setAttribute('aria-expanded', 'false') }
+function showHits() {
+  const text = q.value.trim().toLowerCase()
+  if (!text || S.view === 'list' || S.view === 'log' || !S.cfg) return hideHits()
+  const all = S.cfg.devices.filter(matches(text)).sort((a, b) => STATUS[stat(a)][1] - STATUS[stat(b)][1] || natural(title(a), title(b)))
+  hitList = all.slice(0, 8); hitAt = Math.max(0, Math.min(hitAt, hitList.length - 1))
+  hits.replaceChildren(...(hitList.length ? hitList.map((d, i) => h('button', { type: 'button', role: 'option', class: 'hit s-' + stat(d), 'aria-selected': String(i === hitAt), onpointerdown: e => e.preventDefault(), onclick: () => openHit(d) },
+    dot(stat(d)), h('span', {}, h('b', { dir: 'auto' }, title(d)), h('span', { class: 'r' }, [d.addr, kindName(d.type)].filter(Boolean).join(' · '))), h('span', { class: 't' }, STATUS[stat(d)][0]))) : [h('div', { class: 'nohit' }, 'No device matches. Search looks at names, addresses, types and notes.')]),
+    all.length > hitList.length ? h('button', { type: 'button', class: 'more', onpointerdown: e => e.preventDefault(), onclick: () => { S.filter = ''; view('list') } }, `Show all ${all.length} in Devices`) : '')
+  hits.hidden = false; q.setAttribute('aria-expanded', 'true')
+}
+function openHit(d) {
+  hideHits(); q.value = ''; q.blur()
+  if (Object.keys(d.pos).length) { view('map'); goTo(d.id) } else pickSel('dev', [d.id])
+}
+q.addEventListener('input', () => { hitAt = 0; if (S.view === 'list' || S.view === 'log') table(); else showHits() })
+q.addEventListener('focus', showHits)
+q.addEventListener('blur', () => setTimeout(hideHits, 120))
+q.addEventListener('keydown', e => {
+  if (e.key === 'Escape') { e.target.value = ''; hideHits(); e.target.blur(); if (S.view === 'list' || S.view === 'log') table() }
+  if (!hits.hidden && hitList.length && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) { e.preventDefault(); hitAt = (hitAt + (e.key === 'ArrowDown' ? 1 : hitList.length - 1)) % hitList.length; showHits() }
+  if (e.key === 'Enter' && e.target.value.trim()) {
+    if (!hits.hidden && hitList.length) return openHit(hitList[hitAt])
+    const l = found(); if (l.length === 1) openHit(l[0]); else { S.filter = ''; view('list') }
+  }
+})
+addEventListener('keydown', e => {
   if (e.key === 'Escape') { e.target.value = ''; e.target.blur(); if (S.view !== 'map') table() }
   if (e.key === 'Enter' && e.target.value.trim()) { const l = found(); if (l.length === 1) { view('map'); goTo(l[0].id) } else { S.filter = ''; view('list') } }
 })
@@ -336,7 +417,9 @@ addEventListener('keydown', e => {
   if (ctrl && S.edit && code === 'KeyY') { e.preventDefault(); return doRedo() }
   if (ctrl && S.edit && code === 'KeyA') { e.preventDefault(); return pickSel('dev', mapDevs().map(d => d.id)) }
   if (ctrl || e.altKey) return
-  if (k === '/' || code === 'Slash') { e.preventDefault(); return $('#q').focus() }
+  if (k === '?') return howItWorks()
+  if (k === '/' || (code === 'Slash' && !e.shiftKey)) { e.preventDefault(); return $('#q').focus() }
+  if (code === 'KeyN' && !S.wall) return S.on.add()
   if (code === 'KeyE') return S.on.edit(!S.edit)
   if (code === 'KeyF') return S.view === 'map' && fit()
   if (code === 'KeyW') return wall(!S.wall)
@@ -354,6 +437,7 @@ addEventListener('keydown', e => {
 // ---------- Go ----------
 
 document.querySelectorAll('[data-i]').forEach(e => e.replaceWith(icon(e.dataset.i)))
+document.body.dataset.view = 'map'
 try {
   await load()
   zoomBar(); all(); listen()

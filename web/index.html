@@ -12,11 +12,13 @@
 <header id="top">
   <div class="brand"><img src="icon.svg" alt="" width="30" height="30"><b>Fanar</b></div>
   <nav id="tabs" aria-label="Maps"></nav>
+  <h1 id="where" hidden></h1>
   <div id="lamps" role="group" aria-label="Device status"></div>
-  <div id="views" class="seg" role="group" aria-label="View"></div>
-  <label id="find"><span class="i" data-i="search"></span><input id="q" type="search" placeholder="Find a device" aria-label="Find a device" autocomplete="off" spellcheck="false"><kbd>/</kbd></label>
+  <div id="find"><label class="box"><span class="i" data-i="search"></span><input id="q" type="search" placeholder="Find a device" aria-label="Find a device" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="hits"><kbd>/</kbd></label><div id="hits" role="listbox" aria-label="Matching devices" hidden></div></div>
   <div id="acts"></div>
 </header>
+<div id="shell">
+<nav id="nav" aria-label="Sections"></nav>
 <main id="main">
   <section id="stage" aria-label="Network map">
     <svg id="svg" tabindex="-1">
@@ -37,6 +39,7 @@
   <section id="table" hidden></section>
   <aside id="panel" aria-label="Details"></aside>
 </main>
+</div>
 <div id="wall" hidden></div>
 <dialog id="dlg"></dialog>
 <div id="toast" role="status"></div>

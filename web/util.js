@@ -32,7 +32,12 @@ export const ICON = {
   pencil: 'M4.500 19.500l1-4.200L16 4.800l3.200 3.200L8.700 18.500z', link: 'M7 14.500a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5zM17 4.500a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5zM9 15.500l6-7',
   zone: 'M4 8V5h3M11 5h2M17 5h3v3M20 11v2M20 16v3h-3M13 19h-2M7 19H4v-3M4 13v-2', arrow: 'M6 4l12 7.200-5.200 1.500L10 18z',
   x: 'M6 6l12 12M18 6 6 18', paste: 'M8.500 5H6v15h12V5h-2.500M8.500 3.500h7v3h-7zM9 11h6M9 15h4', scan: 'M12 12l6-6M12 4a8 8 0 1 0 8 8M12 8a4 4 0 1 0 4 4',
-  tidy: 'M9.500 4h5v4h-5zM4 16h5v4H4zM15 16h5v4h-5zM12 8v4M6.500 16v-4h11v4', sample: 'M3.500 6.500l5.500-2 6 2 5.500-2v13l-5.500 2-6-2-5.500 2zM9 4.500v13M15 6.500v13',
+  tidy: 'M9.500 4h5v4h-5zM4 16h5v4H4zM15 16h5v4h-5zM12 8v4M6.500 16v-4h11v4',
+  list: 'M9 6.500h11M9 12h11M9 17.500h11M4.500 6.500h.01M4.500 12h.01M4.500 17.500h.01',
+  bell: 'M6 16.500V11a6 6 0 0 1 12 0v5.500l1.500 2h-15zM10 20.500a2.200 2.200 0 0 0 4 0',
+  help: 'M12 3.500a8.500 8.500 0 1 0 0 17 8.500 8.500 0 0 0 0-17zM9.600 9.500a2.500 2.500 0 1 1 3.600 2.200c-.8.400-1.200 1-1.200 1.800v.500M12 16.800h.01',
+  check: 'M5 12.500l4.500 4.500L19 7.500', back: 'M14.500 5.500 8 12l6.500 6.500', info: 'M12 3.500a8.500 8.500 0 1 0 0 17 8.500 8.500 0 0 0 0-17zM12 11v5.500M12 7.700h.01',
+  map: 'M3.500 6.500l5.500-2 6 2 5.500-2v13l-5.500 2-6-2-5.500 2zM9 4.500v13M15 6.500v13', sample: 'M3.500 6.500l5.500-2 6 2 5.500-2v13l-5.500 2-6-2-5.500 2zM9 4.500v13M15 6.500v13',
 }
 
 export const KINDS = [
@@ -40,6 +45,22 @@ export const KINDS = [
   ['pc', 'PC'], ['pos', 'POS'], ['printer', 'Printer'], ['camera', 'Camera'], ['phone', 'Phone'], ['branch', 'Branch'], ['other', 'Other'],
 ]
 export const kindName = t => (KINDS.find(k => k[0] === t) || ['', 'Other'])[1]
+
+// What each state means, in the words the window uses to explain it.
+export const MEANS = {
+  up: 'It answers its checks.',
+  warn: 'It answers, but it is slow or one of its port or web checks fails.',
+  down: 'It missed several checks in a row, and the path to it works.',
+  unreach: 'No answer, because everything upstream of it is down. It gets no alert of its own.',
+  unseen: 'No device answers at all, so this PC is probably off the network.',
+  unknown: 'Fanar has not finished its first check yet.',
+  paused: 'You paused it for planned work, so it is not checked.',
+  none: 'It has no IP address or checks, so it is only drawn.',
+}
+
+// Common ports, so a number can be shown with what it is for.
+export const PORTS = { 21: 'FTP', 22: 'SSH', 23: 'Telnet', 25: 'SMTP', 53: 'DNS', 80: 'HTTP', 443: 'HTTPS', 445: 'file sharing', 541: 'FortiManager', 636: 'LDAPS', 389: 'LDAP', 1433: 'SQL Server', 3306: 'MySQL', 3389: 'Remote Desktop', 5432: 'PostgreSQL', 8080: 'HTTP', 8443: 'HTTPS', 10443: 'SSL VPN' }
+export const portName = p => PORTS[p] ? `${p} (${PORTS[p]})` : String(p)
 
 export const STATUS = {
   down: ['Down', 0], unreach: ['Unreachable', 1], warn: ['Warning', 2], unseen: ['Not visible', 3], unknown: ['Checking', 4],
@@ -67,6 +88,17 @@ export const $ = s => document.querySelector(s)
 export const dot = s => h('span', { class: 'dot s-' + s })
 export const ib = (name, label, on, extra) => h('button', { class: 'ib', type: 'button', title: label, 'aria-label': label, onclick: on, ...extra }, icon(name))
 export const btn = (text, on, cls = '', ic) => h('button', { class: 'btn ' + cls, type: 'button', onclick: on }, ic && icon(ic), text)
+
+// One dialog at a time. body and foot are lists of elements.
+export function dialog(name, body, foot, width) {
+  const dlg = $('#dlg')
+  dlg.style.setProperty('--w', (width || 640) + 'px')
+  dlg.replaceChildren(h('div', { class: 'dh' }, h('h2', {}, name), ib('x', 'Close', () => dlg.close())), h('div', { class: 'db' }, body), h('div', { class: 'df' }, foot))
+  if (!dlg.open) dlg.showModal()
+}
+
+// Saved in this browser only: theme, last map, tips already seen.
+export const pref = (k, v) => { try { if (v === undefined) return localStorage.getItem('fanar.' + k); localStorage.setItem('fanar.' + k, v) } catch { return null } }
 
 // ---------- Formatting ----------
 
