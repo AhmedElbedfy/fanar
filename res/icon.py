@@ -25,11 +25,11 @@ def png(color, n):
 
 for c in COL:
     for n in (16, 20, 24, 32, 48, 64):
-        open(f"{here}/tray/{c}-{n}.png", "wb").write(png(COL[c], n))
+        open(f"{here}/../internal/tray/icons/{c}-{n}.png", "wb").write(png(COL[c], n))
 sizes = (16, 20, 24, 32, 48, 64, 128, 256)
 blobs = [png(COL["green"], n) for n in sizes]
 out = struct.pack("<HHH", 0, 1, len(sizes)); off = 6 + 16 * len(sizes)
 for n, b in zip(sizes, blobs):
     out += struct.pack("<BBBBHHII", n % 256, n % 256, 0, 0, 1, 32, len(b), off); off += len(b)
 open(f"{here}/fanar.ico", "wb").write(out + b"".join(blobs))
-open(f"{here}/../web/icon.svg", "w").write(svg(COL["green"]))
+open(f"{here}/../ui/icon.svg", "w").write(svg(COL["green"]))

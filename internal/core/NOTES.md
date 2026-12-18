@@ -1,0 +1,31 @@
+# core
+
+Stamp: 1.4.0
+
+The shared base. Every other folder may import it; it imports none of them.
+
+## Files
+
+| File | Job |
+|---|---|
+| `model.go` | `Config` (settings, maps, devices, cables, zones), `Event`, maintenance windows, `Config.Clean` (repairs or rejects what the window sends), `IsPrivate` |
+| `store.go` | `Store`: the data folder. `fanar.json` with a daily backup in `backup/` (14 kept), and `events.jsonl` |
+| `util.go` | `WriteAtomic` (write to .tmp, fsync, rename, retry for Windows antivirus), `Cut`, `CutRunes`, `Span`, `Itoa`, `Scrub`, `Tail4` |
+| `version.go` | `Version`, the one place the app version lives |
+
+## Interface
+
+- `DefaultConfig()`, `(*Config).Clean() error`
+- `OpenStore(dir)`, `Store.Path(name)`, `LoadConfig`, `SaveConfig`, `AppendEvent`, `LoadEvents`, `Close`
+- `WriteAtomic` for every file that holds state or secrets (it creates files as 0600)
+
+## How to change it
+
+- A new field on `Device` or `Settings`: add it with a JSON tag, give it a safe zero value, and clamp it in `Clean`. Old `fanar.json` files must still load.
+- Never put a secret (password, token, community) in `Config`. Secrets live in their feature's own file (see alerts and snmp).
+- Bump `Version` here together with `res/fanar.rc`, `res/fanar.manifest`, README and CHANGELOG.
+
+## Gotchas
+
+- `Clean` runs on every save from the window and on every load. It is the server-side validation, so keep it strict.
+- `sample_test.go` loads `examples/fanar.sample.json` and fails if it uses any address outside the documentation ranges.

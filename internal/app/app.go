@@ -1,5 +1,3 @@
-// Package app starts Fanar: it reads the flags, opens the data folder, wires
-// the features together and stops them cleanly.
 package app
 
 import (
@@ -75,7 +73,7 @@ func Run() {
 	}
 
 	url := "http://" + host + "/"
-	s := server.NewServer(server.Options{Engine: e, Host: host, Dir: dir, Quit: tray.QuitTray, Alerts: n, SNMP: p})
+	s := server.NewServer(server.Options{Engine: e, Host: host, Dir: dir, Quit: tray.Quit, Alerts: n, SNMP: p})
 	srv := &http.Server{Handler: s.Handler(), ReadHeaderTimeout: 5 * time.Second}
 	go srv.Serve(ln)
 	go e.Loop(stop)
@@ -84,7 +82,7 @@ func Run() {
 	if !*hidden {
 		go tray.OpenWindow(url)
 	}
-	tray.RunTray(e, url, shutdown) // returns when the person quits
+	tray.Run(e, url, shutdown) // returns when the person quits
 	shutdown()
 }
 

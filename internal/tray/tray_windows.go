@@ -143,22 +143,7 @@ func (t *Tray) notify(op uintptr) bool {
 }
 
 func (t *Tray) tally(c monitor.Tally) {
-	color, tip := "green", "Fanar\n"+core.Itoa(c.Up)+" up"
-	total := c.Up + c.Warn + c.Down + c.Unreach + c.Unknown
-	switch {
-	case c.Blind:
-		color, tip = "grey", "Fanar\nNo device answers. Check this PC's network"
-	case c.Down > 0:
-		color, tip = "red", "Fanar\n"+core.Itoa(c.Down)+" down"
-		if c.Unreach > 0 {
-			tip += ", " + core.Itoa(c.Unreach) + " unreachable"
-		}
-		tip += ", " + core.Itoa(c.Up) + " up"
-	case c.Warn > 0:
-		color, tip = "amber", "Fanar\n"+core.Itoa(c.Warn)+" with a warning, "+core.Itoa(c.Up)+" up"
-	case total == 0 || c.Up == 0:
-		color, tip = "grey", "Fanar"
-	}
+	color, tip := look(c)
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	t.nid.Icon = t.icons[color]
@@ -187,14 +172,14 @@ func (t *Tray) alert(title, text string, bad bool) {
 	t.nid.Flags = nifMessage | nifIcon | nifTip
 }
 
-func QuitTray() {
+func Quit() {
 	tray.mu.Lock()
 	w := tray.nid.Wnd
 	tray.mu.Unlock()
 	pPostMessage.Call(w, wmClose, 0, 0)
 }
 
-func RunTray(e *monitor.Engine, url string, shutdown func()) {
+func Run(e *monitor.Engine, url string, shutdown func()) {
 	inst, _, _ := pGetModule.Call(0)
 	class := u16p("FanarTray")
 	restarted, _, _ := pRegisterMessage.Call(uintptr(unsafe.Pointer(u16p("TaskbarCreated"))))
@@ -236,7 +221,7 @@ func RunTray(e *monitor.Engine, url string, shutdown func()) {
 	small, _, _ := pMetrics.Call(49) // SM_CXSMICON
 	large, _, _ := pMetrics.Call(11) // SM_CXICON
 	tray.mu.Lock()
-	for _, c := range []string{"green", "amber", "red", "grey"} {
+	for _, c := range colors {
 		tray.icons[c] = loadIcon(c, max(int(small), 16))
 		tray.big[c] = loadIcon(c, max(int(large), 32))
 	}

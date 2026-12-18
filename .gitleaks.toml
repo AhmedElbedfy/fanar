@@ -1,0 +1,13 @@
+# gitleaks runs in CI on every push and pull request. These are the made-up
+# keys that the tests use on purpose. Each one is fake and works nowhere.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Made-up test keys"
+regexes = [
+  '''TEST-not-a-real-''',
+  '''Br4nch-Read-0nly-2026''',
+  '''auth-pass-123''',
+  '''priv-pass-456''',
+]

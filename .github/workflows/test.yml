@@ -13,15 +13,19 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # the notes check reads the history
       - uses: actions/setup-go@v5
         with:
-          go-version-file: go.mod
+          go-version: stable # newest Go, so builds get its security fixes
       - name: Format
         run: test -z "$(gofmt -l .)" || (gofmt -l . && exit 1)
       - name: Vet
         run: go vet ./...
       - name: Test
         run: go test -race ./...
+      - name: Feature notes are up to date
+        run: go run ./tools/notescheck
       - name: Build for Windows
         env:
           CGO_ENABLED: "0"
@@ -30,3 +34,21 @@ jobs:
         run: |
           go vet ./...
           go build -trimpath -ldflags "-s -w -H windowsgui" -o fanar.exe .
+
+  security:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+      - name: Known vulnerabilities in Go and the libraries (govulncheck)
+        run: |
+          go install golang.org/x/vuln/cmd/govulncheck@latest
+          govulncheck ./...
+      - name: Secrets committed by mistake (gitleaks)
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

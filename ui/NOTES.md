@@ -1,0 +1,31 @@
+# ui
+
+Stamp: 1.4.0
+
+The window: plain HTML, CSS and JavaScript modules with no build step and no outside requests. `embed.go` puts them inside `fanar.exe`.
+
+## Files
+
+| File | Job |
+|---|---|
+| `index.html` | The page shell |
+| `app.js` | Start, top bar, sections (Map, Devices, Alerts, Settings), settings, the About card |
+| `map.js` | Drawing and editing the map: devices, cables, zones, zoom, tidy |
+| `panel.js` | The device panel: state, checks, graphs, maintenance |
+| `add.js` | The add-device guide and How Fanar works |
+| `snmp.js` | SNMP profiles, graphs, traffic on cables, Draw the map for me |
+| `util.js` | Shared state `S`, the `h()` element helper, API calls, status words, undo |
+| `style.css` | All styles, light and dark |
+| `icon.svg`, `fonts/` | The app icon and the two fonts (SIL Open Font License) |
+
+## How to change it
+
+- Talk to the server only through `api()` in `util.js`, and only to `/api/...` routes that `internal/server` serves.
+- Build elements with `h()`; never put text from the network into `innerHTML`.
+- Load nothing from the internet. The CSP blocks it anyway.
+- A new file must be listed in the `//go:embed` line in `embed.go`.
+
+## Gotchas
+
+- Device names and notes come from users and from SNMP, so treat them as untrusted text.
+- Check on a phone-width window too.

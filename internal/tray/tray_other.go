@@ -14,9 +14,9 @@ import (
 
 var quitCh = make(chan os.Signal, 1)
 
-func QuitTray() { quitCh <- syscall.SIGTERM }
+func Quit() { quitCh <- syscall.SIGTERM }
 
-func RunTray(e *monitor.Engine, url string, _ func()) {
+func Run(e *monitor.Engine, url string, _ func()) {
 	fmt.Println("Fanar is running at", url)
 	signal.Notify(quitCh, syscall.SIGINT, syscall.SIGTERM)
 	<-quitCh

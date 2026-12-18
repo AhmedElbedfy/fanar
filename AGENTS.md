@@ -1,0 +1,113 @@
+# AGENTS.md: a guide for any AI working on Fanar
+
+Fanar is a light network monitor for one PC: draw the network, see what is up or down, get alerts. It is a single Go program with the window built in. People build it with AI help ("vibe coding"), so this file is the map. Read it first, then the `NOTES.md` of each folder you will touch.
+
+## Working from a chat window
+
+If you can't run commands (for example in Claude chat), ask the person for:
+
+1. this file,
+2. the `NOTES.md` of the folders the change needs,
+3. the files those notes name.
+
+Then give back whole files or exact edits, the new `Stamp:` line for each folder you changed, and the commands below for them to run.
+
+## Map of folders
+
+| Folder | Job | May import |
+|---|---|---|
+| `main.go` | Locks the main thread for the tray and calls `app.Run` | app |
+| `internal/app` | Flags, data folder, port, wiring, shut-down | everything |
+| `internal/core` | The map model and its validation, the data folder, events, version, helpers | nothing in Fanar |
+| `internal/checks` | Ping, TCP and web checks on one device | core |
+| `internal/monitor` | The engine: schedule, states, flapping, maintenance, history, alerts to raise | core, checks |
+| `internal/alerts` | Telegram and Discord, and their keys | core |
+| `internal/snmp` | SNMP profiles and secrets, polling, traffic, graphs | core |
+| `internal/discovery` | Scan a subnet, and Draw the map for me (LLDP, CDP) | core, checks, snmp |
+| `internal/server` | The window's HTTP API and its guard | features, ui |
+| `internal/tray` | Windows tray icon, menu, popups, opening the window | core, monitor |
+| `ui` | The window: HTML, CSS, JavaScript modules, embedded in the exe | nothing |
+| `tools/notescheck` | The CI check that keeps the notes honest | nothing |
+| `res` | Windows icon and version info, and `icon.py` that draws the icons | |
+| `examples` | A sample map using documentation addresses only | |
+
+A feature folder never imports `server` or `app`. If two features need the same small helper, it goes in `core`.
+
+## Conventions
+
+- Go standard library first. The only outside library is `gosnmp`. Ask the person before adding another.
+- `gofmt`, `go vet` and the tests must pass. Errors the person sees are short plain-English sentences.
+- Validate on the server. The window can be bypassed, so every value from it is checked in Go (`core.Config.Clean`, each feature's `Change`).
+- Secrets (Telegram token, Discord webhook, SNMP communities and passwords) live only in their own 0600 file in the data folder. Never in `fanar.json`, backups, examples, logs, git, or the window except as the last 4 characters.
+- Examples, tests and docs use documentation addresses only: 192.0.2.0/24, 198.51.100.0/24, 203.0.113.0/24. No real company names, hosts or keys.
+- Anything that scans or touches the network runs only when the person starts it, on targets they type. SNMP only reads; never send SET.
+- Keep the app generic, with no company or vendor branding.
+
+## The notes rule
+
+Each folder under `internal/`, and `ui/`, has a `NOTES.md`: what it does, its files, its interface, how to change it, and gotchas. Its first lines carry a stamp:
+
+```
+Stamp: 1.4.0
+```
+
+When you change code in a folder (tests alone don't count):
+
+1. Read its `NOTES.md`.
+2. Fix anything that is no longer true. Keep it short and written by hand; never generate it from the code.
+3. Set `Stamp:` to the version you are working on, even if the words were still right. Changing the stamp is how you say "I checked these notes".
+
+`go run ./tools/notescheck` fails when a folder's code changed in a commit after its stamp last changed. CI runs it on every pull request. A new folder under `internal/` needs a `NOTES.md` too.
+
+## Adding a feature
+
+1. Make `internal/<feature>/` with the code, `doc.go`, tests and `NOTES.md`.
+2. Give it a small interface: a constructor, and methods that take their own lock and return copies.
+3. Keep secrets in the feature's own file, written with `core.WriteAtomic`.
+4. Create it in `internal/app/app.go` and pass it to the server through `server.Options`.
+5. Add routes in `internal/server` that only decode, call the feature, and reply.
+6. Add the window part in `ui/` and list any new file in `ui/embed.go`.
+7. Explain it in How Fanar works (`ui/add.js`) and the README, and add a CHANGELOG entry.
+
+## Commands
+
+```bash
+go test ./...                  # all tests (add -race in CI)
+go vet ./...
+gofmt -l .                     # must print nothing
+go run ./tools/notescheck      # notes are up to date
+GOOS=windows go vet ./...      # the Windows-only files
+CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "-s -w -H windowsgui" -o fanar.exe .
+go run . -data ./data-test     # run it; the window is at http://127.0.0.1:8470/
+```
+
+The monitor tests run a simulated network with its own clock, so days take a second. Ping is not tested in CI because it needs root on Linux.
+
+## Versions and releases
+
+- Semantic versions. Bump `internal/core/version.go`, `res/fanar.rc`, `res/fanar.manifest` (then rebuild `rsrc_windows_amd64.syso`, see README), README and CHANGELOG together.
+- One branch and one pull request per change. Never merge, tag or publish a release without the owner's yes. A `vX.Y.Z` tag starts the release build.
+
+## Threat model
+
+What Fanar protects, and from whom:
+
+| Asset | Threat | Defence |
+|---|---|---|
+| Alert keys and SNMP secrets | Leaked through the map file, a backup, a screenshot of the window, an error message or git | Own 0600 files, masked in the window, scrubbed from errors, made-up keys in tests, gitleaks in CI |
+| The API on 127.0.0.1 | A web page in the same browser posting to it (CSRF), DNS rebinding | Host and Origin checks, `Sec-Fetch-Site`, JSON-only writes, CSP with `frame-ancestors 'none'` |
+| The window | Device names, notes and SNMP text carrying script | Elements built with `h()`, no `innerHTML` with outside text, CSP `default-src 'self'` |
+| Devices on the network | Fanar used to change them, or to scan without asking | SNMP read-only, no sign-in to devices, scans only on a subnet the person types, /20 at most |
+| The data folder | A crash or full disk corrupting the map | Atomic writes, daily backups, refuse to start on a map it can't read |
+| The release download | A swapped `fanar.exe` | SHA-256 file with each release, checked by `install.ps1`; built by GitHub Actions |
+| Libraries and Go | Known vulnerabilities | govulncheck in CI, builds with the newest Go |
+
+There is no login in this mode because the window is reachable only from this PC. Anything that makes Fanar reachable from other PCs needs accounts, HTTPS and a review of this table. See SECURITY.md for reporting a problem.
+
+## Before you open a pull request
+
+- [ ] Tests added or updated, and `go test ./...`, `go vet ./...`, `gofmt -l .` pass
+- [ ] `NOTES.md` checked and stamped in every folder whose code changed
+- [ ] No secrets, real addresses or company names in code, tests, examples or docs
+- [ ] New input is validated in Go; request bodies are size-limited
+- [ ] README, How Fanar works and CHANGELOG updated when people will notice the change

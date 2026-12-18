@@ -16,13 +16,13 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
-          go-version-file: go.mod
+          go-version: stable # newest Go, so the release gets its security fixes
       - name: Test
         run: go test ./...
       - name: Check the version
         run: |
           want="${GITHUB_REF_NAME#v}"
-          grep -q "const version = \"$want\"" main.go || { echo "main.go says another version than the tag $GITHUB_REF_NAME"; exit 1; }
+          grep -q "const Version = \"$want\"" internal/core/version.go || { echo "internal/core/version.go says another version than the tag $GITHUB_REF_NAME"; exit 1; }
       - name: Build
         env:
           CGO_ENABLED: "0"
