@@ -39,7 +39,7 @@ export function addDevice(view) {
     dialog('Add a device', [head(),
       h('div', { class: 'tpls' }, TEMPLATES.map(t => h('button', { type: 'button', class: 'tpl', onclick: () => pick(t) },
         svg('svg', { class: 'ic', viewBox: '0 0 24 24' }, svg('path', { d: ICON[t.type] })), h('span', {}, h('b', {}, t.name), h('span', {}, t.what))))),
-      h('p', { class: 'dim', style: 'margin-top:14px' }, 'Adding many devices? ', h('button', { class: 'lk', type: 'button', onclick: () => { dlg.close(); S.on.paste() } }, 'Paste a list'), ' or ', h('button', { class: 'lk', type: 'button', onclick: () => { dlg.close(); S.on.scan() } }, 'scan a subnet'), '.')],
+      h('p', { class: 'dim', style: 'margin-top:14px' }, 'Adding many devices? ', h('button', { class: 'lk', type: 'button', onclick: () => { dlg.close(); S.on.paste() } }, 'Paste a list'), ' or ', h('button', { class: 'lk', type: 'button', onclick: () => { dlg.close(); S.on.scan() } }, 'scan a subnet'), ', or let Fanar ', h('button', { class: 'lk', type: 'button', onclick: () => { dlg.close(); S.on.discover() } }, 'draw the map for you'), '.')],
     [h('span', { class: 'dim' }, 'You can change everything later.'), btn('Cancel', () => dlg.close())], 620)
   }
   function pick(t) {
@@ -134,7 +134,7 @@ export function howItWorks() {
   const st = S.cfg.settings, dlg = $('#dlg')
   const sec = (t, ...kids) => h('section', { class: 'how' }, h('h3', {}, t), ...kids)
   const order = ['up', 'warn', 'down', 'unreach', 'unseen', 'paused', 'none']
-  const a = S.alerts || {}, tg = a.telegram?.on, dc = a.discord?.on
+  const a = S.alerts || {}, tg = a.telegram?.on, dc = a.discord?.on, sp = S.snmp?.profiles?.length || 0
   const away = tg || dc ? `The only thing sent anywhere else is the alert text, to ${tg && dc ? 'Telegram and Discord' : tg ? 'Telegram' : 'Discord'}, because you turned that on.` : 'Nothing is sent anywhere else, unless you turn on Telegram or Discord alerts.'
   dialog('How Fanar works', [
     h('p', { class: 'dim' }, 'Fanar runs on this PC and checks your devices from here. ' + away),
@@ -155,6 +155,27 @@ export function howItWorks() {
     sec('5. Maintenance',
       h('p', {}, 'Before planned work, start maintenance for one device or for a whole map, for a few hours or until you end it. Fanar keeps checking and logging every change, so you can watch the work, but it sends no alerts, does not count a device that keeps going down and up, and does not count the time as downtime in uptime.'),
       h('p', {}, 'When maintenance ends, a device that is still down sends one alert, so a change that went wrong does not stay hidden. The map shows devices in maintenance with a blue dotted ring.')),
+    sec('6. SNMP graphs',
+      h('p', {}, `For a device with an SNMP profile, Fanar also asks the device itself, every ${st.snmpEvery} seconds, over UDP port 161. It only reads: GET, GETNEXT and GETBULK. It never sends SET, so it cannot change a setting.`),
+      h('ul', {},
+        h('li', {}, h('b', {}, 'What it reads: '), 'the device\'s name, model and uptime; each port\'s name, description, speed, whether it is up, and its byte counters; and CPU and memory where the device shares them (FortiGate, Cisco, and devices with the standard HOST-RESOURCES list).'),
+        h('li', {}, h('b', {}, 'Traffic: '), 'the change in a port\'s byte counters between two polls, so the first number shows after the second poll. A counter that goes back, for example after a restart, gives no number rather than a wrong one.'),
+        h('li', {}, h('b', {}, 'How long it is kept: '), 'every poll for the last 2 hours, and 5-minute averages for 24 hours, for up to 64 ports that are up on each device. It is in snmp-history.bin, on this PC only.'),
+        h('li', {}, h('b', {}, 'On the map: '), 'a cable whose port is known shows ↓ traffic towards the lower device and ↑ traffic back. It turns amber above 70% of the port speed.'))),
+    sec('7. Drawing the map for you',
+      h('p', {}, 'Draw the map for me runs only when you press Start, and only on the subnet you type, up to 4096 addresses.'),
+      h('ul', {},
+        h('li', {}, 'It pings each address once and looks up its name in DNS, like Scan a subnet.'),
+        h('li', {}, 'If you pick an SNMP profile, it asks each device that answered for its name and model, and for its neighbour lists: LLDP, and CDP on Cisco. A neighbour list says which port connects to which port of which device. A neighbour outside your subnet is drawn with the address it shares, and nothing is sent to it during the search.'),
+        h('li', {}, 'It shows you what it found. Nothing is added until you pick the devices and press Add, and Undo takes it all back.'),
+        h('li', {}, 'Cables point away from the device you choose as the top, a firewall unless you pick another. Two devices at the same distance from the top are joined as equals.'))),
+    sec('SNMP communities and passwords',
+      h('ul', {},
+        h('li', {}, h('b', {}, 'What they are: '), 'an SNMP v2c community, or an SNMPv3 user with its passwords. Whoever has one can read the same data from your devices, so treat them like passwords. Use read-only ones.'),
+        h('li', {}, h('b', {}, 'Where they are kept: '), `in snmp.json in ${S.dir || "Fanar's folder"}, with the same file permissions as alerts.json. The map file, its daily copies and a map you download only hold a profile's id, never the secret. Fanar does not encrypt the file.`),
+        h('li', {}, h('b', {}, 'What this window sees: '), 'only that a secret is saved, and the last four characters of a long community. Fanar never sends a secret back to the window.'),
+        h('li', {}, h('b', {}, 'On the network: '), 'SNMP v2c sends the community unencrypted with every question, so anyone who can watch the traffic between this PC and the device can read it. SNMPv3 with a password and encryption sends neither the password nor the answers in the clear. Allow only this PC to ask, on the device.'),
+        h('li', {}, h('b', {}, 'To stop it: '), sp ? 'press Remove on the profile in Settings. Fanar deletes it from this PC. Also remove the community or user from your devices.' : 'there are no profiles now. If you add one, Remove in Settings deletes it.'))),
     sec('Telegram and Discord keys',
       h('ul', {},
         h('li', {}, h('b', {}, 'What they are: '), 'a Telegram bot token, or a Discord webhook address. Whoever has one can post as your bot or into your channel, so treat them like passwords.'),
@@ -164,6 +185,6 @@ export function howItWorks() {
         h('li', {}, h('b', {}, 'What is sent: '), 'the alert text, for example "Shop 7 is down" with the time, straight to Telegram or Discord over HTTPS. Nothing else about your network.'),
         h('li', {}, h('b', {}, 'To stop it: '), 'press Remove in Settings. Fanar deletes the key from this PC. To stop the key working everywhere, also delete the bot in @BotFather or the webhook in Discord.'))),
     sec('What Fanar never does',
-      h('p', {}, 'It never signs in to a device and stores no device passwords. The window is served on this PC only, so other PCs cannot open it.'))],
+      h('p', {}, 'It never signs in to a device, never changes a device\'s settings, and stores no device login passwords. It never scans anything you did not ask it to. The window is served on this PC only, so other PCs cannot open it.'))],
   [h('span', { class: 'dim' }, 'Keys: N add a device, / search, E edit the map, W wall screen'), btn('Got it', () => dlg.close(), 'main')], 640)
 }

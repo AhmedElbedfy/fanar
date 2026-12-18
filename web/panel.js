@@ -1,6 +1,7 @@
 // The right-hand panel: what is happening now, one device, or an edit form.
 import { S, h, svg, icon, ICON, KINDS, $, ib, btn, dot, stat, dev, title, tally, ms, pct, span, now, when, clock, many, uid, change, pickSel, one, ups, loops, kindName, monitored, toast, api, STATUS, MEANS, portName, pref, mapDevs, maintActive, mapInMaint, maintEnd, untilText, MAINT_FOR, startMaint } from './util.js'
 import { reveal, flash, tidy, join, draw } from './map.js'
+import { snmpPanel, snmpPick, discover, profName } from './snmp.js'
 
 const el = $('#panel')
 let range = '24h', hist = null, histFor = ''
@@ -13,7 +14,7 @@ export function panel() {
   if (S.edit && kind === 'dev' && dev(id)) return el.replaceChildren(...form(dev(id)))
   if (S.edit && kind === 'link') { const l = S.cfg.links.find(l => l.id === id); if (l) return el.replaceChildren(...linkForm(l)) }
   if (S.edit && kind === 'zone') { const z = S.cfg.zones.find(z => z.id === id); if (z) return el.replaceChildren(...zoneForm(z)) }
-  if (kind === 'dev' && dev(id)) { histFor = ''; hist = null; recentFor = ''; el.replaceChildren(h('div', { id: 'p-live' }), h('div', { id: 'p-how', class: 'sec' }), h('div', { id: 'p-recent', class: 'sec' }), h('div', { id: 'p-chart', class: 'sec' }), h('div', { id: 'p-rest' })); details(); chart(); return }
+  if (kind === 'dev' && dev(id)) { histFor = ''; hist = null; recentFor = ''; el.replaceChildren(h('div', { id: 'p-live' }), h('div', { id: 'p-how', class: 'sec' }), h('div', { id: 'p-recent', class: 'sec' }), h('div', { id: 'p-chart', class: 'sec' }), h('div', { id: 'p-snmp', class: 'sec', hidden: true }), h('div', { id: 'p-rest' })); details(); chart(); snmpPanel(dev(id)); return }
   if (S.edit) return el.replaceChildren(...mapForm())
   el.replaceChildren(...overview())
 }
@@ -21,7 +22,7 @@ export function panel() {
 // Called when states change. Forms are left alone so typing is never lost.
 export function panelLive(ids) {
   if (S.edit) { const s = $('#p-state'); if (s && one()) s.replaceChildren(stateLine(dev(one()))); return }
-  if (S.sel.kind === 'dev' && one() && dev(one())) { if (!ids || ids.includes(one())) { details(); chart(true) } return }
+  if (S.sel.kind === 'dev' && one() && dev(one())) { if (!ids || ids.includes(one())) { details(); chart(true); snmpPanel(dev(one()), true) } return }
   el.replaceChildren(...overview())
 }
 
@@ -338,6 +339,7 @@ function form(d) {
     h('span', { class: 'help' }, 'Leave a box empty to use the value in Settings. Raise the misses for a link that drops a ping now and then, or the wait for a 4G or satellite link.'),
     h('label', { class: 'ck', style: 'margin-top:10px;align-items:flex-start' }, h('input', { type: 'checkbox', checked: d.strict, style: 'margin-top:2px', onchange: e => set('strict', e.target.checked) }), h('span', {}, 'Count it as down when any check fails', h('span', { class: 'help', style: 'margin-top:1px' }, 'For a server whose service matters more than its ping. Normally a failed port or web check only shows a warning.'))),
     h('label', { class: 'ck', style: 'margin-top:6px' }, h('input', { type: 'checkbox', checked: d.paused, onchange: e => set('paused', e.target.checked) }), 'Pause, and stop checking it')),
+  h('div', { class: 'sec' }, h('h3', {}, 'SNMP graphs'), snmpPick(d.snmp, v => set('snmp', v), 'Ask it over SNMP with')),
   h('div', { class: 'sec' }, h('h3', {}, 'Maintenance'), maintRow(d, true)),
   h('div', { class: 'sec' }, h('h3', {}, 'Connected to'),
     h('div', { class: links.length > 7 ? 'many' : '' }, links.length ? links.map(l => { const o = dev(l.a === d.id ? l.b : l.a); return h('div', { class: 'conn' }, h('button', { class: 'lk', type: 'button', dir: 'auto', title: 'Edit this connection', onclick: () => pickSel('link', [l.id]) }, title(o)), h('span', { class: 'r' }, !l.dep ? 'same level' : l.b === d.id ? 'upstream' : 'behind it'), ib('x', 'Remove this connection', () => change(c => { c.links = c.links.filter(x => x !== l) }))) }) : h('p', { class: 'dim' }, 'Nothing yet. If its upstream device goes down, this one shows as unreachable instead of raising its own alert.')),
@@ -369,19 +371,25 @@ function bulk() {
     h('div', { class: 'row', style: 'margin-top:14px' }, btn(paused ? 'Resume checks' : 'Pause checks', () => { change(() => list.forEach(d => { d.paused = !paused })); panel() }), btn('Line up in a row', () => line(1)), btn('Line up in a column', () => line(0))),
     field('Connect all to an upstream device', h('select', { onchange: e => { const a = e.target.value; if (a) change(c => { for (const d of list) if (!c.links.some(l => (l.a === a && l.b === d.id) || (l.b === a && l.a === d.id))) c.links.push({ id: uid(), a, b: d.id, dep: !loops(a, d.id), label: '' }) }) } }, h('option', { value: '' }, 'Choose a device'), rest.map(o => h('option', { value: o.id }, title(o))))),
     field('Change type to', h('select', { onchange: e => { const t = e.target.value; if (t) change(() => list.forEach(d => { d.type = t })) } }, h('option', { value: '' }, 'Keep as they are'), KINDS.map(([k, n]) => h('option', { value: k }, n)))),
+    S.snmp?.profiles?.length ? field('Ask them over SNMP with', h('select', { onchange: e => { const v = e.target.value; if (v !== '-') { change(() => list.forEach(d => { d.snmp = v })); toast(v ? `${many(list.length, 'device')} now asked with ${profName(v)}` : 'SNMP turned off for them') } } },
+      h('option', { value: '-' }, 'Keep as they are'), h('option', { value: '' }, 'No SNMP'), S.snmp.profiles.map(p => h('option', { value: p.id }, p.name))), 'For example, every branch FortiGate with the same community.') : '',
     h('div', { style: 'margin-top:18px' }, btn(`Delete ${many(list.length, 'device')}`, () => remove(), 'warnout')))]
 }
 
 function linkForm(l) {
   const a = dev(l.a), b = dev(l.b)
   const pick = (label, help, on, fn) => h('label', { class: 'ck', style: 'align-items:flex-start;padding:5px 0' }, h('input', { type: 'radio', name: 'dep', checked: on, style: 'margin-top:2px', onchange: () => change(fn, quiet) }), h('span', {}, label, h('span', { class: 'help', style: 'margin-top:1px' }, help)))
-  const turn = (x, y) => () => { l.dep = false; if (loops(x.id, y.id)) return toast('That would make the devices depend on each other in a circle.'); l.a = x.id; l.b = y.id; l.dep = true }
+  const turn = (x, y) => () => { l.dep = false; if (loops(x.id, y.id)) return toast('That would make the devices depend on each other in a circle.'); if (l.a !== x.id) [l.portA, l.portB] = [l.portB || '', l.portA || '']; l.a = x.id; l.b = y.id; l.dep = true }
   return [h('div', { class: 'sec' }, top('Connection', `${title(a)} and ${title(b)}`),
     h('div', { class: 'f' }, h('span', {}, 'Which one is upstream?'),
       pick(title(a), `${title(b)} is reached through it`, l.dep, turn(a, b)),
       pick(title(b), `${title(a)} is reached through it`, false, turn(b, a)),
       pick('Neither', 'An HA pair or a link between equals', !l.dep, () => { l.dep = false })),
     field('Label', h('input', { type: 'text', value: l.label, placeholder: 'WAN1, VLAN 20, 1 Gbps', dir: 'auto', onkeydown: enter, onchange: e => change(() => { l.label = e.target.value.trim() }, quiet) })),
+    h('div', { class: 'two' },
+      field(`Port on ${title(a)}`, h('input', { type: 'text', value: l.portA || '', placeholder: 'port1', spellcheck: 'false', onkeydown: enter, onchange: e => change(() => { l.portA = e.target.value.trim() }, quiet) })),
+      field(`Port on ${title(b)}`, h('input', { type: 'text', value: l.portB || '', placeholder: 'Gi1/0/48', spellcheck: 'false', onkeydown: enter, onchange: e => change(() => { l.portB = e.target.value.trim() }, quiet) }))),
+    h('span', { class: 'help' }, a.snmp || b.snmp ? 'With the port name as SNMP gives it, the cable shows its traffic. Draw the map for me fills these in.' : 'Give one of the two devices an SNMP profile, and the cable can show its traffic on the port you name here.'),
     h('div', { style: 'margin-top:18px' }, btn('Delete connection', () => remove(), 'warnout')))]
 }
 
@@ -396,7 +404,7 @@ function mapForm() {
   const key = (k, t) => h('div', { class: 'conn' }, t, h('span', { class: 'r' }, k.split(' ').map(x => h('kbd', { style: 'margin-left:4px' }, x))))
   return [h('div', { class: 'sec' }, h('h2', {}, 'Edit map'), h('p', { class: 'dim', style: 'margin-top:3px' }, 'Changes save by themselves.'),
     field('Map name', h('input', { type: 'text', value: m.name, dir: 'auto', onkeydown: enter, onchange: e => change(() => { m.name = e.target.value.trim() || m.name }, quiet) })),
-    h('div', { style: 'display:grid;gap:7px;margin-top:16px' }, btn('Add a device', () => S.on.add(), '', 'plus'), btn('Paste a list of devices', () => S.on.paste(), '', 'paste'), btn('Scan a subnet', () => S.on.scan(), '', 'scan'), btn('Tidy up the layout', tidy, '', 'tidy'))),
+    h('div', { style: 'display:grid;gap:7px;margin-top:16px' }, btn('Add a device', () => S.on.add(), '', 'plus'), btn('Paste a list of devices', () => S.on.paste(), '', 'paste'), btn('Scan a subnet', () => S.on.scan(), '', 'scan'), btn('Draw the map for me', discover, '', 'auto'), btn('Tidy up the layout', tidy, '', 'tidy'))),
   h('div', { class: 'sec' }, h('h3', {}, 'Good to know'), h('div', {},
     key('Drag +', 'Connect two devices'), key('Shift Drag', 'Select several'), key('Arrows', 'Nudge'), key('Del', 'Delete'), key('Ctrl Z', 'Undo'), key('F', 'Show the whole map'), key('E', 'Finish editing'))),
   S.cfg.maps.length > 1 ? h('div', { class: 'sec' }, btn('Delete this map', () => {

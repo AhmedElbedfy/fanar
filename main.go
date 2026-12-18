@@ -15,7 +15,7 @@ import (
 	"time"
 )
 
-const version = "1.2.0"
+const version = "1.3.0"
 
 func init() { runtime.LockOSThread() } // the tray needs the main thread
 
@@ -54,6 +54,8 @@ func main() {
 	e.SetConfig(cfg, time.Now())
 	e.LoadHistory()
 	e.log(Event{T: time.Now().Unix(), Kind: "start"})
+	p := NewPoller(store.path("snmp.json"), store.path("snmp-history.bin"))
+	p.Sync(cfg)
 
 	stop := make(chan struct{})
 	var once sync.Once
@@ -64,16 +66,18 @@ func main() {
 			e.log(Event{T: time.Now().Unix(), Kind: "stop"})
 			e.mu.Unlock()
 			e.SaveHistory()
+			p.SaveHistory()
 			store.Close()
 		})
 	}
 
 	url := "http://" + host + "/"
-	s := &Server{e: e, host: host, dir: dir, quit: quitTray, n: n}
+	s := &Server{e: e, host: host, dir: dir, quit: quitTray, n: n, p: p}
 	srv := &http.Server{Handler: s.Handler(), ReadHeaderTimeout: 5 * time.Second}
 	go srv.Serve(ln)
 	go e.Loop(stop)
 	go n.Run(stop)
+	go p.Loop(stop)
 	if !*hidden {
 		go openWindow(url)
 	}
