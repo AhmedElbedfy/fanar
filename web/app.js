@@ -285,13 +285,15 @@ function listen() {
   es.onmessage = m => {
     const p = JSON.parse(m.data), was = S.blind
     if (p.rev > S.cfg.rev && !saving()) return S.on.reload()
-    const ids = (p.live || []).map(l => { const o = S.live.get(l.id); S.live.set(l.id, l); return { id: l.id, moved: !o || o.s !== l.s || !!o.sus !== !!l.sus } })
+    const ids = (p.live || []).map(l => { const o = S.live.get(l.id); S.live.set(l.id, l); return { id: l.id, moved: !o || o.s !== l.s || !!o.sus !== !!l.sus || !!o.flap !== !!l.flap } })
     S.blind = p.blind
     if (p.events) {
       S.events.push(...p.events); if (S.events.length > 3000) S.events.splice(0, 1000)
       allEvents?.push(...p.events)
-      if (p.events.some(e => e.to === 'down' || e.kind === 'blind')) chime(true)
-      else if (p.events.some(e => e.from === 'down' || e.kind === 'sight')) chime(false)
+      // A device that keeps going down and up chimes once, when it starts.
+      const quiet = e => e.kind === 'dev' && S.live.get(e.dev)?.flap
+      if (p.events.some(e => (e.to === 'down' && !quiet(e)) || e.kind === 'blind' || e.kind === 'flap' || (e.kind === 'steady' && e.to === 'down'))) chime(true)
+      else if (p.events.some(e => (e.from === 'down' && !quiet(e)) || e.kind === 'sight' || (e.kind === 'steady' && e.to !== 'down'))) chime(false)
     }
     const moved = was !== S.blind || ids.some(i => i.moved) || !!p.events
     if (was !== S.blind) banner()

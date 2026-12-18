@@ -22,6 +22,13 @@ const (
 	dayKeep    = 400            // daily totals
 	rawKeep    = 2 * 3600       // seconds of every single check
 	msFail     = math.MaxUint16 // a missed check, in tenths of a ms
+
+	// A device that goes down flapCount times within flapWindow is flapping:
+	// it raises one alert, then stays quiet until it has been steady, up or
+	// down, for flapCalm.
+	flapCount  = 3
+	flapWindow = 30 * time.Minute
+	flapCalm   = 15 * time.Minute
 )
 
 type Sample struct {
@@ -59,6 +66,9 @@ type Run struct {
 	next      time.Time
 	busy      bool
 
+	drops    []time.Time // when it went down, within flapWindow
+	flapping bool
+
 	raw     []Sample
 	buckets []Bucket
 	days    []Day
@@ -68,7 +78,7 @@ func (r *Run) failing() bool { return r.fails > 0 }
 
 type Event struct {
 	T      int64  `json:"t"`    // unix seconds
-	Kind   string `json:"kind"` // dev, blind, sight, start, stop, sleep
+	Kind   string `json:"kind"` // dev, blind, sight, start, stop, sleep, flap, steady
 	Dev    string `json:"dev,omitempty"`
 	Name   string `json:"name,omitempty"`
 	From   string `json:"from,omitempty"`
@@ -185,6 +195,7 @@ func sameInts(a, b []int) bool {
 }
 
 func (r *Run) reset() {
+	r.drops, r.flapping = nil, false
 	r.fails, r.warns, r.goods, r.holds = 0, 0, 0, 0
 	r.firstFail, r.lastOK, r.last = time.Time{}, time.Time{}, time.Time{}
 	r.parts, r.ms = nil, -1
@@ -351,6 +362,7 @@ func (e *Engine) apply(d Device, parts []Part, began, now time.Time) {
 				r.reason = why
 			}
 		}
+		e.calm(r, now)
 	} else {
 		r.fails++
 		r.warns, r.goods = 0, 0
@@ -361,6 +373,7 @@ func (e *Engine) apply(d Device, parts []Part, began, now time.Time) {
 		switch {
 		case r.status == stDown:
 			r.reason = strings.Join(bad, ", ")
+			e.calm(r, now)
 		case r.fails < need:
 			r.next = now.Add(e.retryGap(r))
 		default:
@@ -556,9 +569,44 @@ func (e *Engine) set(r *Run, to, reason string, at, now time.Time) {
 		ev.Dur = int64(at.Sub(since).Seconds())
 	}
 	e.log(ev)
-	if to == stDown || (from == stDown && (to == stUp || to == stWarn)) {
+	if to == stDown && e.drop(r, at, now) {
+		return // the flap alert stands for this drop
+	}
+	if !r.flapping && (to == stDown || (from == stDown && (to == stUp || to == stWarn))) {
 		e.alerts = append(e.alerts, ev)
 	}
+}
+
+// drop counts a fall to down, and reports whether it starts flapping.
+func (e *Engine) drop(r *Run, at, now time.Time) bool {
+	keep := r.drops[:0]
+	for _, t := range r.drops {
+		if now.Sub(t) < flapWindow {
+			keep = append(keep, t)
+		}
+	}
+	r.drops = append(keep, at)
+	if r.flapping || len(r.drops) < flapCount {
+		return false
+	}
+	r.flapping = true
+	ev := Event{T: now.Unix(), Kind: "flap", Dev: r.d.ID, Name: r.d.Name, Reason: itoa(len(r.drops)) + " times in " + span(int64(flapWindow.Seconds()))}
+	e.log(ev)
+	e.alerts = append(e.alerts, ev)
+	return true
+}
+
+// calm ends flapping once a device has kept one state for flapCalm. If that
+// state is down, it is alerted as an outage after all.
+func (e *Engine) calm(r *Run, now time.Time) {
+	if !r.flapping || now.Sub(r.since) < flapCalm || (r.status != stUp && r.status != stWarn && r.status != stDown) {
+		return
+	}
+	r.flapping, r.drops = false, nil
+	ev := Event{T: now.Unix(), Kind: "steady", Dev: r.d.ID, Name: r.d.Name, To: r.status, Reason: r.reason}
+	e.log(ev)
+	e.alerts = append(e.alerts, ev)
+	e.dirty[r.d.ID] = true
 }
 
 func (e *Engine) log(ev Event) {
@@ -685,7 +733,8 @@ type Live struct {
 	Reason string  `json:"why,omitempty"`
 	Ms     float64 `json:"ms"`
 	Last   int64   `json:"last"`
-	Sus    bool    `json:"sus,omitempty"` // missed a check, being verified
+	Sus    bool    `json:"sus,omitempty"`  // missed a check, being verified
+	Flap   bool    `json:"flap,omitempty"` // keeps going down and up; alerts on hold
 	Parts  []Part  `json:"parts,omitempty"`
 }
 
@@ -695,6 +744,7 @@ func (r *Run) live() Live {
 		l.Last = r.last.Unix()
 	}
 	l.Sus = r.fails > 0 && r.status != stDown && r.status != stUnreach
+	l.Flap = r.flapping
 	return l
 }
 
@@ -763,13 +813,19 @@ func (e *Engine) flush(now time.Time) {
 }
 
 func alertText(evs []Event) (title, text string, bad bool) {
-	var down, up []string
+	var down, up, flap []string
 	for _, v := range evs {
 		switch {
 		case v.Kind == "blind":
 			return "No device answers", "This PC may be off the work network. Fanar is not recording outages until something answers.", true
 		case v.Kind == "sight":
 			title, text = "Devices answer again", "Fanar is recording again."
+		case v.Kind == "flap":
+			flap = append(flap, v.Name)
+		case v.Kind == "steady" && v.To == stDown:
+			down = append(down, v.Name)
+		case v.Kind == "steady":
+			up = append(up, v.Name+" (steady again)")
 		case v.To == stDown:
 			down = append(down, v.Name)
 		default:
@@ -798,7 +854,19 @@ func alertText(evs []Event) (title, text string, bad bool) {
 	if len(down) > 0 && text == "" {
 		text = "No answer to its checks."
 	}
-	return title, text, len(down) > 0
+	if len(flap) > 0 {
+		hold := "Alerts for it are on hold until it stays up or down for " + span(int64(flapCalm.Seconds())) + "."
+		if len(flap) > 1 {
+			hold = "Alerts for them are on hold until they stay up or down for " + span(int64(flapCalm.Seconds())) + "."
+		}
+		if title == "" {
+			title = pick(len(flap) == 1, flap[0]+" keeps going down and up", itoa(len(flap))+" devices keep going down and up")
+			text = pick(len(flap) == 1, hold, list(flap)+"\n"+hold)
+		} else {
+			text = strings.TrimSpace(text + "\nGoing down and up: " + list(flap))
+		}
+	}
+	return title, text, len(down) > 0 || len(flap) > 0
 }
 
 func (e *Engine) count() Tally {

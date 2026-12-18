@@ -72,6 +72,7 @@ const short = (s, n) => [...s].length > n ? [...s].slice(0, n - 1).join('') + 'â
 const label = d => short(title(d), world.classList.contains('far') ? 15 : 21)
 
 function subline(d, s, l) {
+  if (l.flap && (s === 'up' || s === 'warn' || s === 'down')) return 'flapping'
   if (s === 'down') return 'down ' + span(now() - l.since)
   if (s === 'unreach') return 'unreachable'
   if (s === 'unseen') return 'not visible'
@@ -162,15 +163,16 @@ export function paint(ids) {
     const g = nodes.get(d.id)
     if (!g) continue
     const s = stat(d), l = S.live.get(d.id) || {}, [x, y] = d.pos[S.map]
-    g.setAttribute('class', `node s-${s}${l.sus && s !== 'unseen' ? ' sus' : ''}${selD.has(d.id) ? ' sel' : ''}${selD.has(d.id) && selD.size === 1 ? ' one' : ''}${zoneAt(x, y) ? ' land' : ''}`)
+    g.setAttribute('class', `node s-${s}${l.flap ? ' flap' : ''}${l.sus && s !== 'unseen' ? ' sus' : ''}${selD.has(d.id) ? ' sel' : ''}${selD.has(d.id) && selD.size === 1 ? ' one' : ''}${zoneAt(x, y) ? ' land' : ''}`)
     g.querySelector('.sub').textContent = subline(d, s, l)
-    g.querySelector('title').textContent = [title(d), d.addr, s === 'none' ? 'Not monitored: it has no address' : '', l.why].filter(Boolean).join('\n')
+    g.querySelector('title').textContent = [title(d), d.addr, s === 'none' ? 'Not monitored: it has no address' : '', l.flap ? 'Keeps going down and up' : '', l.why].filter(Boolean).join('\n')
   }
   for (const l of S.cfg.links) {
     const g = wires.get(l.id)
     if (!g) continue
     const a = stat(dev(l.a)), b = stat(dev(l.b)), s = l.dep ? b : (a === 'down' && b === 'down' ? 'down' : 'up')
-    g.setAttribute('class', `link s-${s}${S.sel.kind === 'link' && S.sel.ids.has(l.id) ? ' sel' : ''}`)
+    const flap = l.dep ? S.live.get(l.b)?.flap : S.live.get(l.a)?.flap || S.live.get(l.b)?.flap
+    g.setAttribute('class', `link s-${s}${flap ? ' flap' : ''}${S.sel.kind === 'link' && S.sel.ids.has(l.id) ? ' sel' : ''}`)
   }
   for (const z of S.cfg.zones) {
     const g = areas.get(z.id)
