@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"regexp"
 	"strings"
+	"time"
 )
 
 // ---------- What the user draws (saved in data/fanar.json) ----------
@@ -30,9 +31,19 @@ type Settings struct {
 }
 
 type Map struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
+	ID    string `json:"id"`
+	Name  string `json:"name"`
+	Maint Maint  `json:"maint"` // maintenance for every device on this map
 }
+
+// Maint is planned work. Fanar keeps checking and logging, but sends no
+// alerts and does not count the time as downtime.
+type Maint struct {
+	On    bool  `json:"on"`
+	Until int64 `json:"until"` // unix seconds, 0 = until it is turned off
+}
+
+func (m Maint) active(now time.Time) bool { return m.On && (m.Until == 0 || now.Unix() < m.Until) }
 
 type Device struct {
 	ID       string                `json:"id"`
@@ -44,7 +55,11 @@ type Device struct {
 	HTTP     string                `json:"http"`
 	Interval int                   `json:"interval"` // 0 = use the setting
 	SlowMs   int                   `json:"slowMs"`   // 0 = use the setting
+	Fails    int                   `json:"fails"`    // 0 = use the setting
+	Timeout  int                   `json:"timeout"`  // ms, 0 = use the setting
+	Strict   bool                  `json:"strict"`   // any failed check counts as down
 	Paused   bool                  `json:"paused"`
+	Maint    Maint                 `json:"maint"`
 	Notes    string                `json:"notes"`
 	Pos      map[string][2]float64 `json:"pos"` // map id -> x,y
 }
@@ -110,6 +125,7 @@ func (c *Config) clean() error {
 	s.Fails = clampInt(s.Fails, 1, 10, 3)
 	s.SlowMs = clampInt(s.SlowMs, 1, 10000, 200)
 
+	now := time.Now()
 	if len(c.Maps) == 0 {
 		c.Maps = []Map{{ID: "main", Name: "Network"}}
 	}
@@ -126,6 +142,7 @@ func (c *Config) clean() error {
 		if m.Name = cut(m.Name, 60); m.Name == "" {
 			m.Name = "Map"
 		}
+		m.Maint = m.Maint.tidy(now)
 	}
 
 	devs := map[string]bool{}
@@ -159,6 +176,13 @@ func (c *Config) clean() error {
 		if d.SlowMs != 0 {
 			d.SlowMs = clampInt(d.SlowMs, 1, 10000, 0)
 		}
+		if d.Fails != 0 {
+			d.Fails = clampInt(d.Fails, 1, 10, 0)
+		}
+		if d.Timeout != 0 {
+			d.Timeout = clampInt(d.Timeout, 200, 10000, 0)
+		}
+		d.Maint = d.Maint.tidy(now)
 		pos := map[string][2]float64{}
 		for k, v := range d.Pos {
 			if maps[k] {
@@ -199,6 +223,14 @@ func (c *Config) clean() error {
 		c.Devices = []Device{}
 	}
 	return nil
+}
+
+// tidy turns off maintenance that has already ended.
+func (m Maint) tidy(now time.Time) Maint {
+	if !m.On || (m.Until != 0 && now.Unix() >= m.Until) || m.Until < 0 {
+		return Maint{}
+	}
+	return m
 }
 
 var cgnat = &net.IPNet{IP: net.IPv4(100, 64, 0, 0).To4(), Mask: net.CIDRMask(10, 32)}

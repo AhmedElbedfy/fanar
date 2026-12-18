@@ -15,7 +15,7 @@ import (
 	"time"
 )
 
-const version = "1.1.0"
+const version = "1.2.0"
 
 func init() { runtime.LockOSThread() } // the tray needs the main thread
 
@@ -47,7 +47,9 @@ func main() {
 			"\nProblem: " + err.Error() + "\n\nTo go back to an earlier day, replace it with a copy from the backup folder.")
 	}
 
+	n := NewNotifier(store.path("alerts.json"))
 	e := NewEngine(store)
+	e.onRemote = n.Alert
 	e.events = store.LoadEvents(5000)
 	e.SetConfig(cfg, time.Now())
 	e.LoadHistory()
@@ -67,10 +69,11 @@ func main() {
 	}
 
 	url := "http://" + host + "/"
-	s := &Server{e: e, host: host, dir: dir, quit: quitTray}
+	s := &Server{e: e, host: host, dir: dir, quit: quitTray, n: n}
 	srv := &http.Server{Handler: s.Handler(), ReadHeaderTimeout: 5 * time.Second}
 	go srv.Serve(ln)
 	go e.Loop(stop)
+	go n.Run(stop)
 	if !*hidden {
 		go openWindow(url)
 	}

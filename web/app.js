@@ -1,7 +1,7 @@
 // Start-up, top bar, device list, log, dialogs and live updates.
-import { S, h, svg, icon, $, ib, btn, dot, stat, dev, title, tally, worst, ms, pct, span, now, when, clock, dayName, many, uid, change, commit, pickSel, one, kindName, KINDS, monitored, toast, api, STATUS, MEANS, index, doUndo, doRedo, saving, mapDevs, dialog, pref } from './util.js'
+import { S, h, svg, icon, $, ib, btn, dot, stat, dev, title, tally, worst, ms, pct, span, now, when, clock, dayName, many, uid, change, commit, pickSel, one, kindName, KINDS, monitored, toast, api, STATUS, MEANS, index, doUndo, doRedo, saving, mapDevs, dialog, pref, maintActive, untilText, inMaint } from './util.js'
 import { draw, paint, camera, fit, zoom, tools, setTool, stop, zoomBar, addBlock, newDevice, reveal } from './map.js'
-import { panel, panelLive, fold, say, remove, headline, goTo, explain } from './panel.js'
+import { panel, panelLive, fold, say, remove, headline, goTo, explain, endMapMaint } from './panel.js'
 import { addDevice, howItWorks } from './add.js'
 
 // ---------- Theme, sound, window title ----------
@@ -73,8 +73,11 @@ function bar() {
 }
 
 function banner() {
-  const b = $('#banner')
-  b.hidden = !S.blind && !S.lost
+  const b = $('#banner'), m = S.cfg?.maps.find(m => m.id === S.map)
+  const maint = !S.blind && !S.lost && maintActive(m?.maint)
+  b.classList.toggle('maint', maint)
+  b.hidden = !S.blind && !S.lost && !maint
+  if (maint) return b.replaceChildren(h('span', {}, h('b', {}, 'Maintenance. '), `No alerts for this map ${untilText(m.maint.until)}. Fanar still checks every device.`), btn('End now', () => endMapMaint(m.id)))
   if (S.lost) b.replaceChildren(h('b', {}, 'Fanar is not running. '), 'What you see is from the last update. Start fanar.exe again and this window will reconnect.')
   else if (S.blind) b.replaceChildren(h('b', {}, 'No device answers. '), `This PC may be off the work network, so check its cable, Wi-Fi or VPN. Outages have not been recorded since ${clock(S.blind)}.`)
 }
@@ -153,7 +156,7 @@ function attention() {
   const list = S.cfg.devices.filter(d => ['down', 'warn'].includes(stat(d)) || S.live.get(d.id)?.flap).sort((a, b) => STATUS[stat(a)][1] - STATUS[stat(b)][1] || (S.live.get(b.id)?.since || 0) - (S.live.get(a.id)?.since || 0))
   const cut = S.cfg.devices.filter(d => stat(d) === 'unreach').length, st = S.cfg.settings
   const how = h('p', { class: 'dim' }, 'Fanar alerts you when a device goes down and when it comes back',
-    st.popups || st.sound ? ` (${[st.popups && 'a Windows notification', st.sound && 'a sound'].filter(Boolean).join(' and ')}). ` : '. Notifications and sound are off. ',
+    st.popups || st.sound || S.alerts?.telegram?.on || S.alerts?.discord?.on ? ` (${[st.popups && 'a Windows notification', st.sound && 'a sound', S.alerts?.telegram?.on && 'Telegram', S.alerts?.discord?.on && 'Discord'].filter(Boolean).join(', ').replace(/, ([^,]*)$/, ' and $1')}). ` : '. Notifications and sound are off. ',
     h('button', { class: 'lk', type: 'button', onclick: () => view('settings') }, 'Change this in Settings'), '.')
   if (!list.length && !cut && !S.blind) return h('div', { class: 'now ok' }, h('h2', {}, 'Nothing needs attention'), h('p', {}, headline() + '.'), how)
   return h('div', { class: 'now' }, h('h2', {}, `Needs attention: ${headline()}`), how,
@@ -282,17 +285,65 @@ function settingsPage() {
     card('Checks', `Right now Fanar checks each device every ${s.interval} seconds and calls it down after ${many(s.fails, 'missed check')} in a row.`,
       h('div', { class: 'two' }, num('Check every (seconds)', 'interval', 5, 3600, 'A device can have its own value.'), num('Down after (missed checks)', 'fails', 1, 10, 'After one miss, Fanar checks again every 3 seconds to be sure.'),
         num('Wait for an answer (ms)', 'timeout', 200, 10000, 'Raise it for satellite or 4G links.'), num('Slow above (ms)', 'slowMs', 1, 10000, 'Three slow checks in a row show a warning.'))),
-    card('Alerts', 'When a device goes down or comes back. A device that keeps going down and up alerts once, then waits until it is steady.',
-      ck('Show a Windows notification', 'popups'), ck('Play a sound in this window', 'sound')),
+    card('Alerts', 'When a device goes down or comes back. A device that keeps going down and up alerts once, then waits until it is steady. Devices in maintenance send no alerts.',
+      ck('Show a Windows notification', 'popups'), ck('Play a sound in this window', 'sound'), ...remoteAlerts()),
     card('Appearance', 'Auto follows the Windows setting for light or dark apps.',
       h('div', { class: 'seg', role: 'group', 'aria-label': 'Colours', style: 'margin-top:10px' }, [['auto', 'Auto'], ['day', 'Light'], ['night', 'Dark']].map(([v, t]) => h('button', { type: 'button', 'aria-pressed': String(theme === v), onclick: () => { setTheme(v); bar(); settingsPage() } }, t)))),
     card('Your map', `Fanar keeps everything in ${S.dir}, and keeps a copy of the map for each of the last 14 days it changed.`,
       h('div', { class: 'row', style: 'margin-top:10px' }, btn('Download the map', () => download(`fanar-map-${stamp()}.json`, JSON.stringify(S.cfg, null, 1), 'application/json')), btn('Load a map file', () => file.click()), file)),
     card('How Fanar works', 'What it checks, how often, what the colours mean, and what it never does.',
       h('div', { class: 'row', style: 'margin-top:10px' }, btn('Read how it works', howItWorks, '', 'help'))),
-    card('About', `Fanar ${S.version}. The window is served on this PC only, so other PCs cannot open it. Fanar never signs in to a device and stores no passwords.`,
+    card('About', `Fanar ${S.version}. The window is served on this PC only, so other PCs cannot open it. Fanar never signs in to a device. The only keys it keeps are a Telegram bot token and a Discord webhook, if you add them.`,
       h('div', { class: 'row', style: 'margin-top:10px' }, btn('Quit and stop monitoring', async () => { if (saving()) await new Promise(r => setTimeout(r, 800)); await api('POST', 'quit').catch(() => {}) }, 'warnout')))))
   el.scrollTop = keep
+}
+
+// ---------- Telegram and Discord ----------
+
+// The keys never come back from Fanar: only whether one is saved and its
+// last four characters. A key box left empty keeps the saved key.
+function remoteAlerts() {
+  const a = S.alerts || { telegram: {}, discord: {} }
+  const redraw = v => { if (v) S.alerts = v; if (S.view === 'settings') settingsPage() }
+  const save = async (to, body, done) => {
+    try { redraw(await api('PUT', 'alerts', { [to]: body })); if (done) toast(done) } catch (e) { toast(e.message) }
+  }
+  const test = async (to, name) => {
+    toast(`Sending a test to ${name}…`)
+    try { redraw(await api('POST', 'alerts/test', { to })); toast(`Sent. Look in ${name} for "Test alert from Fanar".`) } catch (e) { toast(e.message); redraw(await api('GET', 'alerts').catch(() => null)) }
+  }
+  const forget = (to, name, what) => dialog(`Remove the ${name} ${what}?`, [h('p', {}, `Fanar deletes the ${what} from this PC and stops sending alerts to ${name}. To use ${name} again you paste it in again.`)],
+    [btn('Cancel', () => $('#dlg').close()), btn('Remove', () => { $('#dlg').close(); save(to, { forget: true }, `${name} removed`) }, 'warnout')], 460)
+  const last = s => !s ? '' : h('p', { class: 'last' + (s.ok ? ' dim' : ' bad') }, s.ok ? `Last ${s.test ? 'test' : 'alert'} sent ${when(s.t)}.` : `Last ${s.test ? 'test' : 'alert'} at ${when(s.t)} did not arrive. ${s.error}`)
+  const secret = (name, set, end, ph) => h('input', { type: 'password', name, autocomplete: 'off', spellcheck: 'false', placeholder: set ? `Saved${end ? `, ends in ${end}` : ''}. Leave empty to keep it.` : ph })
+
+  const t = a.telegram || {}, tok = secret('tgtoken', t.tokenSet, t.tokenEnd, '123456789:AAx…'), chat = h('input', { type: 'text', name: 'tgchat', value: t.chat || '', placeholder: '-1001234567890 or @yourchannel', autocomplete: 'off', spellcheck: 'false' })
+  const tOn = h('input', { type: 'checkbox', checked: !!t.on, onchange: e => save('telegram', { on: e.target.checked, token: tok.value, chat: chat.value }, e.target.checked ? 'Telegram alerts on' : 'Telegram alerts off') })
+  const tg = h('div', { class: 'alertsvc' },
+    h('h4', {}, 'Telegram', t.tokenSet ? h('span', { class: 'saved' }, t.on ? 'on' : 'saved, off') : h('span', { class: 'dim' }, 'not set up')),
+    h('ol', {}, h('li', {}, 'In Telegram, open @BotFather, send /newbot and follow its steps. It gives you a bot token.'),
+      h('li', {}, 'Open your new bot and press Start, or add it to a group or make it an admin of a channel.'),
+      h('li', {}, 'For the chat id, send the bot a message, then open api.telegram.org/bot<token>/getUpdates in a browser and copy the number after "chat":{"id":. Group ids start with a minus. For a channel you can use @name.')),
+    h('div', { class: 'two' }, h('label', { class: 'f' }, h('span', {}, 'Bot token'), tok), h('label', { class: 'f' }, h('span', {}, 'Chat id'), chat)),
+    h('label', { class: 'ck' }, tOn, 'Send alerts to Telegram'),
+    h('div', { class: 'row', style: 'margin-top:8px' }, btn('Save', () => save('telegram', { on: tOn.checked || !t.tokenSet, token: tok.value, chat: chat.value }, 'Telegram saved'), 'main'),
+      t.tokenSet && t.chat ? btn('Send test alert', () => test('telegram', 'Telegram')) : '', t.tokenSet ? btn('Remove', () => forget('telegram', 'Telegram', 'bot token'), 'warnout') : ''),
+    last(t.last))
+
+  const d = a.discord || {}, hook = secret('dchook', d.hookSet, d.hookEnd, 'https://discord.com/api/webhooks/…')
+  const dOn = h('input', { type: 'checkbox', checked: !!d.on, onchange: e => save('discord', { on: e.target.checked, webhook: hook.value }, e.target.checked ? 'Discord alerts on' : 'Discord alerts off') })
+  const dc = h('div', { class: 'alertsvc' },
+    h('h4', {}, 'Discord', d.hookSet ? h('span', { class: 'saved' }, d.on ? 'on' : 'saved, off') : h('span', { class: 'dim' }, 'not set up')),
+    h('ol', {}, h('li', {}, 'In Discord, open Server Settings, then Integrations, then Webhooks, and press New Webhook.'),
+      h('li', {}, 'Pick the channel for alerts, then press Copy Webhook URL and paste it below.')),
+    h('label', { class: 'f' }, h('span', {}, 'Webhook address'), hook),
+    h('label', { class: 'ck' }, dOn, 'Send alerts to Discord'),
+    h('div', { class: 'row', style: 'margin-top:8px' }, btn('Save', () => save('discord', { on: dOn.checked || !d.hookSet, webhook: hook.value }, 'Discord saved'), 'main'),
+      d.hookSet ? btn('Send test alert', () => test('discord', 'Discord')) : '', d.hookSet ? btn('Remove', () => forget('discord', 'Discord', 'webhook'), 'warnout') : ''),
+    last(d.last))
+
+  return [tg, dc, h('p', { class: 'dim small', style: 'margin-top:12px' }, 'These get the same alerts as the Windows notification, even when notifications are off. The token and the webhook are kept in alerts.json in Fanar\'s folder, never in the map file or its backups, and this window only shows their last four characters. ',
+    h('button', { class: 'lk', type: 'button', onclick: howItWorks }, 'How this works'), '.')]
 }
 
 // ---------- Wall screen ----------
@@ -315,7 +366,7 @@ function wallBar() {
 
 async function load() {
   const v = await api('GET', 'state')
-  Object.assign(S, { cfg: v.config, events: v.events || [], blind: v.blind, nets: v.nets || [], version: v.version, dir: v.dir })
+  Object.assign(S, { cfg: v.config, events: v.events || [], blind: v.blind, nets: v.nets || [], version: v.version, dir: v.dir, alerts: v.alerts })
   S.live = new Map(v.live.map(l => [l.id, l]))
   allEvents = null
   index()
@@ -340,14 +391,14 @@ function listen() {
       S.events.push(...p.events); if (S.events.length > 3000) S.events.splice(0, 1000)
       allEvents?.push(...p.events)
       // A device that keeps going down and up chimes once, when it starts.
-      const quiet = e => e.kind === 'dev' && S.live.get(e.dev)?.flap
-      if (p.events.some(e => (e.to === 'down' && !quiet(e)) || e.kind === 'blind' || e.kind === 'flap' || (e.kind === 'steady' && e.to === 'down'))) chime(true)
+      const quiet = e => e.maint || (e.kind === 'dev' && S.live.get(e.dev)?.flap)
+      if (p.events.some(e => (e.to === 'down' && !quiet(e)) || e.kind === 'stilldown' || e.kind === 'blind' || e.kind === 'flap' || (e.kind === 'steady' && e.to === 'down'))) chime(true)
       else if (p.events.some(e => (e.from === 'down' && !quiet(e)) || e.kind === 'sight' || (e.kind === 'steady' && e.to !== 'down'))) chime(false)
     }
     const moved = was !== S.blind || ids.some(i => i.moved) || !!p.events
     if (was !== S.blind) banner()
     if (S.view === 'map') moved ? paint() : paint(ids.map(i => i.id))
-    if (moved) { bar(); wallBar() }
+    if (moved) { bar(); wallBar(); banner() }
     if (S.view === 'list' && !$('#table').matches(':focus-within')) listSoon()
     if (S.view === 'log' && p.events) logView()
     if (moved) panelLive(); else if (S.sel.kind === 'dev') panelLive(ids.map(i => i.id))
@@ -356,7 +407,7 @@ function listen() {
 let listTimer
 const listSoon = () => { listTimer ||= setTimeout(() => { listTimer = null; if (S.view === 'list') listView() }, 1500) }
 
-S.on.cfg = (o = {}) => { bar(); tools(); if (S.view === 'map') draw(); else table(); if (!o.keepPanel) panel() }
+S.on.cfg = (o = {}) => { bar(); tools(); banner(); if (S.view === 'map') draw(); else table(); if (!o.keepPanel) panel() }
 S.on.sel = () => { if (S.view === 'map') paint(); else if (S.view === 'list') listView(); panel() }
 S.on.undo = doUndo
 S.on.add = () => { if (S.wall) wall(false); addDevice(view) }

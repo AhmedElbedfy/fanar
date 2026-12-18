@@ -1,5 +1,5 @@
 // The right-hand panel: what is happening now, one device, or an edit form.
-import { S, h, svg, icon, ICON, KINDS, $, ib, btn, dot, stat, dev, title, tally, ms, pct, span, now, when, clock, many, uid, change, pickSel, one, ups, loops, kindName, monitored, toast, api, STATUS, MEANS, portName, pref, mapDevs } from './util.js'
+import { S, h, svg, icon, ICON, KINDS, $, ib, btn, dot, stat, dev, title, tally, ms, pct, span, now, when, clock, many, uid, change, pickSel, one, ups, loops, kindName, monitored, toast, api, STATUS, MEANS, portName, pref, mapDevs, maintActive, mapInMaint, maintEnd, untilText, MAINT_FOR, startMaint } from './util.js'
 import { reveal, flash, tidy, join, draw } from './map.js'
 
 const el = $('#panel')
@@ -52,6 +52,8 @@ function overview() {
     const l = S.live.get(d.id), s = stat(d)
     return h('button', { class: 'li s-' + s, type: 'button', onclick: () => go(d.id) }, dot(s), h('span', {}, h('b', { dir: 'auto' }, title(d)), h('span', { class: 'r' }, l.flap ? 'Keeps going down and up' : l.why === 'slow' ? `Slow: ${ms(l.ms)}` : l.why)), h('span', { class: 't' }, span(now() - l.since)))
   }), [...cut].map(([w, n]) => h('div', { class: 'li' }, dot('unreach'), h('span', {}, h('b', {}, many(n, 'device') + ' unreachable'), h('span', { class: 'r' }, w.replace(/^b/, 'B'))))))))
+  const mm = S.cfg.maps.find(m => m.id === S.map)
+  if (mm && list.length) out.push(h('div', { class: 'sec' }, h('h3', {}, 'Maintenance'), mapMaintRow(mm)))
   const ev = fold(S.events.slice(-250)).reverse().slice(0, 25)
   if (ev.length) out.push(h('div', { class: 'sec' }, h('h3', {}, 'Recent changes'), h('div', {}, ev.map(e => {
     const [s, b, r] = say(e)
@@ -73,10 +75,24 @@ const ago = t => { const s = Math.max(0, Math.round(now() - t)); return s < 5 ? 
 
 // Why a device has its colour, in one or two sentences.
 export function explain(d) {
-  const s = stat(d), l = S.live.get(d.id) || {}, st = S.cfg.settings, fails = st.fails, slow = d.slowMs || st.slowMs
+  const m = maintLine(d), w = colour(d)
+  return m ? m + ' ' + w : w
+}
+
+// Why it is quiet: its own maintenance, or a map it is on.
+export function maintLine(d) {
+  const own = maintActive(d.maint), maps = S.cfg.maps.filter(m => d.pos[m.id] && maintActive(m.maint))
+  if (!own && !maps.length) return ''
+  const end = maintEnd([own && d.maint, ...maps.map(m => m.maint)].filter(Boolean))
+  return `${own ? 'It is in maintenance' : `The ${maps[0].name} map is in maintenance`} ${untilText(end)}. Fanar still checks it and logs every change, but sends no alerts and does not count the time as downtime.`
+}
+
+function colour(d) {
+  const s = stat(d), l = S.live.get(d.id) || {}, st = S.cfg.settings, fails = d.fails || st.fails, slow = d.slowMs || st.slowMs
   if (l.flap) return 'It keeps going down and coming back. Every change is still logged, but alerts for it are on hold until it stays up or down for 15 minutes.'
   if (s === 'up') return l.sus ? 'It missed its last check, so Fanar is checking again every 3 seconds to be sure.' : `It answered its last check${l.ms >= 0 ? ` in ${ms(l.ms)}` : ''}.`
   if (s === 'warn') return l.why === 'slow' ? `It answers, but three checks in a row took longer than ${slow} ms.` : `It answers, but a check fails. ${(l.why || '').replace(/\.?$/, '.')}`
+  if (s === 'down' && d.strict && l.parts?.some(p => p.ok)) return `It answers, but a check fails, and it is set to count any failed check as down. ${(l.why || '').replace(/\.?$/, '.')}`
   if (s === 'down') return `${many(fails, 'check')} in a row got no answer, and the path to it works, so Fanar counts it as down.${l.why ? ' ' + l.why.replace(/\.?$/, '.') : ''}`
   if (s === 'unreach') return `Fanar does not count it as down, because the device it is reached through is down${l.why ? ` (${l.why.replace(/^behind /i, 'behind ')})` : ''}. It gets no alert of its own.`
   return MEANS[s]
@@ -104,7 +120,18 @@ export function say(e) {
   if (e.kind === 'sleep') return ['none', 'This PC was asleep', 'for ' + span(e.dur)]
   if (e.kind === 'blind') return ['unseen', 'No device answered', 'This PC may have been off the work network']
   if (e.kind === 'sight') return ['up', 'Devices answered again', 'after ' + span(e.dur)]
+  if (e.kind === 'maint') {
+    const map = e.map && (S.cfg.maps.find(m => m.id === e.map)?.name || e.name), who = map ? `${map} map` : (dev(e.dev) && title(dev(e.dev))) || e.name || 'Deleted device'
+    return e.to === 'off' ? ['maint', who, 'Maintenance ended'] : ['maint', who, 'Maintenance started, ' + untilText(e.until) + '. No alerts meanwhile']
+  }
   const name = e.n ? many(e.n, 'device') : (dev(e.dev) && title(dev(e.dev))) || e.name || 'Deleted device'
+  if (e.kind === 'stilldown') return ['down', name, 'Still down after maintenance ended']
+  const r = said(e, name)
+  if (e.maint) r[2] += ' (maintenance, no alert)'
+  return r
+}
+
+function said(e, name) {
   if (e.kind === 'flap') return ['warn', name, `Went down ${e.reason}. Alerts on hold`]
   if (e.kind === 'steady') return e.to === 'down' ? ['down', name, 'Stopped going up and down, and stays down'] : ['up', name, 'Steady again']
   if (e.to === 'down') return ['down', name, 'Down. ' + e.reason]
@@ -133,7 +160,8 @@ function details() {
     h('p', { class: 'why' }, explain(d)),
     h('div', { class: 'row', style: 'margin-top:13px' }, btn('Edit', () => S.on.edit(true), '', 'pencil'),
       monitored(d) && !d.paused && btn('Check now', () => api('POST', 'check', { ids: [d.id] }).then(() => toast('Checking ' + title(d)))),
-      web && h('a', { class: 'btn', href: web, target: '_blank', rel: 'noreferrer' }, 'Open page'))))
+      web && h('a', { class: 'btn', href: web, target: '_blank', rel: 'noreferrer' }, 'Open page')),
+    maintRow(d)))
   $('#p-chart').hidden = s === 'none'
   const how = $('#p-how')
   if (how) how.replaceChildren(...checking(d, l))
@@ -147,9 +175,31 @@ function details() {
     ...(ev.length ? [h('div', { class: 'sec' }, h('h3', {}, 'History'), h('div', {}, ev.map(e => { const [s, , r] = say(e); return h('div', { class: 'li' }, dot(s), h('span', {}, r), h('span', { class: 't' }, when(e.t))) })))] : []))
 }
 
+// ---------- Maintenance ----------
+
+const OFF = () => ({ on: false, until: 0 })
+const pickFor = (label, fn) => h('select', { 'aria-label': label, onchange: e => { if (e.target.value !== '') fn(startMaint(+e.target.value)) } },
+  h('option', { value: '' }, label), MAINT_FOR.map(([s, t]) => h('option', { value: s }, s ? 'For ' + t : t)))
+
+// Start or end maintenance for one device.
+function maintRow(d, help) {
+  const set = m => change(() => { d.maint = m })
+  if (maintActive(d.maint)) return h('div', { class: 'row', style: 'margin-top:10px' }, h('span', { class: 'mtag' }, dot('maint'), 'In maintenance ' + untilText(d.maint.until)), btn('End maintenance', () => set(OFF())))
+  return h('div', { style: 'margin-top:10px' }, pickFor('Start maintenance', set),
+    help && h('span', { class: 'help' }, 'For planned work. Fanar keeps checking it and logs every change, but sends no alerts and does not count downtime. If it is still down when maintenance ends, you get one alert.'))
+}
+
+// The same for every device on a map.
+function mapMaintRow(m) {
+  const set = x => change(() => { m.maint = x })
+  if (maintActive(m.maint)) return [h('p', { class: 'mtag', style: 'margin-top:6px' }, dot('maint'), `The whole map is in maintenance ${untilText(m.maint.until)}`), h('p', { class: 'dim small' }, 'Its devices are still checked, but send no alerts.'), h('div', { class: 'row', style: 'margin-top:8px' }, btn('End maintenance', () => set(OFF())))]
+  return [h('p', { class: 'dim small', style: 'margin-top:3px' }, `Silence alerts for every device on ${m.name} during planned work.`), h('div', { style: 'margin-top:8px' }, pickFor('Start maintenance for this map', set))]
+}
+export const endMapMaint = id => { const m = S.cfg.maps.find(m => m.id === id); if (m) change(() => { m.maint = OFF() }) }
+
 // What is checked, how often, and when it last happened.
 function checking(d, l) {
-  const st = S.cfg.settings, every = d.interval || st.interval, slow = d.slowMs || st.slowMs
+  const st = S.cfg.settings, every = d.interval || st.interval, slow = d.slowMs || st.slowMs, wait = d.timeout || st.timeout, fails = d.fails || st.fails
   if (d.paused) return [h('h3', {}, 'How it is checked'), h('p', { class: 'dim' }, 'Not checked while paused. Untick Pause in Edit to start again.')]
   if (!monitored(d)) return [h('h3', {}, 'How it is checked'), h('p', { class: 'dim' }, 'Nothing is checked. Give it an IP address in Edit, and Fanar starts with a ping.')]
   const part = n => (l.parts || []).find(p => p.n === n)
@@ -160,7 +210,7 @@ function checking(d, l) {
     d.http && row('Web page', `Loads ${d.http}. Below HTTP 500 counts as working`)].filter(Boolean)
   const next = l.last ? Math.max(0, Math.round(l.last + every - now())) : null
   return [h('h3', {}, 'How it is checked'), h('div', {}, rows),
-    h('p', { class: 'dim small' }, `Every ${every} seconds${d.interval ? ' (its own value)' : ''}. Waits up to ${st.timeout} ms. Down after ${many(st.fails, 'miss', 'misses')} in a row, slow above ${slow} ms.`),
+    h('p', { class: 'dim small' }, `Every ${every} seconds${d.interval ? ' (its own value)' : ''}. Waits up to ${wait} ms${d.timeout ? ' (its own value)' : ''}. Down after ${many(fails, 'miss', 'misses')} in a row${d.fails ? ' (its own value)' : ''}, slow above ${slow} ms.${d.strict ? ' Any failed check counts as down, not only a missed ping.' : ''}`),
     l.last ? h('p', { class: 'dim small' }, `Last checked ${clock(l.last, true)}`, l.sus ? ', checking again in a few seconds' : next != null ? `, next in about ${next} s` : '', '.') : h('p', { class: 'dim small' }, 'The first check runs in a moment.')]
 }
 
@@ -282,7 +332,13 @@ function form(d) {
     h('div', { class: 'two' },
       field('Check every (s)', text('interval', d.interval || '', v => set('interval', +v), { ph: String(S2.interval), check: v => okNum(v, 5, 3600) ? '' : 'From 5 to 3600' })),
       field('Slow above (ms)', text('slowMs', d.slowMs || '', v => set('slowMs', +v), { ph: String(S2.slowMs), check: v => okNum(v, 1, 10000) ? '' : 'From 1 to 10000' }))),
-    h('label', { class: 'ck', style: 'margin-top:10px' }, h('input', { type: 'checkbox', checked: d.paused, onchange: e => set('paused', e.target.checked) }), 'Pause, for planned work')),
+    h('div', { class: 'two' },
+      field('Down after (misses)', text('fails', d.fails || '', v => set('fails', +v), { ph: String(S2.fails), check: v => okNum(v, 1, 10) ? '' : 'From 1 to 10' })),
+      field('Wait for an answer (ms)', text('timeout', d.timeout || '', v => set('timeout', +v), { ph: String(S2.timeout), check: v => okNum(v, 200, 10000) ? '' : 'From 200 to 10000' }))),
+    h('span', { class: 'help' }, 'Leave a box empty to use the value in Settings. Raise the misses for a link that drops a ping now and then, or the wait for a 4G or satellite link.'),
+    h('label', { class: 'ck', style: 'margin-top:10px;align-items:flex-start' }, h('input', { type: 'checkbox', checked: d.strict, style: 'margin-top:2px', onchange: e => set('strict', e.target.checked) }), h('span', {}, 'Count it as down when any check fails', h('span', { class: 'help', style: 'margin-top:1px' }, 'For a server whose service matters more than its ping. Normally a failed port or web check only shows a warning.'))),
+    h('label', { class: 'ck', style: 'margin-top:6px' }, h('input', { type: 'checkbox', checked: d.paused, onchange: e => set('paused', e.target.checked) }), 'Pause, and stop checking it')),
+  h('div', { class: 'sec' }, h('h3', {}, 'Maintenance'), maintRow(d, true)),
   h('div', { class: 'sec' }, h('h3', {}, 'Connected to'),
     h('div', { class: links.length > 7 ? 'many' : '' }, links.length ? links.map(l => { const o = dev(l.a === d.id ? l.b : l.a); return h('div', { class: 'conn' }, h('button', { class: 'lk', type: 'button', dir: 'auto', title: 'Edit this connection', onclick: () => pickSel('link', [l.id]) }, title(o)), h('span', { class: 'r' }, !l.dep ? 'same level' : l.b === d.id ? 'upstream' : 'behind it'), ib('x', 'Remove this connection', () => change(c => { c.links = c.links.filter(x => x !== l) }))) }) : h('p', { class: 'dim' }, 'Nothing yet. If its upstream device goes down, this one shows as unreachable instead of raising its own alert.')),
     rest.length ? h('select', { style: 'margin-top:8px', 'aria-label': 'Connect to an upstream device', onchange: e => e.target.value && join(e.target.value, d.id) }, h('option', { value: '' }, 'Connect to an upstream device'), rest.map(o => h('option', { value: o.id }, title(o)))) : ''),

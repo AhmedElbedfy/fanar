@@ -15,6 +15,8 @@ type world struct {
 	now   time.Time
 	alive func(id string, t time.Time) bool
 	ms    float64
+	extra func(id string) []Part // more checks besides the ping
+	air   []flight               // checks still waiting for an answer
 }
 
 func newWorld(c *Config) *world {
@@ -36,13 +38,17 @@ type flight struct {
 
 func (w *world) run(d time.Duration) {
 	end := w.now.Add(d)
-	var air []flight
+	air := w.air
 	for w.now.Before(end) {
 		for _, dev := range w.e.tick(w.now) {
 			ok := w.alive(dev.ID, w.now)
 			p := Part{Kind: "ping", Name: "Ping", OK: ok, Ms: w.ms, Note: pick(ok, "", "no answer")}
 			wait := pick(ok, 5*time.Millisecond, 1500*time.Millisecond)
-			air = append(air, flight{dev, []Part{p}, w.now, w.now.Add(wait + time.Duration(rand.Intn(40))*time.Millisecond)})
+			parts := []Part{p}
+			if w.extra != nil {
+				parts = append(parts, w.extra(dev.ID)...)
+			}
+			air = append(air, flight{dev, parts, w.now, w.now.Add(wait + time.Duration(rand.Intn(40))*time.Millisecond)})
 		}
 		w.now = w.now.Add(250 * time.Millisecond)
 		var left []flight
@@ -55,6 +61,7 @@ func (w *world) run(d time.Duration) {
 		}
 		air = left
 	}
+	w.air = air
 }
 
 func (w *world) want(t *testing.T, id, status string) {
