@@ -20,11 +20,33 @@ To install by hand, download `fanar.exe` from the newest release and put it in a
 
 1. Install Fanar (see [Install](#install)).
 2. Run it. The map opens in its own window, and a lighthouse icon appears near the clock.
-3. Choose **Draw it**, **Paste a list** or **Scan a subnet**.
+3. Choose **Add a device**, **Paste a list**, **Scan a subnet** or **Open a sample**.
+
+Not sure what something means? Press **?** or the question mark at the top for **How Fanar works**: what it checks, how often, what each colour means and what it never does.
 
 Closing the window does not stop monitoring. To stop it, right-click the lighthouse and choose **Quit and stop monitoring**.
 
 **Start with Windows:** press `Win+R`, run `shell:startup`, and put a shortcut to `fanar.exe` there. Add ` -hidden` to the end of the shortcut's Target to start it without opening the window.
+
+## The window
+
+- **Top bar:** how many devices are down and up (click a number to list them), search, **Add device**, help, wall screen and light or dark mode.
+- **Search:** type part of a name, IP address, type or note. Matching devices drop down under the box. Press Enter or click one to find it on the map. On the Devices and Alerts pages, search filters the list instead.
+- **Sections on the left:** **Map**, **Devices** (every device with latency and uptime), **Alerts** (what needs attention now, then everything that changed) and **Settings**. In a narrow window they move to the bottom.
+- **Add device** opens a short guide in 3 steps: pick a template, give the address and checks, then choose what it sits behind and which area it goes in. The templates fill in the checks for you, and everything can be changed:
+
+  | Template | Checks |
+  |---|---|
+  | FortiGate firewall | Ping and TCP 443 (HTTPS admin) |
+  | Cisco switch | Ping and TCP 22 (SSH) |
+  | Server | Ping and the ports you pick: Remote Desktop, SSH, HTTPS, HTTP, SQL Server, file sharing |
+  | Other device | Ping, with a type of your choice |
+
+  Before you add it, Fanar says in one sentence what it will check and how often.
+- **Click a device** to open its panel. It says why the device has its colour, then **How it is checked**: each check, how long it took or why it failed, how often it runs, when it last ran and when the next one runs. **Recent checks** shows the last 30 results as bars, with missed checks in red. The latency and uptime chart and the history are below.
+- **Settings** sets how often to check, how many missed checks make a device down, how long to wait and what counts as slow. Each value says what it does. **Appearance** has **Auto**, which follows Windows, **Light** and **Dark**.
+
+**Keys:** `N` add a device, `/` search, `?` how Fanar works, `E` edit the map, `W` wall screen, `F` fit the map.
 
 ## What the states mean
 
@@ -69,7 +91,7 @@ Everything is in the `data` folder beside `fanar.exe`:
 
 [`examples/fanar.sample.json`](examples/fanar.sample.json) is a small head office with two branches, a firewall, an unmanaged switch with no address and a few TCP and web checks. It uses only the address ranges kept for documentation (192.0.2.0/24, 198.51.100.0/24 and 203.0.113.0/24), so nothing in it answers until you change the addresses to yours.
 
-To use it, open **Settings**, choose **Load a map file** and pick the sample. Or copy it to `data\fanar.json` before Fanar starts.
+To use it, choose **Open a sample** on the empty map. Or open **Settings**, choose **Load a map file** under **Your map** and pick the sample file. Or copy it to `data\fanar.json` before Fanar starts.
 
 ## Options
 
@@ -105,7 +127,7 @@ CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "-s -w -H wi
 | `store.go` | Files in `data` |
 | `api.go` | Local API, live updates, subnet scan |
 | `tray_windows.go` | Tray icon and notifications |
-| `web/` | The window: `map.js`, `panel.js`, `app.js`, `util.js` |
+| `web/` | The window: `app.js` (top bar, sections, settings), `map.js`, `panel.js` (device panel), `add.js` (add-device guide and How Fanar works), `util.js` |
 | `res/` | Icons and Windows version info. `rsrc_windows_amd64.syso` is built from `fanar.rc` |
 | `engine_test.go`, `flap_test.go` | Simulated network tests |
 | `probe_test.go` | Real TCP and web checks against local servers |
@@ -119,8 +141,16 @@ CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "-s -w -H wi
 Set `version` in `main.go` (and in `res/fanar.rc` and `res/fanar.manifest`, then rebuild `rsrc_windows_amd64.syso`), commit, then push a matching tag:
 
 ```bash
-git tag v1.0.0
-git push origin v1.0.0
+git tag v1.1.0
+git push origin v1.1.0
+```
+
+To rebuild `rsrc_windows_amd64.syso` with LLVM on any system:
+
+```bash
+cd res
+llvm-rc -no-preprocess -fo fanar.res fanar.rc
+llvm-cvtres -machine:x64 -out:../rsrc_windows_amd64.syso fanar.res
 ```
 
 GitHub builds `fanar.exe` and its `fanar.exe.sha256`, and publishes them as a release. The build stops if the tag and `main.go` disagree.

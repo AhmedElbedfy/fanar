@@ -15,7 +15,7 @@ import (
 	"time"
 )
 
-const version = "1.0.0"
+const version = "1.1.0"
 
 func init() { runtime.LockOSThread() } // the tray needs the main thread
 
