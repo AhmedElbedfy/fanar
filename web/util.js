@@ -2,6 +2,7 @@
 
 export const S = {
   cfg: null, live: new Map(), events: [], stats: {}, nets: [], blind: 0, version: '', dir: '',
+  snmp: { profiles: [] }, snmpLive: {}, // SNMP profiles (masked) and the latest traffic
   map: '', view: 'map', edit: false, tool: '', wall: false, filter: '',
   sel: { kind: '', ids: new Set() }, // kind: dev, link, zone
   on: { cfg() {}, sel() {}, live() {} }, // filled in by app.js
@@ -37,6 +38,8 @@ export const ICON = {
   bell: 'M6 16.500V11a6 6 0 0 1 12 0v5.500l1.500 2h-15zM10 20.500a2.200 2.200 0 0 0 4 0',
   help: 'M12 3.500a8.500 8.500 0 1 0 0 17 8.500 8.500 0 0 0 0-17zM9.600 9.500a2.500 2.500 0 1 1 3.600 2.200c-.8.400-1.200 1-1.200 1.800v.500M12 16.800h.01',
   check: 'M5 12.500l4.500 4.500L19 7.500', back: 'M14.500 5.500 8 12l6.500 6.500', info: 'M12 3.500a8.500 8.500 0 1 0 0 17 8.500 8.500 0 0 0 0-17zM12 11v5.500M12 7.700h.01',
+  auto: 'M4.500 19.500 14 10M12.500 8.500l3 3M17 3.500v3M15.500 5h3M19.500 9.500v2.500M18.250 10.750h2.500M9.500 4v2.500M8.250 5.250h2.500',
+  graph: 'M4 19.500h16M5.500 15.500l4-5 3.500 3 6-7',
   map: 'M3.500 6.500l5.500-2 6 2 5.500-2v13l-5.500 2-6-2-5.500 2zM9 4.500v13M15 6.500v13', sample: 'M3.500 6.500l5.500-2 6 2 5.500-2v13l-5.500 2-6-2-5.500 2zM9 4.500v13M15 6.500v13',
 }
 

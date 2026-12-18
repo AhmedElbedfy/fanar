@@ -3,6 +3,8 @@ import { S, h, svg, icon, $, ib, btn, dot, stat, dev, title, tally, worst, ms, p
 import { draw, paint, camera, fit, zoom, tools, setTool, stop, zoomBar, addBlock, newDevice, reveal } from './map.js'
 import { panel, panelLive, fold, say, remove, headline, goTo, explain, endMapMaint } from './panel.js'
 import { addDevice, howItWorks } from './add.js'
+import { snmpSettings, snmpLive, snmpPanel, discover } from './snmp.js'
+import { rates } from './map.js'
 
 // ---------- Theme, sound, window title ----------
 
@@ -287,13 +289,15 @@ function settingsPage() {
         num('Wait for an answer (ms)', 'timeout', 200, 10000, 'Raise it for satellite or 4G links.'), num('Slow above (ms)', 'slowMs', 1, 10000, 'Three slow checks in a row show a warning.'))),
     card('Alerts', 'When a device goes down or comes back. A device that keeps going down and up alerts once, then waits until it is steady. Devices in maintenance send no alerts.',
       ck('Show a Windows notification', 'popups'), ck('Play a sound in this window', 'sound'), ...remoteAlerts()),
+    card('SNMP graphs', `Fanar asks each device that has an SNMP profile for its port traffic, uptime, CPU and memory, every ${s.snmpEvery} seconds. It only reads, and never changes anything on a device.`,
+      ...snmpSettings(num)),
     card('Appearance', 'Auto follows the Windows setting for light or dark apps.',
       h('div', { class: 'seg', role: 'group', 'aria-label': 'Colours', style: 'margin-top:10px' }, [['auto', 'Auto'], ['day', 'Light'], ['night', 'Dark']].map(([v, t]) => h('button', { type: 'button', 'aria-pressed': String(theme === v), onclick: () => { setTheme(v); bar(); settingsPage() } }, t)))),
     card('Your map', `Fanar keeps everything in ${S.dir}, and keeps a copy of the map for each of the last 14 days it changed.`,
       h('div', { class: 'row', style: 'margin-top:10px' }, btn('Download the map', () => download(`fanar-map-${stamp()}.json`, JSON.stringify(S.cfg, null, 1), 'application/json')), btn('Load a map file', () => file.click()), file)),
     card('How Fanar works', 'What it checks, how often, what the colours mean, and what it never does.',
       h('div', { class: 'row', style: 'margin-top:10px' }, btn('Read how it works', howItWorks, '', 'help'))),
-    card('About', `Fanar ${S.version}. The window is served on this PC only, so other PCs cannot open it. Fanar never signs in to a device. The only keys it keeps are a Telegram bot token and a Discord webhook, if you add them.`,
+    card('About', `Fanar ${S.version}. The window is served on this PC only, so other PCs cannot open it. Fanar never signs in to a device and never changes one. The only keys it keeps are the SNMP profiles, a Telegram bot token and a Discord webhook, if you add them.`,
       h('div', { class: 'row', style: 'margin-top:10px' }, btn('Quit and stop monitoring', async () => { if (saving()) await new Promise(r => setTimeout(r, 800)); await api('POST', 'quit').catch(() => {}) }, 'warnout')))))
   el.scrollTop = keep
 }
@@ -366,7 +370,7 @@ function wallBar() {
 
 async function load() {
   const v = await api('GET', 'state')
-  Object.assign(S, { cfg: v.config, events: v.events || [], blind: v.blind, nets: v.nets || [], version: v.version, dir: v.dir, alerts: v.alerts })
+  Object.assign(S, { cfg: v.config, events: v.events || [], blind: v.blind, nets: v.nets || [], version: v.version, dir: v.dir, alerts: v.alerts, snmp: v.snmp || { profiles: [] } })
   S.live = new Map(v.live.map(l => [l.id, l]))
   allEvents = null
   index()
@@ -374,7 +378,10 @@ async function load() {
   S.map = S.cfg.maps.some(m => m.id === want) ? want : S.cfg.maps[0].id
   stats()
 }
-async function stats() { S.stats = await api('GET', 'stats').catch(() => S.stats); if (S.view === 'list') listView() }
+async function stats() { S.stats = await api('GET', 'stats').catch(() => S.stats); if (S.view === 'list') listView(); snmpLive() }
+// New traffic numbers: redraw the cables, and the open device's SNMP part.
+S.on.snmp = () => { if (S.view === 'map') rates(); if (!S.edit && S.sel.kind === 'dev' && one() && dev(one())?.snmp) snmpPanel(dev(one()), true) }
+S.on.discover = discover
 S.on.reload = async () => { await load(); all() }
 
 let es

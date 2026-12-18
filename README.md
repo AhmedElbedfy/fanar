@@ -20,7 +20,7 @@ To install by hand, download `fanar.exe` from the newest release and put it in a
 
 1. Install Fanar (see [Install](#install)).
 2. Run it. The map opens in its own window, and a lighthouse icon appears near the clock.
-3. Choose **Add a device**, **Paste a list**, **Scan a subnet** or **Open a sample**.
+3. Choose **Add a device**, **Paste a list**, **Draw it for me**, **Scan a subnet** or **Open a sample**.
 
 Not sure what something means? Press **?** or the question mark at the top for **How Fanar works**: what it checks, how often, what each colour means and what it never does.
 
@@ -44,6 +44,7 @@ Closing the window does not stop monitoring. To stop it, right-click the lightho
 
   Before you add it, Fanar says in one sentence what it will check and how often.
 - **Click a device** to open its panel. It says why the device has its colour, then **How it is checked**: each check, how long it took or why it failed, how often it runs, when it last ran and when the next one runs. **Recent checks** shows the last 30 results as bars, with missed checks in red. The latency and uptime chart and the history are below.
+- **SNMP** in the device panel, for a device with an SNMP profile: uptime, CPU, memory, every port with its speed and traffic, and graphs. See [SNMP graphs](#snmp-graphs).
 - **Settings** sets how often to check, how many missed checks make a device down, how long to wait and what counts as slow. Each value says what it does. **Appearance** has **Auto**, which follows Windows, **Light** and **Dark**.
 
 **Keys:** `N` add a device, `/` search, `?` how Fanar works, `E` edit the map, `W` wall screen, `F` fit the map.
@@ -86,7 +87,102 @@ The map shows those devices with a blue dotted ring, and a map in maintenance sh
 - A web page counts as working for any answer below HTTP 500. Self-signed certificates are accepted, because only the answer matters.
 - Settings has the defaults: check every 30 seconds, wait 1500 ms for an answer, down after 3 missed checks. Each device can have its own values in **Edit**. Raise the misses for a link that drops a ping now and then, or the wait for a 4G or satellite link.
 - Normally a failed port or web check on a device that still answers ping is a warning. Tick **Count it as down when any check fails** for a server whose service matters more than its ping.
-- Fanar never signs in to a device and stores no device passwords.
+- Fanar never signs in to a device, never changes a device's settings and stores no device login passwords.
+
+## SNMP graphs
+
+For a device with an SNMP profile, Fanar also asks the device itself for its port traffic, uptime, CPU and memory, every 60 seconds by default (30 to 600 in **Settings**). SNMP v2c and SNMPv3 both work.
+
+Fanar only reads (GET, GETNEXT and GETBULK). It never sends SET, so it cannot change anything on a device. It reads:
+
+| What | Where it comes from |
+|---|---|
+| Name, model, uptime | The system group every device has |
+| Ports: name, description, speed, up or down, traffic | The interface tables (IF-MIB), with 64-bit counters where the device has them |
+| CPU and memory | FortiGate (FORTINET-FORTIGATE-MIB), Cisco (CISCO-PROCESS-MIB, CISCO-MEMORY-POOL-MIB), or the standard HOST-RESOURCES-MIB for CPU |
+
+Traffic is the change in a port's byte counters between two polls, so it shows after the second poll. When a counter goes back, for example after a restart, Fanar shows no number rather than a wrong one.
+
+**Set it up**
+
+1. On the device, allow this PC to ask over SNMP. The examples use `192.0.2.50` for this PC's address. Put in your own.
+
+   FortiGate, SNMP v2c:
+
+   ```
+   config system snmp sysinfo
+       set status enable
+   end
+   config system snmp community
+       edit 1
+           set name "fanar-ro"
+           config hosts
+               edit 1
+                   set ip 192.0.2.50 255.255.255.255
+               next
+           end
+       next
+   end
+   config system interface
+       edit "internal1"
+           append allowaccess snmp
+       next
+   end
+   ```
+
+   FortiGate, SNMPv3 (replace the passwords):
+
+   ```
+   config system snmp user
+       edit "fanar"
+           set queries enable
+           set security-level auth-priv
+           set auth-proto sha256
+           set auth-pwd <auth-password>
+           set priv-proto aes
+           set priv-pwd <priv-password>
+       next
+   end
+   ```
+
+   Cisco IOS, SNMP v2c, read only and only from this PC:
+
+   ```
+   ip access-list standard FANAR
+    permit 192.0.2.50
+   snmp-server community fanar-ro RO FANAR
+   ```
+
+   Cisco IOS, SNMPv3:
+
+   ```
+   snmp-server group FANAR v3 priv access FANAR
+   snmp-server user fanar FANAR v3 auth sha <auth-password> priv aes 128 <priv-password>
+   ```
+
+2. In Fanar, open **Settings**, and under **SNMP graphs** press **Add a profile**. Give it a name, pick v2c or v3, and type the community, or the user and passwords. Leave the port at 161.
+3. Press **Test** on the profile and type a device's IP address. Fanar asks once and says what the device answered, or why it did not.
+4. Pick the profile for a device in **Edit**, or for many devices at once: select them in **Edit map** and use **Ask them over SNMP with**.
+
+**Where it shows**
+
+- The device panel has an **SNMP** part: up for, CPU and memory, a graph of CPU and memory, and each port that is up with its speed and traffic in and out. Click a port for its graph. Ports that are down or turned off are folded away.
+- A cable on the map that knows its ports (see [Draw the map for me](#draw-the-map-for-me), or type them in the cable's **Edit**) shows its traffic: ↓ towards the lower device, ↑ back. It turns amber above 70% of the port's speed.
+- History: every poll for 2 hours, and 5-minute averages for 24 hours, for up to 64 ports that are up on each device.
+
+## Draw the map for me
+
+**Draw the map for me** (on the empty map, in **Edit map**, and under **SNMP graphs** in Settings) finds devices and draws the cables between them. It only runs when you press **Start**, and only on the subnet you type, up to a /20 (4096 addresses).
+
+1. It pings each address once and looks up its name in DNS, like **Scan a subnet**.
+2. If you pick an SNMP profile, it asks each device that answered for its name, its model and its neighbours: LLDP, and CDP on Cisco. A neighbour list says which port of this device connects to which port of which other device. A neighbour outside the subnet is listed with the address it shares, and nothing is sent to it during the search.
+3. It shows what it found. Pick the devices you want and press **Add**. Nothing is added before that, and **Undo** takes it all back.
+
+The new devices are drawn as a tree beside your map, with their ports on the cables, for you to move where you like. A device already on the map, by address, stays where it is and only gets the new cables.
+
+Cables point away from the device you choose as **Top of the drawing**: a firewall if one was found, else the device with most cables. That way a device behind a dead link shows as unreachable instead of sending its own alert. Two devices at the same distance from the top are joined as equals. Turn any cable around later in **Edit map**.
+
+Without SNMP, or on devices that share no neighbour list, Fanar cannot see the cables, so those devices are added without them. Cisco switches share CDP and usually LLDP (`lldp run`). On FortiGate and other devices it depends on the model and firmware.
 
 ## Alerts in Telegram and Discord
 
@@ -115,6 +211,16 @@ Fanar can send the same alerts as the Windows notification to Telegram, Discord,
 - Messages hold only the alert text and the time, sent over HTTPS. `@everyone` and `@here` in a device name never ping anyone in Discord.
 - **Remove** deletes the key from this PC. To stop a key working everywhere, also delete the bot in @BotFather or the webhook in Discord.
 
+## How the SNMP secrets are kept
+
+- A community string or an SNMPv3 password lets whoever has it read the same data from your devices. Treat them like passwords, and use read-only ones.
+- They are saved in `data\snmp.json`, never in `fanar.json`, its daily backups or a map you download. A device in the map only holds the profile's id.
+- The file has the same permissions as `alerts.json` (see above). Fanar does not encrypt it.
+- The window never gets a secret back, only that one is saved, and the last four characters of a long community. A secret box left empty keeps the saved one.
+- Errors are shown without the secret.
+- On the network, SNMP v2c sends the community unencrypted with every question, so anyone who can watch the traffic between this PC and the device can read it. SNMPv3 with a password and encryption does not. Allow only this PC to ask, on the device.
+- **Remove** on a profile deletes it from this PC, and the devices that used it stop being asked. Also remove the community or user from your devices.
+
 ## Files
 
 Everything is in the `data` folder beside `fanar.exe`:
@@ -123,6 +229,8 @@ Everything is in the `data` folder beside `fanar.exe`:
 |---|---|
 | `fanar.json` | Maps, devices, settings |
 | `alerts.json` | Telegram bot token and Discord webhook, only if you add them |
+| `snmp.json` | SNMP profiles: communities and SNMPv3 users and passwords, only if you add them |
+| `snmp-history.bin` | SNMP graphs: every poll for 2 hours, 5-minute averages for 24 hours |
 | `events.jsonl` | The log |
 | `history.bin` | Latency and uptime: every check for 2 hours, 5-minute averages for 8 days, daily totals for 400 days |
 | `backup\` | The map as it was, for the last 14 days it changed |
@@ -147,9 +255,9 @@ The window is served on `127.0.0.1` only, so other PCs cannot open it.
 
 ## Build
 
-Install [Go](https://go.dev/dl/) 1.24 or newer, then run `build.bat`. It runs the tests and creates `fanar.exe` in this folder. There are no other dependencies.
+Install [Go](https://go.dev/dl/) 1.24 or newer, then run `build.bat`. It runs the tests and creates `fanar.exe` in this folder. The one library Fanar uses, [gosnmp](https://github.com/gosnmp/gosnmp) (BSD license), is downloaded by Go the first time.
 
-The tests run a simulated network with its own clock, so days of monitoring take a second. They also run the real TCP and web checks against servers on your own PC. Ping is not tested, because it needs root on Linux and macOS.
+The tests run a simulated network with its own clock, so days of monitoring take a second. They also run the real TCP and web checks against servers on your own PC, and the real SNMP client against a small SNMP agent on your own PC. Ping is not tested, because it needs root on Linux and macOS.
 
 From Linux or macOS:
 
@@ -168,12 +276,17 @@ CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "-s -w -H wi
 | `engine.go` | Scheduling, and the rules for down, unreachable, off-network, flapping and maintenance |
 | `store.go` | Files in `data` |
 | `api.go` | Local API, live updates, subnet scan |
+| `snmp.go` | SNMP profiles and their secrets, polling, traffic and the short history |
+| `discover.go` | Draw the map for me: ping, then LLDP and CDP over SNMP, then the cables and which way they point |
+| `snmp_api.go` | The window's API for SNMP and drawing the map |
 | `notify.go` | Telegram and Discord alerts, and keeping their keys out of the window |
 | `tray_windows.go` | Tray icon and notifications |
-| `web/` | The window: `app.js` (top bar, sections, settings), `map.js`, `panel.js` (device panel), `add.js` (add-device guide and How Fanar works), `util.js` |
+| `web/` | The window: `app.js` (top bar, sections, settings), `map.js`, `panel.js` (device panel), `add.js` (add-device guide and How Fanar works), `snmp.js` (SNMP profiles, graphs, traffic on cables, Draw the map for me), `util.js` |
 | `res/` | Icons and Windows version info. `rsrc_windows_amd64.syso` is built from `fanar.rc` |
 | `engine_test.go`, `flap_test.go`, `maint_test.go` | Simulated network tests, including maintenance and per-device checks |
 | `notify_test.go` | Alerts against a fake Telegram and Discord, masking, file permissions |
+| `snmp_test.go`, `agent_test.go` | SNMP polling, traffic, counters that wrap or reset, profiles, masking, history; the real client against a local SNMP agent |
+| `discover_test.go` | LLDP and CDP neighbours, joining them into one drawing, which way cables point |
 | `probe_test.go` | Real TCP and web checks against local servers |
 | `sample_test.go` | The sample map loads and uses only documentation addresses |
 | `examples/` | The sample map |
@@ -185,8 +298,8 @@ CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "-s -w -H wi
 Set `version` in `main.go` (and in `res/fanar.rc` and `res/fanar.manifest`, then rebuild `rsrc_windows_amd64.syso`), commit, then push a matching tag:
 
 ```bash
-git tag v1.2.0
-git push origin v1.2.0
+git tag v1.3.0
+git push origin v1.3.0
 ```
 
 To rebuild `rsrc_windows_amd64.syso` with LLVM on any system:

@@ -1,5 +1,6 @@
 // The map: drawing, moving, joining.
 import { S, h, svg, icon, ICON, KINDS, $, ib, btn, stat, dev, title, mapDevs, worst, tally, ms, span, now, uid, change, begin, commit, pickSel, one, loops, kindName, monitored, toast, doUndo, doRedo, canUndo, canRedo, inMaint } from './util.js'
+import { linkRate, rateText, rateTip, discover } from './snmp.js'
 
 const root = $('#svg'), world = $('#world'), gz = $('#gz'), gl = $('#gl'), gn = $('#gn'), go = $('#go'), stage = $('#stage')
 const R = 20
@@ -96,7 +97,8 @@ export function draw() {
   for (const l of S.cfg.links) {
     const a = dev(l.a), b = dev(l.b)
     if (!a?.pos[S.map] || !b?.pos[S.map]) continue
-    const g = svg('g', { 'data-link': l.id }, svg('path', { class: 'line' }), svg('path', { class: 'tail' }), svg('path', { class: 'hit' }), l.dep && svg('path', { class: 'arrow', d: 'M-5 -5 L6 0 L-5 5z' }), l.label && svg('text', {}, l.label))
+    const g = svg('g', { 'data-link': l.id }, svg('path', { class: 'line' }), svg('path', { class: 'tail' }), svg('path', { class: 'hit' }), l.dep && svg('path', { class: 'arrow', d: 'M-5 -5 L6 0 L-5 5z' }), l.label && svg('text', { class: 'lb' }, l.label),
+      (l.portA || l.portB) && svg('text', { class: 'rate' }, svg('title')))
     wires.set(l.id, g); gl.append(g); placeLink(l)
   }
   for (const d of mapDevs()) {
@@ -155,8 +157,22 @@ function placeLink(l) {
   const p = route(dev(l.a).pos[S.map], dev(l.b).pos[S.map])
   g.querySelector('.line').setAttribute('d', p.full); g.querySelector('.hit').setAttribute('d', p.full); g.querySelector('.tail').setAttribute('d', p.tail)
   g.querySelector('.arrow')?.setAttribute('transform', `translate(${p.mid}) rotate(${p.ang})`)
-  const t = g.querySelector('text')
-  if (t) { t.setAttribute('x', p.mid[0]); t.setAttribute('y', p.mid[1] + (p.ang === 90 ? 0 : -7)) }
+  const t = g.querySelector('.lb'), r = g.querySelector('.rate')
+  const ty = p.mid[1] + (p.ang === 90 ? 0 : -7)
+  if (t) { t.setAttribute('x', p.mid[0]); t.setAttribute('y', ty) }
+  // Traffic sits under the label, or where the label would be.
+  if (r) { r.setAttribute('x', p.mid[0]); r.setAttribute('y', t ? ty + 13 : ty) }
+}
+
+// What each cable carries, from SNMP. Called when new numbers arrive.
+export function rates() {
+  for (const l of S.cfg.links) {
+    const el = wires.get(l.id)?.querySelector('.rate')
+    if (!el) continue
+    const r = linkRate(l)
+    el.replaceChildren(svg('title', {}, r ? rateTip(r) : `No traffic numbers for ${[l.portA, l.portB].filter(Boolean).join(' or ')} yet`), r ? rateText(r) : '')
+    el.setAttribute('class', 'rate' + (r && r.load >= .9 ? ' hot' : r && r.load >= .7 ? ' warm' : ''))
+  }
 }
 
 export function paint(ids) {
@@ -176,6 +192,7 @@ export function paint(ids) {
     const flap = l.dep ? S.live.get(l.b)?.flap : S.live.get(l.a)?.flap || S.live.get(l.b)?.flap
     g.setAttribute('class', `link s-${s}${flap ? ' flap' : ''}${S.sel.kind === 'link' && S.sel.ids.has(l.id) ? ' sel' : ''}`)
   }
+  rates()
   for (const z of S.cfg.zones) {
     const g = areas.get(z.id)
     if (!g) continue
@@ -189,7 +206,7 @@ export function paint(ids) {
 
 export function newDevice(type, x, y, extra = {}) {
   const n = S.cfg.devices.filter(d => d.type === type).length + 1
-  return { id: uid(), name: `${kindName(type)} ${n}`, type, addr: '', ping: true, tcp: [], http: '', interval: 0, slowMs: 0, paused: false, notes: '', pos: { [S.map]: [snap(x), snap(y)] }, ...extra }
+  return { id: uid(), name: `${kindName(type)} ${n}`, type, addr: '', ping: true, tcp: [], http: '', interval: 0, slowMs: 0, paused: false, notes: '', snmp: '', pos: { [S.map]: [snap(x), snap(y)] }, ...extra }
 }
 const snap = v => Math.round(v / 10) * 10
 
@@ -218,6 +235,39 @@ export function addBlock(list, { up, zone, map = S.map }) {
     if (zone) c.zones.push({ id: uid(), map, label: zone, x: x0 - 75, y: y0 - 75, w: w + 20, h: Math.ceil(n / cols) * 110 + 50 })
   })
   fit()
+}
+
+// Adds what Draw the map for me found: new devices in a tree beside the map,
+// cables with their ports, and ports on cables that were already drawn.
+// Devices already on the map, by address, stay where they are.
+export function addFound(nodes, links, { snmp }) {
+  const have = new Map(S.cfg.devices.filter(d => d.addr).map(d => [d.addr, d])), byKey = new Map(), fresh = []
+  for (const n of nodes) {
+    const old = n.ip && have.get(n.ip)
+    if (old) { byKey.set(n.key, old); continue }
+    const notes = (n.descr || '').split(/\r?\n/)[0].slice(0, 200)
+    const d = newDevice(n.type, 0, 0, { name: n.name.slice(0, 80), addr: n.ip || '', snmp: n.snmp && snmp ? snmp : '', notes: notes ? `Found by Fanar: ${notes}` : '' })
+    byKey.set(n.key, d); fresh.push(d)
+  }
+  const b = bounds()
+  change(c => {
+    c.devices.push(...fresh)
+    for (const l of links) {
+      const a = byKey.get(l.a), z = byKey.get(l.b)
+      if (!a || !z || a === z) continue
+      const ex = c.links.find(x => (x.a === a.id && x.b === z.id) || (x.a === z.id && x.b === a.id))
+      if (ex) {
+        if (!ex.portA && !ex.portB) [ex.portA, ex.portB] = ex.a === a.id ? [l.portA || '', l.portB || ''] : [l.portB || '', l.portA || '']
+        continue
+      }
+      c.links.push({ id: uid(), a: a.id, b: z.id, dep: !!l.dep && !loops(a.id, z.id), label: '', portA: l.portA || '', portB: l.portB || '' })
+    }
+    const pos = new Map(), lay = arrange(fresh, [], pos), x0 = b ? b[2] + 160 : 0, y0 = b ? b[1] + 60 : 0
+    lay.put(x0, y0)
+    for (const d of fresh) d.pos = { [S.map]: (pos.get(d.id) || [x0, y0]).map(v => Math.round(v / 5) * 5) }
+  })
+  fit()
+  return fresh.length
 }
 
 // Places one new device: inside an area if one is named, else under its
@@ -500,6 +550,7 @@ function emptyState() {
     h('div', { class: 'ways' },
       way('plus', 'Add a device', 'Pick FortiGate, Cisco switch, server or other, then give it an IP', () => S.on.add()),
       way('paste', 'Paste a list', 'Names and IPs copied from a sheet or a CSV file', () => S.on.paste()),
+      way('auto', 'Draw it for me', 'Find devices on a subnet and draw their cables from LLDP and CDP', discover),
       way('scan', 'Scan a subnet', 'Find what answers, then pick what to add', () => S.on.scan()),
       way('sample', 'Open a sample', 'Six devices, so you can see how it behaves', sample)),
     h('p', { class: 'dim', style: 'margin-top:14px' }, 'Or ', h('button', { class: 'lk', type: 'button', onclick: () => S.on.edit(true) }, 'draw it yourself'), ' by dragging devices onto the map. ', h('button', { class: 'lk', type: 'button', onclick: () => S.on.help() }, 'How Fanar works'))))

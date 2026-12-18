@@ -25,6 +25,8 @@ type Server struct {
 	quit func()
 	scan Scan
 	n    *Notifier
+	p    *Poller
+	disc Discovery
 }
 
 func (s *Server) Handler() http.Handler {
@@ -73,6 +75,7 @@ func (s *Server) Handler() http.Handler {
 		}
 		send(w, s.n.View())
 	})
+	s.snmpRoutes(mux)
 	mux.HandleFunc("POST /api/quit", func(w http.ResponseWriter, r *http.Request) {
 		send(w, "ok")
 		go func() { time.Sleep(200 * time.Millisecond); s.quit() }()
@@ -131,7 +134,7 @@ func (s *Server) state(w http.ResponseWriter, r *http.Request) {
 		live = append(live, d.live())
 	}
 	ev := slices.Clone(e.events[max(0, len(e.events)-1500):])
-	out := map[string]any{"version": version, "dir": s.dir, "now": time.Now().Unix(), "config": e.cfg, "live": live, "events": ev, "blind": e.blindAt(), "nets": localNets(), "alerts": s.n.View()}
+	out := map[string]any{"version": version, "dir": s.dir, "now": time.Now().Unix(), "config": e.cfg, "live": live, "events": ev, "blind": e.blindAt(), "nets": localNets(), "alerts": s.n.View(), "snmp": s.p.View()}
 	b, _ := json.Marshal(out)
 	e.mu.Unlock()
 	w.Header().Set("Content-Type", "application/json")
@@ -270,6 +273,7 @@ func (s *Server) putConfig(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.e.SetConfig(&c, time.Now())
+	s.p.Sync(&c)
 	send(w, map[string]int{"rev": c.Rev})
 }
 

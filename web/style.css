@@ -16,7 +16,7 @@
   --paper:#fbfdfd; --paper2:#eaf1f4; --line:#c9d7de; --ink:#14304a; --ink2:#4a6377; --ruler:#4a6377;
   --draw:#a4186a; --drawsoft:#a4186a1f; --disc:#fdfefe; --wire:#5b7a8e;
   --up:#17824a; --warn:#c67c00; --warnfill:#f4ad1b; --down:#cf2218; --downsoft:#cf221817; --off:#6e818e;
-  --chart:#257de0; --shade:0 1px 2px #14304a1f,0 6px 20px #14304a1c;
+  --chart:#257de0; --chart2:#0f8f83; --shade:0 1px 2px #14304a1f,0 6px 20px #14304a1c;
   --disp:Alexandria,"Segoe UI",sans-serif; --text:Plex,PlexAr,"Segoe UI",system-ui,sans-serif;
   color-scheme:light;
 }
@@ -25,7 +25,7 @@
   --paper:#112434; --paper2:#1b3347; --line:#274358; --ink:#dde8ee; --ink2:#93abbb; --ruler:#55748a;
   --draw:#ec7dbd; --drawsoft:#ec7dbd26; --disc:#142b3e; --wire:#58788d;
   --up:#3cc47b; --warn:#ffc233; --warnfill:#ffc233; --down:#ff5347; --downsoft:#ff534722; --off:#7b93a2;
-  --chart:#338ced; --shade:0 1px 2px #0006,0 8px 24px #0005;
+  --chart:#338ced; --chart2:#3fc1b0; --shade:0 1px 2px #0006,0 8px 24px #0005;
   color-scheme:dark;
 }
 
@@ -437,6 +437,30 @@ dialog .df .sp+.btn{margin-left:0}
 .legendlist>div{display:grid;grid-template-columns:14px 100px 1fr;gap:8px;align-items:start}
 .legendlist .dot{margin-top:5px}
 .legendlist b{font-weight:600}
+
+/* ---- SNMP ---- */
+.link .rate{font:500 10px var(--text);fill:var(--chart)}
+.link .rate.warm{fill:var(--warn)}
+.link .rate.hot{fill:var(--warn);font-weight:700;font-size:11px}
+.far .link .rate{display:none}
+.plot .ln.b{stroke:var(--chart2)}
+.legend i.b{background:var(--chart2)}
+.snmperr{color:var(--down);font-weight:500;margin:6px 0 8px}
+#p-snmp .trio{margin-top:10px}
+#p-snmp .small{margin-top:6px}
+.ifs{margin-top:6px;max-height:330px;overflow:auto;scrollbar-width:thin}
+.ifs table{font-size:12.500px}
+.ifs th{padding:5px 6px;background:var(--paper)}
+.ifs td{padding:5px 6px}
+.ifs td:first-child{white-space:normal;overflow-wrap:anywhere}
+.ifs tr.go{cursor:pointer}
+.ifs tr.go:hover td,.ifs tr.sel td{background:var(--paper2)}
+.ifs .lk{margin-top:6px}
+.profiles{display:grid;gap:2px;margin-top:12px}
+.prof{display:flex;align-items:center;gap:12px;padding:9px 0;border-top:1px solid var(--line);flex-wrap:wrap}
+.prof>div:first-child{display:grid;gap:1px;min-width:0;flex:1}
+.prof b{font-weight:600}
+#dlg td .st .i svg{width:16px;height:16px}
 
 /* ---- narrower windows ---- */
 @media (max-width:1240px){.lamp.s-paused,.lamp.s-unseen{display:none}#find{width:180px}}

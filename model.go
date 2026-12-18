@@ -28,6 +28,8 @@ type Settings struct {
 	SlowMs   int  `json:"slowMs"`   // latency that counts as a warning
 	Sound    bool `json:"sound"`
 	Popups   bool `json:"popups"`
+	// SNMP polls run on their own clock, every SnmpEvery seconds.
+	SnmpEvery int `json:"snmpEvery"`
 }
 
 type Map struct {
@@ -61,7 +63,8 @@ type Device struct {
 	Paused   bool                  `json:"paused"`
 	Maint    Maint                 `json:"maint"`
 	Notes    string                `json:"notes"`
-	Pos      map[string][2]float64 `json:"pos"` // map id -> x,y
+	Snmp     string                `json:"snmp"` // SNMP profile id; the secrets are in snmp.json
+	Pos      map[string][2]float64 `json:"pos"`  // map id -> x,y
 }
 
 // Link joins A to B. When Dep is true, A is upstream of B: if every
@@ -72,6 +75,8 @@ type Link struct {
 	B     string `json:"b"`
 	Dep   bool   `json:"dep"`
 	Label string `json:"label"`
+	PortA string `json:"portA"` // interface on A, for traffic from SNMP
+	PortB string `json:"portB"`
 }
 
 type Zone struct {
@@ -87,7 +92,7 @@ type Zone struct {
 func defaultConfig() *Config {
 	return &Config{
 		Rev:      1,
-		Settings: Settings{Interval: 30, Timeout: 1500, Fails: 3, SlowMs: 200, Sound: true, Popups: true},
+		Settings: Settings{Interval: 30, Timeout: 1500, Fails: 3, SlowMs: 200, Sound: true, Popups: true, SnmpEvery: 60},
 		Maps:     []Map{{ID: "main", Name: "Network"}},
 		Devices:  []Device{}, Links: []Link{}, Zones: []Zone{},
 	}
@@ -124,6 +129,7 @@ func (c *Config) clean() error {
 	s.Timeout = clampInt(s.Timeout, 200, 10000, 1500)
 	s.Fails = clampInt(s.Fails, 1, 10, 3)
 	s.SlowMs = clampInt(s.SlowMs, 1, 10000, 200)
+	s.SnmpEvery = clampInt(s.SnmpEvery, 30, 600, 60)
 
 	now := time.Now()
 	if len(c.Maps) == 0 {
@@ -183,6 +189,9 @@ func (c *Config) clean() error {
 			d.Timeout = clampInt(d.Timeout, 200, 10000, 0)
 		}
 		d.Maint = d.Maint.tidy(now)
+		if d.Snmp != "" && !idRe.MatchString(d.Snmp) {
+			d.Snmp = ""
+		}
 		pos := map[string][2]float64{}
 		for k, v := range d.Pos {
 			if maps[k] {
@@ -207,6 +216,7 @@ func (c *Config) clean() error {
 		}
 		lid[l.ID], pair[key] = true, true
 		l.Label = cut(l.Label, 60)
+		l.PortA, l.PortB = cut(l.PortA, 64), cut(l.PortB, 64)
 		links = append(links, l)
 	}
 	c.Links = links
