@@ -1,5 +1,5 @@
 // The right-hand panel: what is happening now, one device, or an edit form.
-import { S, h, svg, icon, ICON, KINDS, $, ib, btn, dot, stat, dev, title, tally, ms, pct, span, now, when, clock, many, uid, change, pickSel, one, ups, loops, kindName, monitored, toast, api, STATUS, mapDevs } from './util.js'
+import { S, h, svg, icon, ICON, KINDS, $, ib, btn, dot, stat, dev, title, tally, ms, pct, span, now, when, clock, many, uid, change, pickSel, one, ups, loops, kindName, monitored, toast, api, STATUS, MEANS, portName, pref, mapDevs } from './util.js'
 import { reveal, flash, tidy, join, draw } from './map.js'
 
 const el = $('#panel')
@@ -8,11 +8,12 @@ let range = '24h', hist = null, histFor = ''
 export function panel() {
   const { kind } = S.sel, id = one()
   el.scrollTop = 0
+  el.classList.toggle('has', !!(S.edit || S.sel.ids.size)) // on a phone the panel shows only for a selection
   if (S.edit && kind === 'dev' && S.sel.ids.size > 1) return el.replaceChildren(...bulk())
   if (S.edit && kind === 'dev' && dev(id)) return el.replaceChildren(...form(dev(id)))
   if (S.edit && kind === 'link') { const l = S.cfg.links.find(l => l.id === id); if (l) return el.replaceChildren(...linkForm(l)) }
   if (S.edit && kind === 'zone') { const z = S.cfg.zones.find(z => z.id === id); if (z) return el.replaceChildren(...zoneForm(z)) }
-  if (kind === 'dev' && dev(id)) { histFor = ''; hist = null; el.replaceChildren(h('div', { id: 'p-live' }), h('div', { id: 'p-chart', class: 'sec' }), h('div', { id: 'p-rest' })); details(); chart(); return }
+  if (kind === 'dev' && dev(id)) { histFor = ''; hist = null; recentFor = ''; el.replaceChildren(h('div', { id: 'p-live' }), h('div', { id: 'p-how', class: 'sec' }), h('div', { id: 'p-recent', class: 'sec' }), h('div', { id: 'p-chart', class: 'sec' }), h('div', { id: 'p-rest' })); details(); chart(); return }
   if (S.edit) return el.replaceChildren(...mapForm())
   el.replaceChildren(...overview())
 }
@@ -45,7 +46,8 @@ function overview() {
   const bad = list.filter(d => ['down', 'warn'].includes(stat(d)) || S.live.get(d.id)?.flap).sort((a, b) => STATUS[stat(a)][1] - STATUS[stat(b)][1] || S.live.get(b.id).since - S.live.get(a.id).since)
   const cut = new Map()
   for (const d of list) if (stat(d) === 'unreach') { const w = S.live.get(d.id).why || ''; cut.set(w, (cut.get(w) || 0) + 1) }
-  const out = [h('div', { class: 'sec' }, h('h2', {}, headline()), h('p', { class: 'dim', style: 'margin-top:3px' }, n ? `${many(n, 'device')} checked every ${S.cfg.settings.interval} seconds` : 'Add an IP address to a device to start checking it.'))]
+  const out = [h('div', { class: 'sec' }, h('h2', {}, headline()), h('p', { class: 'dim', style: 'margin-top:3px' }, n ? `${many(n, 'device')} checked every ${S.cfg.settings.interval} seconds` : 'Add an IP address to a device to start checking it.'), activity(n))]
+  if (list.length && !pref('tipSeen')) out.push(h('div', { class: 'sec' }, h('div', { class: 'tipcard' }, icon('info'), h('span', {}, h('b', {}, 'New to Fanar?'), ' Click a device to see what is checked, when, and why it has its colour.', h('span', { class: 'row', style: 'margin-top:8px' }, btn('How Fanar works', () => S.on.help()), btn('Hide this', () => { pref('tipSeen', '1'); panel() }))))))
   if (bad.length) out.push(h('div', { class: 'sec' }, h('h3', {}, 'Needs attention'), h('div', {}, bad.slice(0, 60).map(d => {
     const l = S.live.get(d.id), s = stat(d)
     return h('button', { class: 'li s-' + s, type: 'button', onclick: () => go(d.id) }, dot(s), h('span', {}, h('b', { dir: 'auto' }, title(d)), h('span', { class: 'r' }, l.flap ? 'Keeps going down and up' : l.why === 'slow' ? `Slow: ${ms(l.ms)}` : l.why)), h('span', { class: 't' }, span(now() - l.since)))
@@ -56,6 +58,28 @@ function overview() {
     return h(e.dev && dev(e.dev) && !e.n ? 'button' : 'div', { class: 'li', type: 'button', onclick: e.dev && !e.n && dev(e.dev) ? () => go(e.dev) : null }, dot(s), h('span', {}, h('b', { dir: 'auto' }, b), h('span', { class: 'r' }, r)), h('span', { class: 't', title: when(e.t) }, when(e.t)))
   }))))
   return out
+}
+
+// A live line that shows Fanar is working: when it last heard back.
+function activity(n) {
+  if (!n) return ''
+  let last = 0
+  for (const l of S.live.values()) if (l.last > last) last = l.last
+  if (S.lost) return h('p', { class: 'pulse off' }, h('i'), 'Not running. What you see is from the last update.')
+  if (!last) return h('p', { class: 'pulse' }, h('i'), 'Running the first checks')
+  return h('p', { class: 'pulse', title: 'Fanar checks each device on its own timer, so checks come in all the time.' }, h('i'), `Monitoring. Last check ${ago(last)}`)
+}
+const ago = t => { const s = Math.max(0, Math.round(now() - t)); return s < 5 ? 'just now' : s < 60 ? s + ' s ago' : span(s) + ' ago' }
+
+// Why a device has its colour, in one or two sentences.
+export function explain(d) {
+  const s = stat(d), l = S.live.get(d.id) || {}, st = S.cfg.settings, fails = st.fails, slow = d.slowMs || st.slowMs
+  if (l.flap) return 'It keeps going down and coming back. Every change is still logged, but alerts for it are on hold until it stays up or down for 15 minutes.'
+  if (s === 'up') return l.sus ? 'It missed its last check, so Fanar is checking again every 3 seconds to be sure.' : `It answered its last check${l.ms >= 0 ? ` in ${ms(l.ms)}` : ''}.`
+  if (s === 'warn') return l.why === 'slow' ? `It answers, but three checks in a row took longer than ${slow} ms.` : `It answers, but a check fails. ${(l.why || '').replace(/\.?$/, '.')}`
+  if (s === 'down') return `${many(fails, 'check')} in a row got no answer, and the path to it works, so Fanar counts it as down.${l.why ? ' ' + l.why.replace(/\.?$/, '.') : ''}`
+  if (s === 'unreach') return `Fanar does not count it as down, because the device it is reached through is down${l.why ? ` (${l.why.replace(/^behind /i, 'behind ')})` : ''}. It gets no alert of its own.`
+  return MEANS[s]
 }
 
 // Forty branches behind one dead link are one line, not forty.
@@ -106,14 +130,14 @@ function details() {
   box.replaceChildren(h('div', { class: 'sec' },
     h('div', { class: 'head' }, h('div', {}, h('h2', { dir: 'auto' }, title(d)), h('p', { class: 'dim' }, kindName(d.type), d.addr ? [', ', h('button', { class: 'lk', type: 'button', title: 'Copy', onclick: () => navigator.clipboard.writeText(d.addr).then(() => toast('Copied ' + d.addr)) }, d.addr)] : '')), h('span', { class: 'x' }, ib('x', 'Close', () => pickSel('', [])))),
     stateLine(d),
-    l.flap ? h('p', { class: 'dim', style: 'margin-top:2px' }, 'It keeps going down and up. Alerts for it are on hold until it stays up or down for 15 minutes.') : '',
-    l.why && ['down', 'unreach', 'warn'].includes(s) && l.why !== 'slow' ? h('p', { class: 'dim', style: 'margin-top:2px' }, l.why.replace(/^b/, 'B')) : '',
-    s === 'none' ? h('p', { class: 'dim', style: 'margin-top:2px' }, 'It has no IP address, so it is only drawn.') : '',
+    h('p', { class: 'why' }, explain(d)),
     h('div', { class: 'row', style: 'margin-top:13px' }, btn('Edit', () => S.on.edit(true), '', 'pencil'),
       monitored(d) && !d.paused && btn('Check now', () => api('POST', 'check', { ids: [d.id] }).then(() => toast('Checking ' + title(d)))),
-      web && h('a', { class: 'btn', href: web, target: '_blank', rel: 'noreferrer' }, 'Open page')),
-    l.parts?.length ? h('div', { style: 'margin-top:13px' }, l.parts.map(p => h('div', { class: 'part' + (p.ok ? '' : ' bad') }, dot(p.ok ? 'up' : 'down'), p.n, h('span', { class: 'r' }, p.ok ? [ms(p.ms), p.note ? ', ' + p.note : ''] : p.note)))) : ''))
+      web && h('a', { class: 'btn', href: web, target: '_blank', rel: 'noreferrer' }, 'Open page'))))
   $('#p-chart').hidden = s === 'none'
+  const how = $('#p-how')
+  if (how) how.replaceChildren(...checking(d, l))
+  recent(true)
   const up = ups(d.id), dn = S.cfg.links.filter(x => x.dep && x.a === d.id).map(x => dev(x.b)), peer = S.cfg.links.filter(x => !x.dep && (x.a === d.id || x.b === d.id)).map(x => dev(x.a === d.id ? x.b : x.a))
   const rows = [...up.map(x => [x, 'upstream']), ...peer.map(x => [x, 'same level']), ...dn.map(x => [x, 'behind it'])]
   const ev = S.events.filter(e => e.dev === d.id).slice(-12).reverse()
@@ -121,6 +145,43 @@ function details() {
     ...(rows.length ? [h('div', { class: 'sec' }, h('h3', {}, 'Connected to'), h('div', {}, rows.slice(0, 40).map(([x, r]) => h('div', { class: 'conn' }, dot(stat(x)), h('button', { class: 'lk', type: 'button', dir: 'auto', onclick: () => go(x.id) }, title(x)), h('span', { class: 'r' }, r))), rows.length > 40 ? h('p', { class: 'dim' }, `and ${rows.length - 40} more`) : ''))] : []),
     ...(d.notes ? [h('div', { class: 'sec' }, h('h3', {}, 'Notes'), h('p', { dir: 'auto', style: 'white-space:pre-wrap' }, d.notes))] : []),
     ...(ev.length ? [h('div', { class: 'sec' }, h('h3', {}, 'History'), h('div', {}, ev.map(e => { const [s, , r] = say(e); return h('div', { class: 'li' }, dot(s), h('span', {}, r), h('span', { class: 't' }, when(e.t))) })))] : []))
+}
+
+// What is checked, how often, and when it last happened.
+function checking(d, l) {
+  const st = S.cfg.settings, every = d.interval || st.interval, slow = d.slowMs || st.slowMs
+  if (d.paused) return [h('h3', {}, 'How it is checked'), h('p', { class: 'dim' }, 'Not checked while paused. Untick Pause in Edit to start again.')]
+  if (!monitored(d)) return [h('h3', {}, 'How it is checked'), h('p', { class: 'dim' }, 'Nothing is checked. Give it an IP address in Edit, and Fanar starts with a ping.')]
+  const part = n => (l.parts || []).find(p => p.n === n)
+  const row = (n, what) => { const p = part(n); return h('div', { class: 'chk' + (p && !p.ok ? ' bad' : '') }, dot(!p ? 'unknown' : p.ok ? 'up' : 'down'), h('span', {}, h('b', {}, n), h('span', { class: 'r' }, what)), h('span', { class: 't', title: p?.note || '' }, !p ? 'waiting' : p.ok ? [ms(p.ms) || 'ok', p.note ? ', ' + p.note : ''] : p.note || 'failed')) }
+  const rows = [
+    d.ping && d.addr && row('Ping', `Echo request to ${d.addr}`),
+    ...(d.addr ? d.tcp : []).map(p => row('TCP ' + p, `Opens port ${portName(p)} and closes it`)),
+    d.http && row('Web page', `Loads ${d.http}. Below HTTP 500 counts as working`)].filter(Boolean)
+  const next = l.last ? Math.max(0, Math.round(l.last + every - now())) : null
+  return [h('h3', {}, 'How it is checked'), h('div', {}, rows),
+    h('p', { class: 'dim small' }, `Every ${every} seconds${d.interval ? ' (its own value)' : ''}. Waits up to ${st.timeout} ms. Down after ${many(st.fails, 'miss', 'misses')} in a row, slow above ${slow} ms.`),
+    l.last ? h('p', { class: 'dim small' }, `Last checked ${clock(l.last, true)}`, l.sus ? ', checking again in a few seconds' : next != null ? `, next in about ${next} s` : '', '.') : h('p', { class: 'dim small' }, 'The first check runs in a moment.')]
+}
+
+// The last checks one by one, from the 2-hour history.
+let recentFor = '', recentAt = 0
+async function recent(soft) {
+  const box = $('#p-recent'), id = one(), d = dev(id)
+  if (!box || !d) return
+  if (!monitored(d) || d.paused) { box.hidden = true; return }
+  box.hidden = false
+  if (soft && recentFor === id && now() - recentAt < 4) return
+  recentFor = id; recentAt = now()
+  let v
+  try { v = await api('GET', `history?id=${id}&range=2h`) } catch { return }
+  if (one() !== id || S.edit) return
+  const pts = v.points.slice(-30)
+  if (!pts.length) return box.replaceChildren(h('h3', {}, 'Recent checks'), h('p', { class: 'dim' }, 'The first results appear here after a few seconds.'))
+  const top = Math.max(...pts.map(p => p[1]), 1), miss = pts.filter(p => p[1] < 0).length, last = pts.at(-1)
+  box.replaceChildren(h('div', { class: 'rh' }, h('h3', {}, 'Recent checks'), h('span', { class: 'dim small' }, miss ? `${miss} of ${pts.length} missed` : `all ${pts.length} answered`)),
+    h('div', { class: 'strip', role: 'img', 'aria-label': `Last ${pts.length} checks, ${miss} missed` }, pts.map(p => h('i', { class: p[1] < 0 ? 'x' : '', style: p[1] < 0 ? '' : `height:${Math.max(12, 100 * p[1] / top)}%`, title: `${clock(p[0], true)}: ${p[1] < 0 ? 'no answer' : ms(p[1])}` }))),
+    h('div', { class: 'legend' }, h('span', {}, 'oldest'), h('span', { style: 'margin-left:auto' }, `latest ${clock(last[0], true)}: ${last[1] < 0 ? 'no answer' : ms(last[1])}`)))
 }
 
 async function chart(soft) {
@@ -279,7 +340,7 @@ function mapForm() {
   const key = (k, t) => h('div', { class: 'conn' }, t, h('span', { class: 'r' }, k.split(' ').map(x => h('kbd', { style: 'margin-left:4px' }, x))))
   return [h('div', { class: 'sec' }, h('h2', {}, 'Edit map'), h('p', { class: 'dim', style: 'margin-top:3px' }, 'Changes save by themselves.'),
     field('Map name', h('input', { type: 'text', value: m.name, dir: 'auto', onkeydown: enter, onchange: e => change(() => { m.name = e.target.value.trim() || m.name }, quiet) })),
-    h('div', { style: 'display:grid;gap:7px;margin-top:16px' }, btn('Paste a list of devices', () => S.on.paste(), '', 'paste'), btn('Scan a subnet', () => S.on.scan(), '', 'scan'), btn('Tidy up the layout', tidy, '', 'tidy'))),
+    h('div', { style: 'display:grid;gap:7px;margin-top:16px' }, btn('Add a device', () => S.on.add(), '', 'plus'), btn('Paste a list of devices', () => S.on.paste(), '', 'paste'), btn('Scan a subnet', () => S.on.scan(), '', 'scan'), btn('Tidy up the layout', tidy, '', 'tidy'))),
   h('div', { class: 'sec' }, h('h3', {}, 'Good to know'), h('div', {},
     key('Drag +', 'Connect two devices'), key('Shift Drag', 'Select several'), key('Arrows', 'Nudge'), key('Del', 'Delete'), key('Ctrl Z', 'Undo'), key('F', 'Show the whole map'), key('E', 'Finish editing'))),
   S.cfg.maps.length > 1 ? h('div', { class: 'sec' }, btn('Delete this map', () => {

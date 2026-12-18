@@ -218,6 +218,38 @@ export function addBlock(list, { up, zone, map = S.map }) {
   fit()
 }
 
+// Places one new device: inside an area if one is named, else under its
+// upstream device, else under what is already drawn. Returns its map id.
+export function placeOne(d, { up, zone, map = S.map }) {
+  const z = zone && S.cfg.zones.find(x => x.id === zone)
+  if (z) map = z.map
+  const others = S.cfg.devices.filter(o => o.pos[map]).map(o => o.pos[map])
+  const free = (x, y) => others.every(([a, b]) => Math.abs(a - x) > 100 || Math.abs(b - y) > 80)
+  let spot = null
+  if (z) {
+    for (let y = z.y + 75; !spot && y < z.y + z.h - 30; y += 110) for (let x = z.x + 65; x < z.x + z.w - 50; x += 130) if (free(x, y)) { spot = [x, y]; break }
+    if (!spot) spot = [z.x + 65, z.y + z.h + 35]
+  } else if (up && dev(up)?.pos[map]) {
+    const [px, py] = dev(up).pos[map]
+    for (let y = py + 110; !spot && y < py + 2000; y += 110) for (const dx of [0, 130, -130, 260, -260, 390, -390]) if (free(px + dx, y)) { spot = [px + dx, y]; break }
+  } else {
+    const zs = S.cfg.zones.filter(x => x.map === map)
+    if (!others.length && !zs.length) spot = [0, 0]
+    else {
+      const xs = [...others.map(p => p[0]), ...zs.flatMap(x => [x.x, x.x + x.w])], bottom = Math.max(...others.map(p => p[1] + 62), ...zs.map(x => x.y + x.h))
+      spot = [(Math.min(...xs) + Math.max(...xs)) / 2, bottom + 80]
+      while (!free(...spot)) spot[0] += 130
+    }
+  }
+  d.pos = { [map]: [snap(spot[0]), snap(spot[1])] }
+  change(c => {
+    c.devices.push(d)
+    if (up) c.links.push({ id: uid(), a: up, b: d.id, dep: !loops(up, d.id), label: '' })
+    if (z && spot[1] > z.y + z.h - 30) z.h = snap(spot[1] - z.y + 75)
+  })
+  return map
+}
+
 // ---------- Tidy: a tree that follows the upstream links ----------
 
 const CW = 130, CH = 110
@@ -464,10 +496,11 @@ function emptyState() {
   const way = (ic, b, t, fn) => h('button', { class: 'way', type: 'button', onclick: fn }, icon(ic), h('span', {}, h('b', {}, b), h('span', {}, t)))
   el.replaceChildren(h('div', {}, h('h2', {}, 'Draw your network'), h('p', { class: 'dim' }, 'Put your devices on the map and give each one an IP address. Fanar checks them every 30 seconds and shows what is up and what is down.'),
     h('div', { class: 'ways' },
-      way('pencil', 'Draw it', 'Drag devices onto the map and connect them', () => S.on.edit(true)),
+      way('plus', 'Add a device', 'Pick FortiGate, Cisco switch, server or other, then give it an IP', () => S.on.add()),
       way('paste', 'Paste a list', 'Names and IPs copied from a sheet or a CSV file', () => S.on.paste()),
       way('scan', 'Scan a subnet', 'Find what answers, then pick what to add', () => S.on.scan()),
-      way('sample', 'Open a sample', 'Six devices, so you can see how it behaves', sample))))
+      way('sample', 'Open a sample', 'Six devices, so you can see how it behaves', sample)),
+    h('p', { class: 'dim', style: 'margin-top:14px' }, 'Or ', h('button', { class: 'lk', type: 'button', onclick: () => S.on.edit(true) }, 'draw it yourself'), ' by dragging devices onto the map. ', h('button', { class: 'lk', type: 'button', onclick: () => S.on.help() }, 'How Fanar works'))))
 }
 
 function sample() {
