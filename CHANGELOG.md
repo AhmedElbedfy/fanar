@@ -2,6 +2,10 @@
 
 One entry per version. Newest first.
 
+## 1.11.1 (2026-12-19)
+
+- The "Find a device" box at the top no longer spills over the Add device button. The field now fits inside its box at every window width, and the box, with its rounded corners, shows that it has focus.
+
 ## 1.11.0 (2026-12-19)
 
 Admin names, several admins, Active Directory sign-in, and locks on every way in.

@@ -346,8 +346,12 @@ body.wall #top,body.wall #nav,body.wall #panel,body.wall #zoom,body.wall #tools,
 
 /* search with a drop-down of matching devices */
 #find{position:relative;width:220px;flex:0 1 auto;min-width:120px;border:0;padding:0;height:auto;color:inherit}
-#find .box{display:flex;align-items:center;gap:7px;height:34px;padding:0 9px;border-radius:8px;border:1px solid var(--line);color:var(--ink2);cursor:text}
-#find .box:focus-within{border-color:var(--chart);color:var(--ink)}
+#find .box{display:flex;align-items:center;gap:7px;height:34px;min-width:0;padding:0 9px;border-radius:8px;border:1px solid var(--line);color:var(--ink2);cursor:text;overflow:hidden}
+#find .box:focus-within{border-color:var(--chart);color:var(--ink);box-shadow:0 0 0 2px color-mix(in srgb,var(--chart) 25%,transparent)}
+/* the field fills the box and may shrink to nothing; the box, not the field, shows focus */
+#find .box input{flex:1 1 auto;width:100%;min-width:0;height:100%;padding:0;border:0;border-radius:0;background:transparent;outline:0;box-shadow:none;-webkit-appearance:none;appearance:none}
+#find .box input:focus-visible{outline:0}
+#find .box .i,#find .box kbd{flex:none}
 #hits{position:absolute;top:40px;left:0;width:max(100%,330px);background:var(--paper);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shade);padding:5px;z-index:20;max-height:60vh;overflow-y:auto}
 .hit{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:7px 9px;border-radius:7px}
 .hit>span:nth-child(2){flex:1;min-width:0}
