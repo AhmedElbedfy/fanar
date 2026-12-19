@@ -27,26 +27,28 @@ import (
 )
 
 type Server struct {
-	e      *monitor.Engine
-	host   string // 127.0.0.1:port in PC mode
-	dir    string
-	quit   func()
-	scan   discovery.Scan
-	n      *alerts.Notifier
-	p      *snmp.Poller
-	disc   discovery.Discovery
-	mode   string
-	auth   *auth.Auth
-	audit  *audit.Log
-	net    https.Config
-	wan    *isp.Checker
-	exp    *expiry.Watch
-	fwd    *forward.Forwarder
-	rep    report.Source
-	week   *report.Weekly
-	bak    *backup.Manager
-	bakErr string
-	inc    *incident.Store
+	e       *monitor.Engine
+	host    string // 127.0.0.1:port in PC mode
+	dir     string
+	quit    func()
+	scan    discovery.Scan
+	n       *alerts.Notifier
+	p       *snmp.Poller
+	disc    discovery.Discovery
+	mode    string
+	auth    *auth.Auth
+	audit   *audit.Log
+	net     https.Config
+	wan     *isp.Checker
+	exp     *expiry.Watch
+	fwd     *forward.Forwarder
+	rep     report.Source
+	week    *report.Weekly
+	bak     *backup.Manager
+	bakErr  string
+	inc     *incident.Store
+	saveAll func() // writes the history in memory to disk
+	restart func() // stops Fanar so Windows starts it again; nil when it can't
 }
 
 // The two modes. PC mode is one person on this PC with no sign-in. Server
@@ -69,6 +71,8 @@ type Options struct {
 	Backup    *backup.Manager    // configuration backups; nil when off
 	BackupErr string             // why Backup is nil
 	Incidents *incident.Store    // notes on outages
+	SaveAll   func()             // writes the history in memory to disk, before a backup
+	Restart   func()             // as a Windows service: stop, so Windows starts Fanar again
 	Forward   *forward.Forwarder // the Wazuh link
 	Report    report.Source      // what the uptime report reads
 	Weekly    *report.Weekly     // sends the report
@@ -81,7 +85,7 @@ type Options struct {
 }
 
 func NewServer(o Options) *Server {
-	s := &Server{e: o.Engine, host: o.Host, dir: o.Dir, quit: o.Quit, n: o.Alerts, p: o.SNMP, wan: o.ISP, exp: o.Expiry, fwd: o.Forward, rep: o.Report, week: o.Weekly, bak: o.Backup, bakErr: o.BackupErr, inc: o.Incidents, mode: PC}
+	s := &Server{e: o.Engine, host: o.Host, dir: o.Dir, quit: o.Quit, n: o.Alerts, p: o.SNMP, wan: o.ISP, exp: o.Expiry, fwd: o.Forward, rep: o.Report, week: o.Weekly, bak: o.Backup, bakErr: o.BackupErr, inc: o.Incidents, saveAll: o.SaveAll, restart: o.Restart, mode: PC}
 	if o.Server {
 		s.mode, s.auth, s.audit, s.net = Remote, o.Auth, o.Audit, o.Net
 	}
@@ -141,6 +145,8 @@ func (s *Server) Handler() http.Handler {
 	s.backdropRoutes(mux)
 	s.backupRoutes(mux)
 	s.incidentRoutes(mux)
+	s.statusRoutes(mux)
+	s.snapshotRoutes(mux)
 	mux.HandleFunc("POST /api/quit", func(w http.ResponseWriter, r *http.Request) {
 		if s.mode == Remote { // the service is stopped from Windows, not the window
 			fail(w, 403, "Fanar runs as a Windows service here. Stop it from Services on the server.")

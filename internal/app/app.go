@@ -25,6 +25,7 @@ import (
 	"fanar/internal/report"
 	"fanar/internal/server"
 	"fanar/internal/service"
+	"fanar/internal/snapshot"
 	"fanar/internal/snmp"
 	"fanar/internal/tray"
 )
@@ -131,6 +132,13 @@ func start(st *core.Store, dir string) (*parts, string) {
 	return f, ""
 }
 
+// saveAll writes the history kept in memory to disk.
+func (f *parts) saveAll() {
+	f.e.SaveHistory()
+	f.p.SaveHistory()
+	f.wan.SaveHistory()
+}
+
 // shutdown stops the checks and saves history. It is safe to call twice.
 func (f *parts) shutdown() {
 	f.once.Do(func() {
@@ -161,7 +169,7 @@ func runPC(port int, data string, hidden bool) {
 		tray.Fatal(msg)
 	}
 	url := "http://" + host + "/"
-	s := server.NewServer(server.Options{Engine: f.e, Host: host, Dir: dir, Quit: tray.Quit, Alerts: f.n, SNMP: f.p, ISP: f.wan, Expiry: f.exp, Forward: f.fwd, Report: f.src, Weekly: f.rep, Backup: f.bak, BackupErr: f.bakErr, Incidents: f.inc})
+	s := server.NewServer(server.Options{Engine: f.e, Host: host, Dir: dir, Quit: tray.Quit, Alerts: f.n, SNMP: f.p, ISP: f.wan, Expiry: f.exp, Forward: f.fwd, Report: f.src, Weekly: f.rep, Backup: f.bak, BackupErr: f.bakErr, Incidents: f.inc, SaveAll: f.saveAll})
 	srv := &http.Server{Handler: s.Handler(), ReadHeaderTimeout: 5 * time.Second}
 	go srv.Serve(ln)
 	if !hidden {
@@ -196,13 +204,13 @@ func listen(port int) (net.Listener, string, bool) {
 // folder to copy or back up.
 func openData(want string) (*core.Store, string, error) {
 	if want != "" {
-		s, err := core.OpenStore(want)
+		s, err := openStore(want)
 		return s, want, err
 	}
 	var first error
 	if exe, err := os.Executable(); err == nil {
 		dir := filepath.Join(filepath.Dir(exe), "data")
-		s, err := core.OpenStore(dir)
+		s, err := openStore(dir)
 		if err == nil {
 			return s, dir, nil
 		}
@@ -216,6 +224,23 @@ func openData(want string) (*core.Store, string, error) {
 		return nil, "", first
 	}
 	dir := filepath.Join(base, "Fanar")
-	s, err := core.OpenStore(dir)
+	s, err := openStore(dir)
 	return s, dir, err
+}
+
+// restored is the folder the data was moved to when a restore was finished
+// at this start, "" otherwise.
+var restored string
+
+// openStore finishes a restore that waits in the data folder, then opens it.
+// A restore that can't be finished leaves the data as it was and says why.
+func openStore(dir string) (*core.Store, error) {
+	if _, err := os.Stat(dir); err == nil {
+		kept, err := snapshot.Apply(dir)
+		if err != nil {
+			return nil, fmt.Errorf("finishing the restore: %w", err)
+		}
+		restored = kept
+	}
+	return core.OpenStore(dir)
 }

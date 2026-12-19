@@ -1,6 +1,6 @@
 # ui
 
-Stamp: 1.9.0
+Stamp: 1.10.0
 
 The window: plain HTML, CSS and JavaScript modules with no build step and no outside requests. `embed.go` puts them inside `fanar.exe`.
 
@@ -22,6 +22,8 @@ The window: plain HTML, CSS and JavaScript modules with no build step and no out
 | `backup.js` | Configuration backups (admins): logins in Settings, the Edit part, the panel part, versions and what changed |
 | `incidents.js` | Notes on outages: the note dialog, the line under a down device, the panel's Outages and notes, the 30-day list with CSV |
 | `manifest.json` | Lets a phone add Fanar to its home screen |
+| `keep.js` | Settings cards for the status page and for backup and restore of Fanar |
+| `status.html`, `status.css`, `status.js` | The helpdesk status page: standalone, loads nothing of the window, reads `/api/status` only |
 | `util.js` | Shared state `S`, the `h()` element helper, API calls (with the CSRF token in server mode), status words, undo |
 | `account.js` | Server mode: sign-in, first admin, first steps, your account, people, security, audit log |
 | `style.css` | All styles, light and dark |

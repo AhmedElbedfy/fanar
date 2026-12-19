@@ -58,6 +58,7 @@ var routes = map[string]string{
 	"POST /api/ack":              operator, // "I have seen this outage": stops its escalation
 	"POST /api/backdrop":         operator, // a picture under a map, part of drawing it
 	"GET /api/incidents":         anyone,
+	"GET /api/status":            public,   // the helpdesk page; answers only when an admin turned it on
 	"POST /api/incidents":        operator, // a note on an outage
 	"POST /api/incidents/remove": operator, // only the writer or an admin (checked in the handler)
 	"GET /api/backdrop":          anyone,

@@ -1,8 +1,10 @@
 # app
 
-Stamp: 1.9.0
+Stamp: 1.10.0
 
 Start-up and shut-down, and the commands. The only folder that knows all the others.
+
+`openStore` finishes a restore that waits in the data folder (`snapshot.Apply`) before anything opens it; server mode writes that to the audit log.
 
 ## Files
 

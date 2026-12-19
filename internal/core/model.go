@@ -58,6 +58,11 @@ type Settings struct {
 	ReportHour int  `json:"reportHour"`
 	// Configuration backups run each night at BackupHour (0 to 23).
 	BackupHour int `json:"backupHour"`
+	// A read-only status page for the helpdesk at /status, server mode only,
+	// without signing in. StatusNames also lists device names under each map.
+	StatusOn    bool   `json:"statusOn"`
+	StatusNames bool   `json:"statusNames"`
+	StatusTitle string `json:"statusTitle"`
 }
 
 // Quiet reports whether t is inside the quiet hours.
@@ -254,6 +259,7 @@ func (c *Config) Clean() error {
 	s.ReportDay = max(0, min(s.ReportDay, 6))
 	s.ReportHour = max(0, min(s.ReportHour, 23))
 	s.BackupHour = max(0, min(s.BackupHour, 23))
+	s.StatusTitle = oneLine(s.StatusTitle, 60)
 	if s.EscalateMin > 0 && s.EscalateMin < 5 {
 		s.EscalateMin = 5
 	}

@@ -2,7 +2,7 @@
 
 A small network monitor for one PC. Draw the network, see what is up and what is down.
 
-Version 1.9.0. What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
+Version 1.10.0. What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
 
 ![The map with the main firewall down, using made-up test data](docs/preview.png)
 
@@ -243,6 +243,25 @@ Fanar can send the same alerts as the Windows notification to Telegram, Discord,
 - Messages hold only the alert text and the time, sent over HTTPS. `@everyone` and `@here` in a device name never ping anyone in Discord.
 - **Remove** deletes the key from this PC. To stop a key working everywhere, also delete the bot in @BotFather or the webhook in Discord.
 
+## Status page for the helpdesk
+
+In server mode, Fanar can show a read-only page that anyone on the office network can open without signing in, for example on the helpdesk's screen: `https://<server>:<port>/status.html`.
+
+- An admin turns it on in **Settings**, **Status page for the helpdesk**, and can give it a title. It is off until then; while off, the page says so and shows nothing.
+- It lists each map, with maps inside maps indented, and how many of its devices are down. **List device names under each map** adds each device's name and state.
+- It never shows addresses, reasons, notes, settings or anything else. The same office-network rule as the rest of Fanar applies: other networks can't open it.
+- It updates every 30 seconds.
+
+## Back up and restore Fanar
+
+One file holds everything Fanar keeps: maps, settings, accounts, keys, history, events, notes, ISP and SNMP history, and configuration backups. Admins make it in **Settings**, **Back up and restore Fanar**.
+
+- **Make a backup file:** choose a passphrase of at least 12 characters. Fanar stretches it with Argon2id and encrypts the file with AES-256-GCM. Keys Fanar seals with DPAPI only open on the server that sealed them, so the file holds them opened, inside the encryption; that is what lets the backup move to a new server. Keep the file and the passphrase apart. Without the passphrase nobody can open the file, including you.
+- **Restore from a file:** Fanar opens the file and checks it first: the passphrase, that nothing in it was changed, that every name stays inside the data folder, that the map passes its own checks, and in server mode that it has an admin account. If anything is wrong, nothing changes. Otherwise it waits in `restore-pending` and is finished at the next start. As a Windows service, Fanar stops by itself and Windows starts it again in about 10 seconds; otherwise restart Fanar.
+- At that start, the data as it was moves to `before-restore-<date>` in the data folder, and keys are sealed again for the account that runs Fanar. The audit log carries on; the backup's own audit log is kept beside it as `audit-from-backup.jsonl`.
+- Every backup and restore, and every refused one, goes to the audit log with who and from where. The passphrase is never written anywhere.
+- A backup can be up to 256 MB. The server's own log and the first-admin setup code are not included.
+
 ## On a phone
 
 Open Fanar's address in the phone's browser (server mode, on the office Wi-Fi or VPN). On a narrow screen:
@@ -388,6 +407,8 @@ Everything is in the `data` folder beside `fanar.exe`:
 | `backups\` | Configuration versions, encrypted |
 | `backdrops\` | Pictures under maps |
 | `incidents.json` | Notes on outages |
+| `restore-pending\` | A checked restore, finished at the next start |
+| `before-restore-<date>\` | The data as it was before a restore |
 | `snmp.json` | SNMP profiles: communities and SNMPv3 users and passwords, only if you add them |
 | `snmp-history.bin` | SNMP graphs: every poll for 2 hours, 5-minute averages for 24 hours |
 | `isp-history.bin` | ISP links: every round for 24 hours, 15-minute totals for 31 days |
@@ -524,6 +545,7 @@ Each feature has its own folder with its own tests and a short `NOTES.md`. [AGEN
 | `internal/forward` | Events and the audit log to Wazuh or any syslog server |
 | `internal/report` | The uptime report: totals, text, the PDF and the weekly schedule |
 | `internal/incident` | Notes on outages: who wrote what, and a cause |
+| `internal/snapshot` | Backup and restore of Fanar itself: one file encrypted with a passphrase |
 | `internal/backup` | Configuration backups over SSH: logins, the nightly run, encrypted versions, masking and comparing |
 | `internal/snmp` | SNMP profiles and their secrets, polling, traffic and the short history |
 | `internal/discovery` | Scan a subnet, and Draw the map for me: ping, then LLDP and CDP over SNMP |
@@ -536,7 +558,7 @@ Each feature has its own folder with its own tests and a short `NOTES.md`. [AGEN
 | `internal/service` | The Windows service: install, uninstall, run |
 | `internal/secrets` | Seals keys with Windows DPAPI |
 | `internal/tray` | Tray icon, menu and notifications on Windows |
-| `ui/` | The window: `app.js` (top bar, sections, settings), `map.js`, `panel.js` (device panel), `add.js` (add-device guide and How Fanar works), `snmp.js` (SNMP profiles, graphs, traffic on cables, Draw the map for me), `ports.js` (the ports like the front of a switch), `isp.js` (ISP links), `expiry.js` (renewals), `alerts.js` (quiet hours, escalation, email, Wazuh, Acknowledge, the uptime report), `assets.js` (asset details and CSV import), `backup.js` (configuration backups), `incidents.js` (notes on outages), `util.js` |
+| `ui/` | The window: `app.js` (top bar, sections, settings), `map.js`, `panel.js` (device panel), `add.js` (add-device guide and How Fanar works), `snmp.js` (SNMP profiles, graphs, traffic on cables, Draw the map for me), `ports.js` (the ports like the front of a switch), `isp.js` (ISP links), `expiry.js` (renewals), `alerts.js` (quiet hours, escalation, email, Wazuh, Acknowledge, the uptime report), `assets.js` (asset details and CSV import), `backup.js` (configuration backups), `incidents.js` (notes on outages), `keep.js` (the status page and backup settings), `status.html` and `status.js` (the helpdesk status page), `util.js` |
 | `tools/notescheck` | Checks that each folder's `NOTES.md` was stamped after its last code change |
 | `res/` | Icons and Windows version info. `rsrc_windows_amd64.syso` is built from `fanar.rc` |
 | `examples/` | The sample map |
@@ -548,8 +570,8 @@ Each feature has its own folder with its own tests and a short `NOTES.md`. [AGEN
 Set `Version` in `internal/core/version.go` (and in `res/fanar.rc` and `res/fanar.manifest`, then rebuild `rsrc_windows_amd64.syso`), commit, then push a matching tag:
 
 ```bash
-git tag v1.9.0
-git push origin v1.9.0
+git tag v1.10.0
+git push origin v1.10.0
 ```
 
 To rebuild `rsrc_windows_amd64.syso` with LLVM on any system:

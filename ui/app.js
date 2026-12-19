@@ -11,6 +11,7 @@ import { expiryCard } from './expiry.js'
 import { policyCards, reportDialog, ackRow, ackAll, emailBox, wazuhCard } from './alerts.js'
 import { assetsDialog } from './assets.js'
 import { backupCard } from './backup.js'
+import { statusCard, snapshotCard } from './keep.js'
 import { loadNotes, notesFor, noteRow, notesDialog } from './incidents.js'
 
 // ---------- Theme, sound, window title ----------
@@ -336,6 +337,8 @@ function settingsPage() {
     ...policyCards(card, num, ck),
     wz,
     backupCard(card, s, change),
+    statusCard(card, s, change),
+    snapshotCard(card),
     card('ISP links', `Each round, Fanar sends ${s.wanPings} pings, one after another, to the far side of every ISP link, and keeps loss, latency and jitter. A link is poor after three poor rounds in a row.`,
       h('div', { class: 'two' }, num('Round every (seconds)', 'wanEvery', 30, 600, 'Each link can have its own limits, in Edit.'), num('Pings each round', 'wanPings', 3, 20, 'More pings show loss more precisely.'))),
     card('SNMP graphs', `Fanar asks each device that has an SNMP profile for its port traffic, uptime, CPU and memory, every ${s.snmpEvery} seconds. It only reads, and never changes anything on a device.`,
