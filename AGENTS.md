@@ -25,6 +25,7 @@ Then give back whole files or exact edits, the new `Stamp:` line for each folder
 | `internal/forward` | Events and audit entries as JSON syslog lines for Wazuh | core, audit |
 | `internal/report` | Uptime report: totals from history, text, PDF, the weekly schedule | core |
 | `internal/backup` | Configuration backups over SSH: logins, nightly run, encrypted versions, masking, diff | core, secrets |
+| `internal/incident` | Notes on outages: text, cause, who and when | core |
 | `internal/snmp` | SNMP profiles and secrets, polling, traffic, graphs | core, secrets |
 | `internal/discovery` | Scan a subnet, and Draw the map for me (LLDP, CDP) | core, checks, snmp |
 | `internal/isp` | ISP links: bursts of pings, loss, latency, jitter, states, history | core |

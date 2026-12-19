@@ -269,9 +269,9 @@ button.li:hover{background:var(--paper2)}
 .f{display:block;margin-top:12px}
 .f>span:first-child,.lab{display:block;font-weight:500;margin-bottom:4px}
 .f .help,.help{color:var(--ink2);font-size:12.500px;margin-top:4px;display:block}
-input[type=text],input[type=number],select,textarea{width:100%;min-height:34px;padding:6px 9px;border:1px solid var(--line);border-radius:7px;background:var(--paper);outline:0}
+input[type=text],input[type=number],input[type=date],input[type=time],select,textarea{width:100%;min-height:34px;padding:6px 9px;border:1px solid var(--line);border-radius:7px;background:var(--paper);outline:0}
 :root[data-theme=night] :is(input,select,textarea){background-color:var(--sea)}
-:is(input[type=text],input[type=number],select,textarea):focus{border-color:var(--chart);box-shadow:0 0 0 2px color-mix(in srgb,var(--chart) 25%,transparent)}
+:is(input[type=text],input[type=number],input[type=date],input[type=time],input[type=password],select,textarea):focus{border-color:var(--chart);box-shadow:0 0 0 2px color-mix(in srgb,var(--chart) 25%,transparent)}
 textarea{resize:vertical;line-height:1.4}
 input.bad{border-color:var(--down)}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
@@ -595,3 +595,37 @@ pre.diff .add{background:#17824a26;display:block}
 pre.diff .del{background:#cf221826;display:block}
 pre.diff .gap{color:var(--ink2);display:block}
 @media (max-width:700px){.cfgsplit{grid-template-columns:1fr}.vlist{max-height:22vh}}
+
+/* ---------- 1.9.0: incident notes, phone view ---------- */
+.noteline{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px}
+.notes{display:grid;gap:8px;margin-bottom:12px;max-height:40vh;overflow:auto}
+.note{background:var(--paper2);border-radius:9px;padding:8px 10px}
+.note .nh{display:flex;align-items:center;gap:4px;font-size:12.5px}
+.note p{margin-top:4px;white-space:pre-wrap}
+.chip{margin-left:6px;padding:1px 7px;border-radius:10px;background:var(--paper);font-size:11.5px;color:var(--ink2)}
+#mappick{display:none}
+@media (max-width:760px){
+  #mappick{display:block;position:absolute;left:10px;top:10px;width:auto;max-width:calc(100% - 20px);z-index:5;font-weight:600;box-shadow:0 2px 8px #0003}
+  dialog{width:100vw;max-width:100vw;max-height:92dvh;margin:auto 0 0;border-radius:16px 16px 0 0}
+  dialog .db{padding:6px 14px 14px}
+  dialog .dh{padding:14px 12px 4px 16px}
+  dialog .df{flex-wrap:wrap}
+  body[data-view=list] #table table :is(th,td):nth-child(4),
+  body[data-view=list] #table table :is(th,td):nth-child(6),
+  body[data-view=list] #table table :is(th,td):nth-child(7),
+  body[data-view=list] #table table :is(th,td):nth-child(9),
+  body[data-view=list] #table table :is(th,td):nth-child(10),
+  body[data-view=list] #table table :is(th,td):nth-child(11){display:none}
+  #table .tb{gap:6px}
+  .now .cards{grid-template-columns:1fr}
+  #panel.has{box-shadow:0 -6px 20px #0003}
+  #panel.has::before{content:"";display:block;width:38px;height:4px;border-radius:2px;background:var(--line);margin:6px auto 0}
+  .cfgview pre{max-height:45vh}
+}
+@media (pointer:coarse){
+  .btn{min-height:40px}
+  .ib{min-width:40px;min-height:40px}
+  #nav button{min-height:52px}
+  .li{min-height:44px}
+  label.ck{min-height:36px}
+}

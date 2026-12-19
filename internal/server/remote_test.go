@@ -23,6 +23,7 @@ import (
 	"fanar/internal/expiry"
 	"fanar/internal/forward"
 	"fanar/internal/https"
+	"fanar/internal/incident"
 	"fanar/internal/isp"
 	"fanar/internal/monitor"
 	"fanar/internal/report"
@@ -72,7 +73,7 @@ func newOffice(t *testing.T) *office {
 	bak.Sync(cfg)
 	s := NewServer(Options{Engine: e, Dir: dir, Alerts: n, SNMP: p, ISP: wan, Expiry: expiry.New(filepath.Join(dir, "expiry.json")),
 		Forward: forward.New(filepath.Join(dir, "forward.json")), Report: src, Weekly: report.NewWeekly(filepath.Join(dir, "report.json"), src, n.Report),
-		Backup: bak, Server: true, Auth: a, Audit: l, Net: https.Default()})
+		Backup: bak, Incidents: incident.Open(filepath.Join(dir, "incidents.json")), Server: true, Auth: a, Audit: l, Net: https.Default()})
 	return &office{t: t, h: s.Handler(), a: a, log: l, dir: dir, alert: n}
 }
 

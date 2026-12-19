@@ -1,6 +1,6 @@
 # server
 
-Stamp: 1.8.0
+Stamp: 1.9.0
 
 The HTTP side: serves `ui/` and the JSON API the window uses, in either mode.
 
@@ -12,6 +12,7 @@ The HTTP side: serves `ui/` and the JSON API the window uses, in either mode.
 | `snmp_api.go` | Routes for SNMP profiles, graphs and Draw the map for me |
 | `monitor_api.go` | Routes for ISP links (`/api/isp...`) and renewals (`/api/expiry...`) |
 | `backup_api.go` | Configuration backups (`/api/backup...`), all admin-only; the raw download writes an audit entry |
+| `incident_api.go` | Notes on outages (`/api/incidents...`): anyone reads, operators write, the writer or an admin removes |
 | `backdrop.go` | Pictures under maps: upload (operator, decoded and encoded again) and serving |
 | `alert_api.go` | Acknowledge (`/api/ack`), the Wazuh link (`/api/forward...`) and the uptime report (`/api/report`, `/api/report.pdf`, `/api/report/send`) |
 | `access.go` | Server mode: who may call each route (`routes`), sessions, CSRF, roles, audit of changes |

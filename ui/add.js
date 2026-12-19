@@ -189,6 +189,8 @@ export function howItWorks() {
         h('li', {}, h('b', {}, 'What is sent: '), 'the alert text, and for the weekly report its PDF. Nothing else.'))),
     sec('Wazuh and syslog',
       h('p', {}, 'When you turn it on, Fanar sends one syslog line for each event, and in server mode for each audit log entry, to the server you give, over UDP or TCP port 514 unless you change it. Each line holds JSON with what happened, which device, when and why; the audit lines add who and from which address. Passwords, keys and codes are never in them. The docs/wazuh folder of Fanar\'s source has a decoder and rules for Wazuh.')),
+    sec('Notes on outages',
+      h('p', {}, 'Anyone who deals with an outage can write what happened and pick a cause, from the Alerts page or the device\'s panel. Notes show in the uptime report and can be exported. ' + (S.mode === 'server' ? 'Operators and admins write them; the writer or an admin can delete one; both go to the audit log.' : 'They are kept in incidents.json for 400 days.'))),
     sec('Maps inside maps',
       h('p', {}, 'A map can sit inside another: a region inside the country, a branch inside the region, a rack inside the branch. On the bigger map it shows as one box with the state of every device inside it, at any depth, so one red box in Egypt leads you to the region, the branch and the rack. Click a box to open it, and the names at the top to go back. A map can have a picture under it, such as a country outline or a floor plan. Fanar draws the picture again from its pixels and keeps nothing else from the file.')),
     sec('Asset details',

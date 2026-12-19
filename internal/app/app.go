@@ -19,6 +19,7 @@ import (
 	"fanar/internal/core"
 	"fanar/internal/expiry"
 	"fanar/internal/forward"
+	"fanar/internal/incident"
 	"fanar/internal/isp"
 	"fanar/internal/monitor"
 	"fanar/internal/report"
@@ -75,6 +76,7 @@ type parts struct {
 	exp    *expiry.Watch
 	bak    *backup.Manager // nil when backup.json can't be opened; bakErr says why
 	bakErr string
+	inc    *incident.Store
 	fwd    *forward.Forwarder
 	rep    *report.Weekly
 	src    report.Source
@@ -116,7 +118,8 @@ func start(st *core.Store, dir string) (*parts, string) {
 		f.bak.Sync(cfg)
 		go f.bak.Loop(f.stop)
 	}
-	f.src = report.Source{Config: f.e.Config, Totals: f.e.Totals, Events: f.e.Events, ISP: f.wan.Uptime}
+	f.inc = incident.Open(st.Path("incidents.json"))
+	f.src = report.Source{Config: f.e.Config, Totals: f.e.Totals, Events: f.e.Events, ISP: f.wan.Uptime, Notes: func(from int64) []incident.Outage { return f.inc.List("", from) }}
 	f.rep = report.NewWeekly(st.Path("report.json"), f.src, f.n.Report)
 	go f.e.Loop(f.stop)
 	go f.n.Run(f.stop)
@@ -158,7 +161,7 @@ func runPC(port int, data string, hidden bool) {
 		tray.Fatal(msg)
 	}
 	url := "http://" + host + "/"
-	s := server.NewServer(server.Options{Engine: f.e, Host: host, Dir: dir, Quit: tray.Quit, Alerts: f.n, SNMP: f.p, ISP: f.wan, Expiry: f.exp, Forward: f.fwd, Report: f.src, Weekly: f.rep, Backup: f.bak, BackupErr: f.bakErr})
+	s := server.NewServer(server.Options{Engine: f.e, Host: host, Dir: dir, Quit: tray.Quit, Alerts: f.n, SNMP: f.p, ISP: f.wan, Expiry: f.exp, Forward: f.fwd, Report: f.src, Weekly: f.rep, Backup: f.bak, BackupErr: f.bakErr, Incidents: f.inc})
 	srv := &http.Server{Handler: s.Handler(), ReadHeaderTimeout: 5 * time.Second}
 	go srv.Serve(ln)
 	if !hidden {

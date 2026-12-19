@@ -408,7 +408,19 @@ let act = null, space = false
 const nodeOf = e => e.target.closest?.('[data-id]')?.dataset.id
 const under = e => document.elementFromPoint(e.clientX, e.clientY)?.closest?.('#gn [data-id]')?.dataset.id
 
+// Two fingers on a phone or tablet: pinch to zoom, move to pan.
+const fingers = new Map()
+const spread = () => { const [a, b] = [...fingers.values()]; return { d: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, m: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] } }
 root.addEventListener('pointerdown', e => {
+  if (e.pointerType === 'touch') {
+    fingers.set(e.pointerId, [e.clientX, e.clientY])
+    if (fingers.size === 2) {
+      if (act?.moved && (act.kind === 'node' || act.kind === 'zmove' || act.kind === 'size' || act.kind === 'region')) commit({ keepPanel: true })
+      act = { kind: 'pinch', ...spread() }; root.classList.remove('pan'); go.replaceChildren()
+      return
+    }
+    if (fingers.size > 2) return
+  }
   if (e.button > 1) return
   document.activeElement?.blur?.()
   root.setPointerCapture(e.pointerId)
@@ -438,6 +450,15 @@ root.addEventListener('pointerdown', e => {
 })
 
 root.addEventListener('pointermove', e => {
+  if (fingers.has(e.pointerId)) fingers.set(e.pointerId, [e.clientX, e.clientY])
+  if (act?.kind === 'pinch') {
+    if (fingers.size < 2) return
+    const s = spread(), b = root.getBoundingClientRect(), c = cam()
+    c.x += s.m[0] - act.m[0]; c.y += s.m[1] - act.m[1]
+    zoom(s.d / act.d, s.m[0] - b.left, s.m[1] - b.top)
+    act.d = s.d; act.m = s.m
+    return
+  }
   if (!act) return
   const dx = e.clientX - act.sx, dy = e.clientY - act.sy, p = at(e)
   if (!act.moved && Math.hypot(dx, dy) < 4 && act.kind !== 'join') return
@@ -480,6 +501,8 @@ root.addEventListener('pointermove', e => {
 })
 
 root.addEventListener('pointerup', e => {
+  fingers.delete(e.pointerId)
+  if (act?.kind === 'pinch') { if (fingers.size < 2) { act = null; keepCams() } return }
   if (!act) return
   const a = act, p = at(e)
   if (a.kind === 'join') {
@@ -509,7 +532,7 @@ root.addEventListener('pointerup', e => {
     case 'box': if (a.q) { const r = rect(a.p, a.q); pickSel('dev', mapDevs().filter(d => { const [x, y] = d.pos[S.map]; return x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h }).map(d => d.id)) }
   }
 })
-root.addEventListener('pointercancel', () => stop())
+root.addEventListener('pointercancel', e => { fingers.delete(e.pointerId); if (act?.kind === 'pinch') { act = null; return } stop() })
 root.addEventListener('dblclick', e => { if (under(e) && !S.edit) S.on.edit(true) })
 root.addEventListener('wheel', e => { e.preventDefault(); const b = root.getBoundingClientRect(); zoom(Math.exp(-e.deltaY * (e.ctrlKey ? .01 : e.deltaMode ? .05 : .0016)), e.clientX - b.left, e.clientY - b.top) }, { passive: false })
 

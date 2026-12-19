@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"fanar/internal/core"
+	"fanar/internal/incident"
 )
 
 // Source is what a report reads. The app passes the engine and the ISP
@@ -19,7 +20,20 @@ type Source struct {
 	Totals func(from, to int64) map[string][3]uint64 // checks, checks while down, missed
 	Events func() []core.Event
 	ISP    func(dev, wan string, from int64) (up, loss float64)
+	Notes  func(from int64) []incident.Outage // may be nil
 }
+
+// NoteRow is an outage in the period that someone wrote notes on.
+type NoteRow struct {
+	Device string `json:"device"`
+	Start  int64  `json:"start"`
+	Cause  string `json:"cause,omitempty"`
+	Text   string `json:"text"`
+	By     string `json:"by"`
+}
+
+// CauseWords are the causes as the report says them.
+var CauseWords = map[string]string{"power": "Power", "isp": "ISP link", "hardware": "Hardware", "config": "Configuration change", "planned": "Planned work", "other": "Other"}
 
 // Row is one device.
 type Row struct {
@@ -54,17 +68,18 @@ type Link struct {
 }
 
 type Report struct {
-	From    int64   `json:"from"`
-	To      int64   `json:"to"`
-	Made    int64   `json:"made"`
-	Days    int     `json:"days"`
-	Devices int     `json:"devices"` // checked in the period
-	Up      float64 `json:"up"`
-	Outages int     `json:"outages"`
-	DownSec int64   `json:"downSec"`
-	Areas   []Area  `json:"areas"`
-	Worst   []Row   `json:"worst"`
-	Links   []Link  `json:"links"`
+	From    int64     `json:"from"`
+	To      int64     `json:"to"`
+	Made    int64     `json:"made"`
+	Days    int       `json:"days"`
+	Devices int       `json:"devices"` // checked in the period
+	Up      float64   `json:"up"`
+	Outages int       `json:"outages"`
+	DownSec int64     `json:"downSec"`
+	Areas   []Area    `json:"areas"`
+	Worst   []Row     `json:"worst"`
+	Links   []Link    `json:"links"`
+	Notes   []NoteRow `json:"notes"`
 }
 
 // Other is the area of devices that are in no area.
@@ -88,7 +103,7 @@ func pct(part, all uint64) float64 {
 func Build(src Source, from, to int64) Report {
 	cfg := src.Config()
 	tot := src.Totals(from, to)
-	r := Report{From: from, To: to, Made: time.Now().Unix(), Days: int((to - from + 3600) / 86400), Areas: []Area{}, Worst: []Row{}, Links: []Link{}}
+	r := Report{From: from, To: to, Made: time.Now().Unix(), Days: int((to - from + 3600) / 86400), Areas: []Area{}, Worst: []Row{}, Links: []Link{}, Notes: []NoteRow{}}
 
 	// Outages from the log: each one is a fall to down and, later, its end.
 	type out struct {
@@ -211,6 +226,28 @@ func Build(src Source, from, to int64) Report {
 		r.Worst = r.Worst[:15]
 	}
 	sort.SliceStable(r.Links, func(i, j int) bool { return r.Links[i].Loss > r.Links[j].Loss })
+	if src.Notes != nil {
+		for _, o := range src.Notes(from) {
+			if o.Start >= to {
+				continue
+			}
+			var parts []string
+			by := ""
+			for _, n := range o.Notes {
+				if n.Text != "" {
+					parts = append(parts, n.Text)
+				}
+				by = n.By
+			}
+			name := o.Name
+			for _, d := range cfg.Devices {
+				if d.ID == o.Dev && d.Name != "" {
+					name = d.Name
+				}
+			}
+			r.Notes = append(r.Notes, NoteRow{Device: name, Start: o.Start, Cause: o.Cause(), Text: strings.Join(parts, " / "), By: by})
+		}
+	}
 	return r
 }
 
@@ -326,6 +363,16 @@ func Text(r Report) string {
 	}
 	if len(poor) > 0 {
 		b.WriteString("\nISP links losing pings: " + strings.Join(poor[:min(5, len(poor))], ", ") + "\n")
+	}
+	if len(r.Notes) > 0 {
+		b.WriteString("\nNotes on outages:\n")
+		for _, n := range r.Notes[:min(5, len(r.Notes))] {
+			b.WriteString("- " + n.Device + ", " + time.Unix(n.Start, 0).Format("2 Jan 15:04"))
+			if n.Cause != "" {
+				b.WriteString(", " + CauseWords[n.Cause])
+			}
+			b.WriteString(": " + core.CutRunes(strings.ReplaceAll(n.Text, "\n", " "), 160) + "\n")
+		}
 	}
 	b.WriteString("\nMaintenance time is not counted as downtime. The PDF has every area and device.")
 	return b.String()

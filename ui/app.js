@@ -11,6 +11,7 @@ import { expiryCard } from './expiry.js'
 import { policyCards, reportDialog, ackRow, ackAll, emailBox, wazuhCard } from './alerts.js'
 import { assetsDialog } from './assets.js'
 import { backupCard } from './backup.js'
+import { loadNotes, notesFor, noteRow, notesDialog } from './incidents.js'
 
 // ---------- Theme, sound, window title ----------
 
@@ -74,6 +75,11 @@ function bar() {
       tabs.push(tab(m, m.id === top && path.length === 1))
       if (m.id === top && path.length > 1) for (const p of path.slice(1)) tabs.push(h('span', { class: 'sepr', 'aria-hidden': 'true' }, '›'), tab(p, p.id === S.map, true))
     }
+    // On a phone the tabs don't fit: one list of every map, inside maps indented.
+    const tree = [], walk = (id, depth) => { for (const m of S.cfg.maps.filter(m => (m.parent || '') === id)) { tree.push([m, depth]); if (depth < 6) walk(m.id, depth + 1) } }
+    walk('', 0)
+    $('#mappick').replaceChildren(...tree.map(([m, depth]) => h('option', { value: m.id, selected: m.id === S.map }, '\u2003'.repeat(depth) + m.name + (devsWithin(m.id).some(d => stat(d) === 'down') ? '  (down)' : ''))))
+    $('#mappick').onchange = e => S.on.openMap(e.target.value)
     $('#tabs').replaceChildren(...tabs,
       S.edit || S.cfg.maps.length > 1 ? ib('plus', 'Add another map', () => { const m = { id: uid(), name: 'New map' }; S.sel = { kind: '', ids: new Set() }; change(c => { c.maps.push(m); S.map = m.id }); S.on.edit(true); view('map') }) : '')
   }
@@ -161,13 +167,14 @@ async function logView() {
   for (const e of list.slice(0, 1500)) {
     const d = dayName(e.t)
     if (d !== day) rows.push(h('tr', { class: 'day' }, h('td', { colspan: 4 }, day = d)))
-    const [s, what, why] = say(e), x = !e.n && dev(e.dev)
+    const [s, what, said] = say(e), x = !e.n && dev(e.dev), nn = e.kind === 'dev' && e.to === 'down' && notesFor(e.dev, e.t), why = nn ? `${said} · ${many(nn.notes.length, 'note')}` : said
     rows.push(h('tr', { class: x ? 'go' : '', onclick: x ? () => pickSel('dev', [x.id]) : null }, h('td', { class: 'dim' }, clock(e.t, true)), h('td', {}, h('span', { class: 'st' }, dot(s), h('span', { dir: 'auto' }, what))), h('td', { class: 'dim' }, x ? x.addr : ''), h('td', { class: 'w' }, why)))
   }
   if (!renew || renewAt < now() - 60) { renew = await expiryCard(); renewAt = now() }
+  await loadNotes()
   if (S.view !== 'log') return
   el.replaceChildren(attention(), renew, h('div', { class: 'tb' }, h('h2', {}, 'Everything that changed'), h('div', { class: 'seg' }, [[false, 'Everything'], [true, 'Outages only']].map(([v, t]) => h('button', { type: 'button', 'aria-pressed': String(outages === v), onclick: () => { outages = v; logView() } }, t))), h('span', { class: 'sp' }),
-    btn('Uptime report', () => reportDialog(), '', 'graph'), allEvents.length ? btn('Export CSV', () => download(`fanar-log-${stamp()}.csv`, csv([['Time', 'Device', 'Address', 'From', 'To', 'Reason', 'Seconds in previous state'], ...allEvents.filter(e => !outages || e.to === 'down' || e.from === 'down').map(e => { const d = dev(e.dev); return e.kind === 'dev' ? [iso(e.t), d ? title(d) : e.name, d?.addr || '', STATUS[e.from]?.[0] || '', STATUS[e.to]?.[0] || '', e.reason || '', e.dur || ''] : [iso(e.t), say(e)[1], '', '', '', say(e)[2], e.dur || ''] })]))) : ''),
+    btn('Uptime report', () => reportDialog(), '', 'graph'), btn('Outage notes', notesDialog, '', 'pencil'), allEvents.length ? btn('Export CSV', () => download(`fanar-log-${stamp()}.csv`, csv([['Time', 'Device', 'Address', 'From', 'To', 'Reason', 'Seconds in previous state'], ...allEvents.filter(e => !outages || e.to === 'down' || e.from === 'down').map(e => { const d = dev(e.dev); return e.kind === 'dev' ? [iso(e.t), d ? title(d) : e.name, d?.addr || '', STATUS[e.from]?.[0] || '', STATUS[e.to]?.[0] || '', e.reason || '', e.dur || ''] : [iso(e.t), say(e)[1], '', '', '', say(e)[2], e.dur || ''] })]))) : ''),
     rows.length ? h('table', {}, h('tbody', {}, rows)) : h('div', { class: 'none' }, q || outages ? 'Nothing matches.' : 'Nothing has happened yet. Every change of state is listed here.'))
   el.scrollTop = keep
 }
@@ -184,7 +191,7 @@ function attention() {
     h('div', { class: 'cards' }, list.slice(0, 30).map(d => {
       const s = stat(d), l = S.live.get(d.id) || {}
       return h('div', { class: 'card s-' + s }, h('div', { class: 'ct' }, dot(s), h('b', { dir: 'auto' }, title(d)), h('span', { class: 't' }, l.since ? span(now() - l.since) : '')),
-        h('p', { class: 'dim' }, [d.addr, kindName(d.type)].filter(Boolean).join(' · ')), h('p', {}, explain(d)), ackRow(d),
+        h('p', { class: 'dim' }, [d.addr, kindName(d.type)].filter(Boolean).join(' · ')), h('p', {}, explain(d)), ackRow(d), noteRow(d, logView),
         h('div', { class: 'row' }, btn('Show on map', () => { view('map'); goTo(d.id) }), monitored(d) && !d.paused ? btn('Check now', () => api('POST', 'check', { ids: [d.id] }).then(() => toast('Checking ' + title(d)))) : ''))
     })),
     cut ? h('p', { class: 'dim', style: 'margin-top:10px' }, `${many(cut, 'more device')} cannot be reached because something upstream of them is down. They get no alerts of their own. `, h('button', { class: 'lk', type: 'button', onclick: () => { S.filter = 'unreach'; view('list') } }, 'List them')) : '')
@@ -551,6 +558,8 @@ try {
   } else {
     await load()
     zoomBar(); all(); listen()
+    // A phone opens on what needs attention; the map is one tap away.
+    if (matchMedia('(max-width:760px)').matches && !location.hash) view('log')
   }
 } catch (e) {
   console.error(e)

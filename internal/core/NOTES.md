@@ -1,6 +1,6 @@
 # core
 
-Stamp: 1.8.0
+Stamp: 1.9.0
 
 The shared base. Every other folder may import it; it imports none of them.
 

@@ -114,7 +114,7 @@ func serve(data string, stop <-chan struct{}) error {
 		os.Remove(codeFile)
 	}
 
-	s := server.NewServer(server.Options{Engine: f.e, Dir: data, Alerts: f.n, SNMP: f.p, ISP: f.wan, Expiry: f.exp, Forward: f.fwd, Report: f.src, Weekly: f.rep, Backup: f.bak, BackupErr: f.bakErr, Server: true, Auth: a, Audit: al, Net: conf})
+	s := server.NewServer(server.Options{Engine: f.e, Dir: data, Alerts: f.n, SNMP: f.p, ISP: f.wan, Expiry: f.exp, Forward: f.fwd, Report: f.src, Weekly: f.rep, Backup: f.bak, BackupErr: f.bakErr, Incidents: f.inc, Server: true, Auth: a, Audit: al, Net: conf})
 	ln, err := net.Listen("tcp", conf.Addr)
 	if err != nil {
 		return fmt.Errorf("Fanar could not listen on %s: %w. Change addr in %s", conf.Addr, err, st.Path("server.json"))

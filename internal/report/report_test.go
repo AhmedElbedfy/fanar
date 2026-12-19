@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"fanar/internal/core"
+	"fanar/internal/incident"
 )
 
 func source(t *testing.T, now time.Time) (Source, int64, int64) {
@@ -147,5 +148,26 @@ func TestWeeklyOnce(t *testing.T) {
 	}
 	if PctText(99.999) != "99.99%" || PctText(100) != "100%" || PctText(-1) != "no data" || PctText(98.5) != "98.5%" {
 		t.Error("PctText")
+	}
+}
+
+func TestNotesInReport(t *testing.T) {
+	now := time.Date(2026, 12, 20, 9, 0, 0, 0, time.Local)
+	src, from, to := source(t, now)
+	src.Notes = func(f int64) []incident.Outage {
+		return []incident.Outage{
+			{Dev: "fw", Start: from + 30*3600, Name: "old name", Notes: []incident.Note{{By: "mona", Text: "Power cut at the mall", Cause: "power"}, {By: "sameh", Text: "UPS replaced"}}},
+			{Dev: "srv", Start: to + 10, Notes: []incident.Note{{By: "x", Text: "after the period"}}},
+		}
+	}
+	r := Build(src, from, to)
+	if len(r.Notes) != 1 || r.Notes[0].Device != "Branch 7 FW" || r.Notes[0].Cause != "power" || r.Notes[0].Text != "Power cut at the mall / UPS replaced" || r.Notes[0].By != "sameh" {
+		t.Fatalf("notes: %+v", r.Notes)
+	}
+	if txt := Text(r); !strings.Contains(txt, "Notes on outages:") || !strings.Contains(txt, "Power: Power cut at the mall") {
+		t.Errorf("text:\n%s", txt)
+	}
+	if p := string(PDF(r)); !strings.Contains(p, "Notes on outages") || !strings.Contains(p, "UPS replaced") {
+		t.Error("the PDF has no notes")
 	}
 }

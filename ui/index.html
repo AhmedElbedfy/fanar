@@ -2,7 +2,11 @@
 <html lang="en" data-theme="night">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0c1c2a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.json">
 <title>Fanar</title>
 <link id="favicon" rel="icon" type="image/svg+xml" href="icon.svg">
 <link rel="stylesheet" href="style.css">
@@ -34,6 +38,7 @@
     <aside id="tools" aria-label="Drawing tools" hidden></aside>
     <div id="empty" hidden></div>
     <div id="zoom"></div>
+    <select id="mappick" aria-label="Map"></select>
     <div id="hint" hidden></div>
   </section>
   <section id="table" hidden></section>
