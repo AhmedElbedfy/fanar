@@ -4,6 +4,7 @@ import { reveal, flash, tidy, join, draw } from './map.js'
 import { snmpPanel, snmpPick, discover, profName } from './snmp.js'
 import { ispPanel, ispForm } from './isp.js'
 import { expiryPanel, datesForm } from './expiry.js'
+import { ackRow } from './alerts.js'
 
 const el = $('#panel')
 let range = '24h', hist = null, histFor = ''
@@ -129,6 +130,8 @@ export function say(e) {
   }
   const name = e.n ? many(e.n, 'device') : (dev(e.dev) && title(dev(e.dev))) || e.name || 'Deleted device'
   if (e.kind === 'stilldown') return ['down', name, 'Still down after maintenance ended']
+  if (e.kind === 'ack') return ['down', name, `Acknowledged by ${e.by || 'someone'}`]
+  if (e.kind === 'escalate') return ['down', name, `Escalated: still down after ${span(e.dur)} and nobody acknowledged it`]
   if (e.kind === 'wan') {
     const r = e.to === 'ok' ? ['up', `${name} ${e.what}`, 'ISP link good again'] : [e.to === 'down' ? 'down' : 'warn', `${name} ${e.what}`, (e.to === 'down' ? 'ISP link not answering' : 'ISP link poor') + (e.reason ? ': ' + e.reason : '')]
     if (e.maint) r[2] += ' (maintenance, no alert)'
@@ -166,7 +169,7 @@ function details() {
   box.replaceChildren(h('div', { class: 'sec' },
     h('div', { class: 'head' }, h('div', {}, h('h2', { dir: 'auto' }, title(d)), h('p', { class: 'dim' }, kindName(d.type), d.addr ? [', ', h('button', { class: 'lk', type: 'button', title: 'Copy', onclick: () => navigator.clipboard.writeText(d.addr).then(() => toast('Copied ' + d.addr)) }, d.addr)] : '')), h('span', { class: 'x' }, ib('x', 'Close', () => pickSel('', [])))),
     stateLine(d),
-    h('p', { class: 'why' }, explain(d)),
+    h('p', { class: 'why' }, explain(d)), ackRow(d),
     h('div', { class: 'row', style: 'margin-top:13px' }, btn('Edit', () => S.on.edit(true), '', 'pencil'),
       monitored(d) && !d.paused && btn('Check now', () => api('POST', 'check', { ids: [d.id] }).then(() => toast('Checking ' + title(d)))),
       web && h('a', { class: 'btn', href: web, target: '_blank', rel: 'noreferrer' }, 'Open page')),

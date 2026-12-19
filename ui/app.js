@@ -8,6 +8,7 @@ import { rates } from './map.js'
 import { session, signIn, firstSteps, accountCards, signOut } from './account.js'
 import { ispView } from './isp.js'
 import { expiryCard } from './expiry.js'
+import { policyCards, reportDialog, ackRow, ackAll, emailBox, wazuhCard } from './alerts.js'
 
 // ---------- Theme, sound, window title ----------
 
@@ -155,7 +156,7 @@ async function logView() {
   if (!renew || renewAt < now() - 60) { renew = await expiryCard(); renewAt = now() }
   if (S.view !== 'log') return
   el.replaceChildren(attention(), renew, h('div', { class: 'tb' }, h('h2', {}, 'Everything that changed'), h('div', { class: 'seg' }, [[false, 'Everything'], [true, 'Outages only']].map(([v, t]) => h('button', { type: 'button', 'aria-pressed': String(outages === v), onclick: () => { outages = v; logView() } }, t))), h('span', { class: 'sp' }),
-    allEvents.length ? btn('Export CSV', () => download(`fanar-log-${stamp()}.csv`, csv([['Time', 'Device', 'Address', 'From', 'To', 'Reason', 'Seconds in previous state'], ...allEvents.filter(e => !outages || e.to === 'down' || e.from === 'down').map(e => { const d = dev(e.dev); return e.kind === 'dev' ? [iso(e.t), d ? title(d) : e.name, d?.addr || '', STATUS[e.from]?.[0] || '', STATUS[e.to]?.[0] || '', e.reason || '', e.dur || ''] : [iso(e.t), say(e)[1], '', '', '', say(e)[2], e.dur || ''] })]))) : ''),
+    btn('Uptime report', () => reportDialog(), '', 'graph'), allEvents.length ? btn('Export CSV', () => download(`fanar-log-${stamp()}.csv`, csv([['Time', 'Device', 'Address', 'From', 'To', 'Reason', 'Seconds in previous state'], ...allEvents.filter(e => !outages || e.to === 'down' || e.from === 'down').map(e => { const d = dev(e.dev); return e.kind === 'dev' ? [iso(e.t), d ? title(d) : e.name, d?.addr || '', STATUS[e.from]?.[0] || '', STATUS[e.to]?.[0] || '', e.reason || '', e.dur || ''] : [iso(e.t), say(e)[1], '', '', '', say(e)[2], e.dur || ''] })]))) : ''),
     rows.length ? h('table', {}, h('tbody', {}, rows)) : h('div', { class: 'none' }, q || outages ? 'Nothing matches.' : 'Nothing has happened yet. Every change of state is listed here.'))
   el.scrollTop = keep
 }
@@ -165,14 +166,14 @@ function attention() {
   const list = S.cfg.devices.filter(d => ['down', 'warn'].includes(stat(d)) || S.live.get(d.id)?.flap).sort((a, b) => STATUS[stat(a)][1] - STATUS[stat(b)][1] || (S.live.get(b.id)?.since || 0) - (S.live.get(a.id)?.since || 0))
   const cut = S.cfg.devices.filter(d => stat(d) === 'unreach').length, st = S.cfg.settings
   const how = h('p', { class: 'dim' }, 'Fanar alerts you when a device goes down and when it comes back',
-    st.popups || st.sound || S.alerts?.telegram?.on || S.alerts?.discord?.on ? ` (${[st.popups && 'a Windows notification', st.sound && 'a sound', S.alerts?.telegram?.on && 'Telegram', S.alerts?.discord?.on && 'Discord'].filter(Boolean).join(', ').replace(/, ([^,]*)$/, ' and $1')}). ` : '. Notifications and sound are off. ',
+    st.popups || st.sound || S.alerts?.telegram?.on || S.alerts?.discord?.on || S.alerts?.email?.on ? ` (${[st.popups && 'a Windows notification', st.sound && 'a sound', S.alerts?.telegram?.on && 'Telegram', S.alerts?.discord?.on && 'Discord', S.alerts?.email?.on && 'email'].filter(Boolean).join(', ').replace(/, ([^,]*)$/, ' and $1')}). ` : '. Notifications and sound are off. ',
     h('button', { class: 'lk', type: 'button', onclick: () => view('settings') }, 'Change this in Settings'), '.')
   if (!list.length && !cut && !S.blind) return h('div', { class: 'now ok' }, h('h2', {}, 'Nothing needs attention'), h('p', {}, headline() + '.'), how)
-  return h('div', { class: 'now' }, h('h2', {}, `Needs attention: ${headline()}`), how,
+  return h('div', { class: 'now' }, h('div', { class: 'tb' }, h('h2', {}, `Needs attention: ${headline()}`), h('span', { class: 'sp' }), ackAll(list)), how,
     h('div', { class: 'cards' }, list.slice(0, 30).map(d => {
       const s = stat(d), l = S.live.get(d.id) || {}
       return h('div', { class: 'card s-' + s }, h('div', { class: 'ct' }, dot(s), h('b', { dir: 'auto' }, title(d)), h('span', { class: 't' }, l.since ? span(now() - l.since) : '')),
-        h('p', { class: 'dim' }, [d.addr, kindName(d.type)].filter(Boolean).join(' · ')), h('p', {}, explain(d)),
+        h('p', { class: 'dim' }, [d.addr, kindName(d.type)].filter(Boolean).join(' · ')), h('p', {}, explain(d)), ackRow(d),
         h('div', { class: 'row' }, btn('Show on map', () => { view('map'); goTo(d.id) }), monitored(d) && !d.paused ? btn('Check now', () => api('POST', 'check', { ids: [d.id] }).then(() => toast('Checking ' + title(d)))) : ''))
     })),
     cut ? h('p', { class: 'dim', style: 'margin-top:10px' }, `${many(cut, 'more device')} cannot be reached because something upstream of them is down. They get no alerts of their own. `, h('button', { class: 'lk', type: 'button', onclick: () => { S.filter = 'unreach'; view('list') } }, 'List them')) : '')
@@ -292,13 +293,15 @@ function settingsPage() {
   const card = (name, lead, ...kids) => h('section', { class: 'card' }, h('h3', {}, name), lead && h('p', { class: 'dim' }, lead), ...kids)
   const server = S.mode === 'server', admin = !server || S.me?.role === 'admin'
   const about = server
-    ? `Fanar ${S.version}, server mode. It is served over HTTPS to the office network only, and everyone signs in. Passwords are hashed with Argon2id, and the keys it keeps (SNMP profiles, the Telegram bot token, the Discord webhook) are sealed with Windows DPAPI. Fanar never signs in to a device and never changes one.`
-    : `Fanar ${S.version}. The window is served on this PC only, so other PCs cannot open it. Fanar never signs in to a device and never changes one. The only keys it keeps are the SNMP profiles, a Telegram bot token and a Discord webhook, if you add them.`
+    ? `Fanar ${S.version}, server mode. It is served over HTTPS to the office network only, and everyone signs in. Passwords are hashed with Argon2id, and the keys it keeps (SNMP profiles, the Telegram bot token, the Discord webhook, the email password or client secret) are sealed with Windows DPAPI. Fanar never signs in to a device and never changes one.`
+    : `Fanar ${S.version}. The window is served on this PC only, so other PCs cannot open it. Fanar never signs in to a device and never changes one. The only keys it keeps are the SNMP profiles, a Telegram bot token, a Discord webhook and an email password or client secret, if you add them, sealed with Windows DPAPI.`
   const appearance = card('Appearance', 'Auto follows the Windows setting for light or dark apps.',
     h('div', { class: 'seg', role: 'group', 'aria-label': 'Colours', style: 'margin-top:10px' }, [['auto', 'Auto'], ['day', 'Light'], ['night', 'Dark']].map(([v, t]) => h('button', { type: 'button', 'aria-pressed': String(theme === v), onclick: () => { setTheme(v); bar(); settingsPage() } }, t))))
   const how = card('How Fanar works', 'What it checks, how often, what the colours mean, and what it never does.',
     h('div', { class: 'row', style: 'margin-top:10px' }, btn('Read how it works', howItWorks, '', 'help')))
   const aboutCard = card('About', about, server ? '' : h('div', { class: 'row', style: 'margin-top:10px' }, btn('Quit and stop monitoring', async () => { if (saving()) await new Promise(r => setTimeout(r, 800)); await api('POST', 'quit').catch(() => {}) }, 'warnout')))
+  const wz = h('div')
+  if (admin) wazuhCard(card).then(b => wz.replaceWith(b))
   if (!admin) {
     el.replaceChildren(h('div', { class: 'page' }, ...accountCards(card), appearance, how, aboutCard))
     el.scrollTop = keep
@@ -309,9 +312,11 @@ function settingsPage() {
     card('Checks', `Right now Fanar checks each device every ${s.interval} seconds and calls it down after ${many(s.fails, 'missed check')} in a row.`,
       h('div', { class: 'two' }, num('Check every (seconds)', 'interval', 5, 3600, 'A device can have its own value.'), num('Down after (missed checks)', 'fails', 1, 10, 'After one miss, Fanar checks again every 3 seconds to be sure.'),
         num('Wait for an answer (ms)', 'timeout', 200, 10000, 'Raise it for satellite or 4G links.'), num('Slow above (ms)', 'slowMs', 1, 10000, 'Three slow checks in a row show a warning.'))),
-    card('Alerts', 'When a device goes down or comes back. A device that keeps going down and up alerts once, then waits until it is steady. Devices in maintenance send no alerts.',
+    card('Alerts', 'When a device goes down or comes back. A device that keeps going down and up alerts once, then waits until it is steady. Devices in maintenance send no alerts. Quiet hours and escalation are in the next card.',
       server ? '' : ck('Show a Windows notification', 'popups'), ck('Play a sound in this window', 'sound'),
       h('div', { class: 'two', style: 'margin-top:8px' }, num('Warn before renewals (days)', 'warnDays', 1, 180, 'Certificates, licenses and dates. Again 7 days ahead, and when expired.')), ...remoteAlerts()),
+    ...policyCards(card, num, ck),
+    wz,
     card('ISP links', `Each round, Fanar sends ${s.wanPings} pings, one after another, to the far side of every ISP link, and keeps loss, latency and jitter. A link is poor after three poor rounds in a row.`,
       h('div', { class: 'two' }, num('Round every (seconds)', 'wanEvery', 30, 600, 'Each link can have its own limits, in Edit.'), num('Pings each round', 'wanPings', 3, 20, 'More pings show loss more precisely.'))),
     card('SNMP graphs', `Fanar asks each device that has an SNMP profile for its port traffic, uptime, CPU and memory, every ${s.snmpEvery} seconds. It only reads, and never changes anything on a device.`,
@@ -367,7 +372,7 @@ function remoteAlerts() {
       d.hookSet ? btn('Send test alert', () => test('discord', 'Discord')) : '', d.hookSet ? btn('Remove', () => forget('discord', 'Discord', 'webhook'), 'warnout') : ''),
     last(d.last))
 
-  return [tg, dc, h('p', { class: 'dim small', style: 'margin-top:12px' }, 'These get the same alerts as the Windows notification, even when notifications are off. The token and the webhook are kept in alerts.json in Fanar\'s folder, never in the map file or its backups, and this window only shows their last four characters. ',
+  return [tg, dc, emailBox(a, { save, test, forget, last, secret }), h('p', { class: 'dim small', style: 'margin-top:12px' }, 'These get the same alerts as the Windows notification, even when notifications are off. The token, the webhook and the email password or secret are kept in alerts.json in Fanar\'s folder, sealed, never in the map file or its backups, and this window only shows the last four characters of the token and the webhook, and never the password. ',
     h('button', { class: 'lk', type: 'button', onclick: howItWorks }, 'How this works'), '.')]
 }
 
@@ -420,7 +425,7 @@ function listen() {
       allEvents?.push(...p.events)
       // A device that keeps going down and up chimes once, when it starts.
       const quiet = e => e.maint || (e.kind === 'dev' && S.live.get(e.dev)?.flap)
-      if (p.events.some(e => (e.to === 'down' && !quiet(e)) || e.kind === 'stilldown' || e.kind === 'blind' || e.kind === 'flap' || (e.kind === 'steady' && e.to === 'down') || (e.kind === 'wan' && e.to === 'poor' && !e.maint))) chime(true)
+      if (p.events.some(e => (e.to === 'down' && !quiet(e)) || e.kind === 'stilldown' || e.kind === 'escalate' || e.kind === 'blind' || e.kind === 'flap' || (e.kind === 'steady' && e.to === 'down') || (e.kind === 'wan' && e.to === 'poor' && !e.maint))) chime(true)
       else if (p.events.some(e => (e.from === 'down' && !quiet(e)) || e.kind === 'sight' || (e.kind === 'steady' && e.to !== 'down'))) chime(false)
     }
     const moved = was !== S.blind || ids.some(i => i.moved) || !!p.events

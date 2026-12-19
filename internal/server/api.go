@@ -15,9 +15,11 @@ import (
 	"fanar/internal/core"
 	"fanar/internal/discovery"
 	"fanar/internal/expiry"
+	"fanar/internal/forward"
 	"fanar/internal/https"
 	"fanar/internal/isp"
 	"fanar/internal/monitor"
+	"fanar/internal/report"
 	"fanar/internal/snmp"
 	"fanar/ui"
 )
@@ -37,6 +39,9 @@ type Server struct {
 	net   https.Config
 	wan   *isp.Checker
 	exp   *expiry.Watch
+	fwd   *forward.Forwarder
+	rep   report.Source
+	week  *report.Weekly
 }
 
 // The two modes. PC mode is one person on this PC with no sign-in. Server
@@ -48,14 +53,17 @@ const (
 
 // Options are what the server needs from the rest of the app.
 type Options struct {
-	Engine *monitor.Engine
-	Host   string // 127.0.0.1:port, the only host name the window may use
-	Dir    string // data folder, shown in settings
-	Quit   func() // stops the app
-	Alerts *alerts.Notifier
-	SNMP   *snmp.Poller
-	ISP    *isp.Checker  // ISP link checks
-	Expiry *expiry.Watch // certificates, licenses and renewal dates
+	Engine  *monitor.Engine
+	Host    string // 127.0.0.1:port, the only host name the window may use
+	Dir     string // data folder, shown in settings
+	Quit    func() // stops the app
+	Alerts  *alerts.Notifier
+	SNMP    *snmp.Poller
+	ISP     *isp.Checker       // ISP link checks
+	Expiry  *expiry.Watch      // certificates, licenses and renewal dates
+	Forward *forward.Forwarder // the Wazuh link
+	Report  report.Source      // what the uptime report reads
+	Weekly  *report.Weekly     // sends the report
 
 	// Server mode only.
 	Server bool         // true for server mode
@@ -65,7 +73,7 @@ type Options struct {
 }
 
 func NewServer(o Options) *Server {
-	s := &Server{e: o.Engine, host: o.Host, dir: o.Dir, quit: o.Quit, n: o.Alerts, p: o.SNMP, wan: o.ISP, exp: o.Expiry, mode: PC}
+	s := &Server{e: o.Engine, host: o.Host, dir: o.Dir, quit: o.Quit, n: o.Alerts, p: o.SNMP, wan: o.ISP, exp: o.Expiry, fwd: o.Forward, rep: o.Report, week: o.Weekly, mode: PC}
 	if o.Server {
 		s.mode, s.auth, s.audit, s.net = Remote, o.Auth, o.Audit, o.Net
 	}
@@ -121,6 +129,7 @@ func (s *Server) Handler() http.Handler {
 	})
 	s.snmpRoutes(mux)
 	s.monitorRoutes(mux)
+	s.alertRoutes(mux)
 	mux.HandleFunc("POST /api/quit", func(w http.ResponseWriter, r *http.Request) {
 		if s.mode == Remote { // the service is stopped from Windows, not the window
 			fail(w, 403, "Fanar runs as a Windows service here. Stop it from Services on the server.")

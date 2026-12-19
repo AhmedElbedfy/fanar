@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"reflect"
 	"runtime"
 	"strings"
 	"sync"
@@ -84,7 +85,7 @@ func TestAlertFileIsPrivate(t *testing.T) {
 	}
 	// A restart reads the keys back.
 	m := NewNotifier(n.path)
-	if m.conf != n.conf {
+	if !reflect.DeepEqual(m.conf, n.conf) {
 		t.Errorf("reloaded %+v, want %+v", m.conf, n.conf)
 	}
 	// Removing both deletes the file.
@@ -317,7 +318,7 @@ func TestAlertsQueueAndArrive(t *testing.T) {
 func TestKeysAreSealedInTheFile(t *testing.T) {
 	c := AlertConf{}
 	c.Telegram.Token, c.Discord.Webhook = fakeToken, fakeHook
-	if got := opened(sealed(c)); got != c {
+	if got := opened(sealed(c)); !reflect.DeepEqual(got, c) {
 		t.Errorf("round trip gave %+v", got)
 	}
 	if s := sealed(c); secrets.Available() && (s.Telegram.Token == fakeToken || !secrets.Sealed(s.Discord.Webhook)) {

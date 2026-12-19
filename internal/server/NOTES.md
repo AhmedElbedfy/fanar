@@ -1,6 +1,6 @@
 # server
 
-Stamp: 1.6.0
+Stamp: 1.7.0
 
 The HTTP side: serves `ui/` and the JSON API the window uses, in either mode.
 
@@ -11,12 +11,13 @@ The HTTP side: serves `ui/` and the JSON API the window uses, in either mode.
 | `api.go` | `NewServer(Options)`, routes, the guard, state, live stream (SSE), history, saving the map, subnet scan |
 | `snmp_api.go` | Routes for SNMP profiles, graphs and Draw the map for me |
 | `monitor_api.go` | Routes for ISP links (`/api/isp...`) and renewals (`/api/expiry...`) |
+| `alert_api.go` | Acknowledge (`/api/ack`), the Wazuh link (`/api/forward...`) and the uptime report (`/api/report`, `/api/report.pdf`, `/api/report/send`) |
 | `access.go` | Server mode: who may call each route (`routes`), sessions, CSRF, roles, audit of changes |
 | `account.go` | Server mode: sign-in, first admin, your password and two-step login, people, security, audit log |
 
 ## Interface
 
-- `NewServer(Options{Engine, Host, Dir, Quit, Alerts, SNMP, ISP, Expiry})` for PC mode. `ISP` and `Expiry` may be nil in tests.
+- `NewServer(Options{Engine, Host, Dir, Quit, Alerts, SNMP, ISP, Expiry, Forward, Report, Weekly})` for PC mode. `ISP`, `Expiry`, `Forward` and `Weekly` may be nil in tests.
 - `putConfig` passes a saved map to the SNMP poller, the ISP checker and the expiry watch.
 - Add `Server: true, Auth, Audit, Net` for server mode. Then `Handler()`.
 
@@ -29,7 +30,7 @@ PC mode:
 Server mode:
 - Only the networks in `server.json` may connect; the Host must be in its `hosts` list when one is set.
 - HTTPS only, HSTS, and `X-Frame-Options: DENY`.
-- Every route not listed in `routes` in `access.go` is admin-only, so a new route is closed until someone opens it on purpose. Listed routes name the lowest role: viewer (look, Check now) or operator (`PUT /api/config`, the map and maintenance).
+- Every route not listed in `routes` in `access.go` is admin-only, so a new route is closed until someone opens it on purpose. Listed routes name the lowest role: viewer (look, Check now, the uptime report) or operator (`PUT /api/config`, the map and maintenance, Acknowledge). The Wazuh link, email and sending a report are admin-only.
 - `putConfig` refuses a non-admin save that changes `Settings`, so operators edit the map but not the check settings.
 - Changes need the session's `X-CSRF-Token`. The cookie is `__Host-fanar`: HttpOnly, Secure, SameSite=Strict.
 - An account that must change its password or set up two-step login can only do that (`firstSteps`).

@@ -16,4 +16,5 @@ regexes = [
   '''a brand new password''',
   '''wrong password''',
   '''SETUP-CODE-1234''',
+  '''TEST-wrong-secret-0000''', # an earlier commit of the email test
 ]

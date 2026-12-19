@@ -1,6 +1,6 @@
 # monitor
 
-Stamp: 1.6.0
+Stamp: 1.7.0
 
 The engine. It decides when each device is checked, what state it is in, and when to alert.
 
@@ -14,7 +14,7 @@ The engine. It decides when each device is checked, what state it is in, and whe
 
 ## Interface
 
-`NewEngine`, `SetConfig`, `Settings`, `Loop`, `CheckNow`, `OnRemote`, `Report` (events and alerts from `isp` and `expiry`), `Quiet`, `InMaint`, `Watch` (tray), `Restore`, `Note`, `MarshalState`, `Events`, `Subscribe`, `AllStats`, `History`, `ApplyConfig`, `SaveHistory`, `LoadHistory`.
+`NewEngine`, `SetConfig`, `Settings`, `Config`, `Loop`, `CheckNow`, `OnRemote`, `OnEscalate`, `OnEvent`, `Ack`, `Totals`, `Report` (events and alerts from `isp` and `expiry`), `Quiet`, `InMaint`, `Watch` (tray), `Restore`, `Note`, `MarshalState`, `Events`, `Subscribe`, `AllStats`, `History`, `ApplyConfig`, `SaveHistory`, `LoadHistory`.
 
 ## The rules, in short
 
@@ -25,9 +25,13 @@ The engine. It decides when each device is checked, what state it is in, and whe
 - Maintenance keeps checking and logging but sends no alerts and counts no downtime.
 - `Report` takes `wan` and `expiry` events from other features: logged like any event, alerted with the device alerts (one message for what arrives together), never during the device's maintenance. `alertText` words them.
 
+- Quiet hours hold remote alerts (the tray popup still shows) and send one summary when they end, unless `QuietBreak` or more devices go down in one batch.
+- An outage nobody acknowledged escalates once after `EscalateMin`, through `OnEscalate`. Time in quiet hours, maintenance or flapping doesn't count; the timer starts again when quiet hours end. `Ack` stops it and logs an `ack` event.
+- With `GroupAreas`, `alertText` folds devices of the same area that went down together into one line.
+
 ## How to change it
 
-- Add a rule in `judge` or `set`, then a test in `engine_test.go`, `flap_test.go` or `maint_test.go`. Those run a simulated network with its own clock (`newWorld`), so days take a second.
+- Add a rule in `judge` or `set`, then a test in `engine_test.go`, `flap_test.go`, `maint_test.go` or `policy_test.go`. Those run a simulated network with its own clock (`newWorld`), so days take a second.
 - A new question from the window: add a method in `engine_view.go` that locks, copies and returns. Never hand out `e.devs` or `e.cfg` without the lock.
 
 ## Gotchas

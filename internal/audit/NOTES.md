@@ -1,6 +1,6 @@
 # audit
 
-Stamp: 1.5.0
+Stamp: 1.7.0
 
 Who did what, in server mode: sign-ins, failures, locks, account changes and every settings change.
 
@@ -12,7 +12,7 @@ Who did what, in server mode: sign-ins, failures, locks, account changes and eve
 
 ## Interface
 
-- `Open(path, syslogAddr)`, `Add(Entry)`, `Recent()`, `Close()`. A nil `*Log` does nothing, so PC mode needs no checks.
+- `Open(path, syslogAddr)`, `Add(Entry)`, `Recent()`, `Tap(fn)` (called with each entry, for the Wazuh link), `Close()`. A nil `*Log` does nothing, so PC mode needs no checks.
 - Syslog: UDP, RFC 5424, facility auth, severity notice (warning for failures). Set `syslog` in `server.json`, like `"192.0.2.20:514"`.
 
 ## How to change it
