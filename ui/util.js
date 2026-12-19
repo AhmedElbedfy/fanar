@@ -1,7 +1,7 @@
 // Shared state, icons, formatting and saving.
 
 export const S = {
-  cfg: null, live: new Map(), events: [], stats: {}, nets: [], blind: 0, version: '', dir: '',
+  cfg: null, live: new Map(), events: [], stats: {}, nets: [], blind: 0, version: '', build: '', dir: '',
   snmp: { profiles: [] }, snmpLive: {}, // SNMP profiles (masked) and the latest traffic
   map: '', view: 'map', edit: false, tool: '', wall: false, filter: '',
   sel: { kind: '', ids: new Set() }, // kind: dev, link, zone

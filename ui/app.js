@@ -60,7 +60,8 @@ const NAV = [['map', 'Map', 'map', 'The network as you drew it'], ['list', 'Devi
 function nav() {
   const t = tally(), n = t.down + t.warn
   $('#nav').replaceChildren(...NAV.map(([v, name, ic, tip]) => h('button', { type: 'button', title: tip, 'aria-current': S.view === v ? 'page' : null, onclick: () => { if (v !== 'list') S.filter = ''; view(v) } },
-    icon(ic), h('span', {}, name), v === 'log' && n ? h('b', { class: 'count' + (t.down ? ' bad' : ''), 'aria-label': many(n, 'problem') }, n) : '')))
+    icon(ic), h('span', {}, name), v === 'log' && n ? h('b', { class: 'count' + (t.down ? ' bad' : ''), 'aria-label': many(n, 'problem') }, n) : '')),
+  S.build ? h('span', { class: 'ver', title: `Fanar ${S.build}` }, S.build.startsWith('v') ? S.build : S.build.split(' (')[0]) : '')
 }
 
 function bar() {
@@ -257,14 +258,27 @@ S.on.paste = () => {
 }
 
 S.on.scan = () => {
-  const o = options(), net = h('input', { type: 'text', value: S.nets[0] || '', placeholder: '10.20.30.0/24', spellcheck: 'false', 'aria-label': 'Subnet', list: 'nets', onkeydown: e => { if (e.key === 'Enter') start() } }), out = h('div'), note = h('span', { class: 'dim' }), add = btn('Add devices', go, 'main'), run = btn('Scan', start)
-  let found = [], picked = new Set(), timer
+  const o = options(), net = h('input', { type: 'text', value: S.nets[0] || '', placeholder: '10.20.30.0/24 or 192.168.x.200-210', spellcheck: 'false', 'aria-label': 'Subnet or pattern', list: 'nets', onkeydown: e => { if (e.key === 'Enter') start() }, oninput: () => { plan = null; clearTimeout(ahead); ahead = setTimeout(preview, 300) } }), out = h('div'), note = h('span', { class: 'dim' }), add = btn('Add devices', go, 'main'), run = btn('Scan', start)
+  let found = [], picked = new Set(), timer, ahead, plan = null
+  const secs = n => n < 90 ? `${n} seconds` : `${Math.round(n / 60)} minutes`
+  // preview shows how many addresses the text covers before anything is sent.
+  async function preview() {
+    plan = null
+    if (!net.value.trim()) { note.textContent = ''; return }
+    try {
+      plan = await api('POST', 'scan/preview', { net: net.value })
+      note.textContent = `${plan.count.toLocaleString()} ${plan.count === 1 ? 'address' : 'addresses'}${plan.subnets > 1 ? ` in ${plan.subnets} subnets` : ''}, ${plan.first}${plan.count > 1 ? ` to ${plan.last}` : ''}. At most about ${secs(plan.seconds)}.`
+    } catch (e) { note.textContent = e.message }
+  }
   o.type.value = 'pc'
   add.disabled = true
   function count() { add.disabled = !picked.size; add.textContent = picked.size ? `Add ${many(picked.size, 'device')}` : 'Add devices' }
   async function start() {
-    clearTimeout(timer)
-    try { await api('POST', 'scan', { net: net.value }) } catch (e) { note.textContent = e.message; return }
+    clearTimeout(timer); clearTimeout(ahead)
+    if (!plan) await preview()
+    if (!plan) return
+    if (plan.confirm && !confirm(`Ping ${plan.count.toLocaleString()} addresses in ${many(plan.subnets, 'subnet')}, from ${plan.first} to ${plan.last}? It sends one ping to each, at most 200 a second, and takes up to about ${secs(plan.seconds)}.`)) return
+    try { await api('POST', 'scan', { net: net.value, confirm: plan.confirm }) } catch (e) { note.textContent = e.message; return }
     picked = new Set(); run.disabled = true; note.textContent = ''; poll(true)
   }
   async function poll(fresh) {
@@ -289,7 +303,12 @@ S.on.scan = () => {
     addBlock(list.map(f => newDevice(o.type.value, 0, 0, { name: f.name ? f.name.split('.')[0] : f.ip, addr: f.ip })), { up: o.up.value, zone: o.zone.value.trim() })
     toast(`${many(list.length, 'device')} added`, 'Undo', doUndo)
   }
-  dialog('Scan a subnet', [h('p', { class: 'dim', style: 'margin-bottom:12px' }, 'Fanar pings each address once and looks up its name. Up to a /20 at a time.'), h('div', { style: 'display:flex;gap:8px' }, net, run, h('datalist', { id: 'nets' }, S.nets.map(n => h('option', { value: n })))), o.row, out], [note, btn('Cancel', () => dlg.close()), add])
+  dialog('Scan a subnet or a pattern', [h('p', { class: 'dim', style: 'margin-bottom:8px' }, 'Fanar pings each address once and looks up its name. Type a subnet up to a /20, or a pattern for the same addresses in many subnets.'),
+    h('ul', { class: 'dim small', style: 'margin:0 0 12px 18px' },
+      h('li', {}, h('code', {}, '192.168.x.200-210'), ': .200 to .210 in every subnet from 192.168.0 to 192.168.255'),
+      h('li', {}, h('code', {}, '10.1-40.0.254'), ': the .254 of 10.1.0 to 10.40.0'),
+      h('li', {}, h('code', {}, '10.20.1,5,9.1'), ': a list. Put several subnets or patterns apart with spaces. Up to 16,384 addresses; more than 1,024 asks first.')), h('div', { style: 'display:flex;gap:8px' }, net, run, h('datalist', { id: 'nets' }, S.nets.map(n => h('option', { value: n })))), o.row, out], [note, btn('Cancel', () => dlg.close()), add])
+  preview()
 }
 const ready = () => { if (S.view !== 'map') view('map') }
 
@@ -312,8 +331,8 @@ function settingsPage() {
   const card = (name, lead, ...kids) => h('section', { class: 'card' }, h('h3', {}, name), lead && h('p', { class: 'dim' }, lead), ...kids)
   const server = S.mode === 'server', admin = !server || S.me?.role === 'admin'
   const about = server
-    ? `Fanar ${S.version}, server mode. It is served over HTTPS to the office network only, and everyone signs in. Passwords are hashed with Argon2id, and the keys it keeps (SNMP profiles, the Telegram bot token, the Discord webhook, the email password or client secret, backup logins) are sealed with Windows DPAPI. Fanar never changes a device. It signs in only for a configuration backup an admin turned on, and only reads.`
-    : `Fanar ${S.version}. The window is served on this PC only, so other PCs cannot open it. Fanar never changes a device. It signs in only for a configuration backup you turned on, and only reads. The keys it keeps (SNMP profiles, a Telegram bot token, a Discord webhook, an email password or client secret, backup logins) are sealed with Windows DPAPI.`
+    ? `Fanar ${S.build || S.version}, server mode. It is served over HTTPS to the office network only, and everyone signs in. Passwords are hashed with Argon2id, and the keys it keeps (SNMP profiles, the Telegram bot token, the Discord webhook, the email password or client secret, backup logins) are sealed with Windows DPAPI. Fanar never changes a device. It signs in only for a configuration backup an admin turned on, and only reads.`
+    : `Fanar ${S.build || S.version}. The window is served on this PC only, so other PCs cannot open it. Fanar never changes a device. It signs in only for a configuration backup you turned on, and only reads. The keys it keeps (SNMP profiles, a Telegram bot token, a Discord webhook, an email password or client secret, backup logins) are sealed with Windows DPAPI.`
   const appearance = card('Appearance', 'Auto follows the Windows setting for light or dark apps.',
     h('div', { class: 'seg', role: 'group', 'aria-label': 'Colours', style: 'margin-top:10px' }, [['auto', 'Auto'], ['day', 'Light'], ['night', 'Dark']].map(([v, t]) => h('button', { type: 'button', 'aria-pressed': String(theme === v), onclick: () => { setTheme(v); bar(); settingsPage() } }, t))))
   const how = card('How Fanar works', 'What it checks, how often, what the colours mean, and what it never does.',
@@ -418,7 +437,7 @@ function wallBar() {
 
 async function load() {
   const v = await api('GET', 'state')
-  Object.assign(S, { cfg: v.config, events: v.events || [], blind: v.blind, nets: v.nets || [], version: v.version, dir: v.dir, alerts: v.alerts, snmp: v.snmp || { profiles: [] } })
+  Object.assign(S, { cfg: v.config, events: v.events || [], blind: v.blind, nets: v.nets || [], version: v.version, build: v.build || v.version, dir: v.dir, alerts: v.alerts, snmp: v.snmp || { profiles: [] } })
   S.live = new Map(v.live.map(l => [l.id, l]))
   allEvents = null
   index()

@@ -60,13 +60,21 @@ func hosts(text string) (netip.Prefix, []netip.Addr, error) {
 	return p, out, nil
 }
 
+// A scan pings with this many workers, and sends at most this many pings a
+// second in all, so a wide pattern doesn't flood the network.
+const (
+	workers        = 32
+	pingsPerSecond = 200
+)
+
 // ErrScanBusy means a scan is already running.
 var ErrScanBusy = errors.New("A scan is already running. Wait for it to finish.")
 
-// Start pings every address in the subnet given as text, 32 at a time, and
-// looks up the name of each one that answers. View shows the progress.
+// Start pings every address that text covers (subnets and patterns, see
+// pattern.go), 32 at a time and at most 200 a second, and looks up the name
+// of each one that answers. View shows the progress.
 func (sc *Scan) Start(text string) error {
-	p, list, err := hosts(text)
+	list, err := Targets(text)
 	if err != nil {
 		return fmt.Errorf("%w.", err)
 	}
@@ -75,11 +83,17 @@ func (sc *Scan) Start(text string) error {
 	if sc.Busy {
 		return ErrScanBusy
 	}
-	sc.Net, sc.Total, sc.Done, sc.Busy, sc.Found = p.String(), len(list), 0, true, nil
+	label := strings.Join(strings.Fields(strings.ReplaceAll(text, ";", " ")), " ")
+	if p, _, e := hosts(label); e == nil && !strings.ContainsAny(label, " ") && strings.Contains(label, "/") {
+		label = p.String()
+	} else if len(label) > 120 {
+		label = label[:120] + "…"
+	}
+	sc.Net, sc.Total, sc.Done, sc.Busy, sc.Found = label, len(list), 0, true, nil
 	go func() {
 		jobs := make(chan netip.Addr)
 		var wg sync.WaitGroup
-		for range 32 {
+		for range workers {
 			wg.Add(1)
 			go func() {
 				defer wg.Done()
@@ -103,9 +117,12 @@ func (sc *Scan) Start(text string) error {
 				}
 			}()
 		}
+		pace := time.NewTicker(time.Second / pingsPerSecond)
 		for _, a := range list {
+			<-pace.C
 			jobs <- a
 		}
+		pace.Stop()
 		close(jobs)
 		wg.Wait()
 		sc.mu.Lock()

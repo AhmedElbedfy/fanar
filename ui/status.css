@@ -1,6 +1,6 @@
 /* The helpdesk status page: one column, readable on a phone or a wall. */
-:root{--paper:#fbfcfd;--paper2:#eef2f5;--ink:#10202c;--ink2:#56697a;--line:#dbe3ea;--up:#17824a;--warn:#c67c00;--down:#cf2218;--off:#6e818e;color-scheme:light dark}
-@media (prefers-color-scheme:dark){:root{--paper:#0c1c2a;--paper2:#142a3c;--ink:#e6eef4;--ink2:#9fb2c1;--line:#21394d;--up:#3cc47b;--warn:#ffc233;--down:#ff5347;--off:#7b93a2}}
+:root{--paper:#fbfcfd;--paper2:#eef2f5;--ink:#10202c;--ink2:#56697a;--line:#dbe3ea;--up:#136b3c;--warn:#8f5400;--down:#b81c12;--off:#6e818e;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--paper:#0c1c2a;--paper2:#142a3c;--ink:#e6eef4;--ink2:#9fb2c1;--line:#21394d;--up:#3cc47b;--warn:#ffc233;--down:#ff6b60;--off:#7b93a2}}
 *{box-sizing:border-box;margin:0}
 body{font:15px/1.45 system-ui,"Segoe UI",sans-serif;background:var(--paper);color:var(--ink);max-width:900px;margin:0 auto;padding:16px}
 header{display:flex;align-items:center;gap:10px;padding:6px 0 14px;border-bottom:1px solid var(--line)}

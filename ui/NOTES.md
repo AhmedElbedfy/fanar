@@ -1,6 +1,6 @@
 # ui
 
-Stamp: 1.11.1
+Stamp: 1.12.0
 
 The window: plain HTML, CSS and JavaScript modules with no build step and no outside requests. `embed.go` puts them inside `fanar.exe`.
 
@@ -9,9 +9,9 @@ The window: plain HTML, CSS and JavaScript modules with no build step and no out
 | File | Job |
 |---|---|
 | `index.html` | The page shell |
-| `app.js` | Start, top bar, sections (Map, Devices, Alerts, Settings), settings, the About card |
+| `app.js` | Start, top bar, sections (Map, Devices, Alerts, Settings), settings, the About card, the scan dialog (subnets and patterns, with a count first) |
 | `map.js` | Drawing and editing the map: devices, cables, zones, zoom, tidy |
-| `panel.js` | The device panel: state, checks, graphs, maintenance |
+| `panel.js` | The device panel: state, checks, graphs, maintenance; the edit forms, including `areaToMap` and `splitAreas` (an area becomes a map of its own) |
 | `add.js` | The add-device guide and How Fanar works |
 | `snmp.js` | SNMP profiles, graphs (`lines`, also used by isp.js), traffic on cables, Draw the map for me |
 | `ports.js` | The ports like the front of a switch, and the All ports table |

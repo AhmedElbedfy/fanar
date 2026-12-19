@@ -606,7 +606,7 @@ function emptyState() {
       way('plus', 'Add a device', 'Pick FortiGate, Cisco switch, server or other, then give it an IP', () => S.on.add()),
       way('paste', 'Paste a list', 'Names and IPs copied from a sheet or a CSV file', () => S.on.paste()),
       way('auto', 'Draw it for me', 'Find devices on a subnet and draw their cables from LLDP and CDP', discover),
-      way('scan', 'Scan a subnet', 'Find what answers, then pick what to add', () => S.on.scan()),
+      way('scan', 'Scan a subnet', 'Find what answers on a subnet or a pattern, then pick what to add', () => S.on.scan()),
       way('sample', 'Open a sample', 'Six devices, so you can see how it behaves', sample)),
     h('p', { class: 'dim', style: 'margin-top:14px' }, 'Or ', h('button', { class: 'lk', type: 'button', onclick: () => S.on.edit(true) }, 'draw it yourself'), ' by dragging devices onto the map. ', h('button', { class: 'lk', type: 'button', onclick: () => S.on.help() }, 'How Fanar works'))))
 }
