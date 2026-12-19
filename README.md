@@ -2,7 +2,7 @@
 
 A small network monitor for one PC. Draw the network, see what is up and what is down.
 
-Version 1.4.0. What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
+Version 1.5.0. What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
 
 ![The map with the main firewall down, using made-up test data](docs/preview.png)
 
@@ -253,11 +253,89 @@ fanar.exe -port 9000       use another local port (default 8470)
 fanar.exe -data D:\Fanar   use another data folder
 ```
 
-The window is served on `127.0.0.1` only, so other PCs cannot open it.
+The window is served on `127.0.0.1` only, so other PCs cannot open it. To share Fanar with your team, use [server mode](#server-mode-for-a-team).
+
+## Server mode for a team
+
+One Fanar on a Windows Server, opened from any browser on the office network, with an account for each person.
+
+| | PC mode | Server mode |
+|---|---|---|
+| Who can open it | This PC only | The office networks you allow |
+| Connection | `http://127.0.0.1` | HTTPS, TLS 1.2 or newer |
+| Sign-in | None | Your own account, with optional two-step login |
+| Runs as | You, with a tray icon | A Windows service that starts on boot |
+
+### Install it on Windows Server
+
+1. Copy `fanar.exe` to the server.
+2. Open PowerShell with **Run as administrator** in that folder, and run:
+
+   ```powershell
+   .\fanar.exe service install | Out-Host
+   ```
+
+   It copies Fanar to `C:\Program Files\Fanar`, keeps its data in `C:\ProgramData\Fanar` (only administrators and the service can open it), runs it as the low-privilege LocalService account, allows port 8443 from the local subnet in Windows Firewall, and starts it.
+3. Open `C:\ProgramData\Fanar\setup-code.txt` on the server and copy the setup code.
+4. In a browser, open `https://SERVER-NAME:8443/`. The browser warns about the certificate the first time, because Fanar made it itself. Its fingerprint is in `C:\ProgramData\Fanar\fanar.log`, so you can check that the browser shows the same one. Enter the setup code and create the admin account.
+5. In **Settings > People**, add an account for each person and pick a role. You can change it any time:
+
+   | Role | Can do |
+   |---|---|
+   | **Admin** | Everything: accounts, settings, alerts, SNMP, the map, maintenance |
+   | **Operator** | Edit the map, start and end maintenance, press Check now |
+   | **Viewer** | Look at everything and press Check now |
+
+To move an existing map, use **Settings > Your map > Download the map** in PC mode, then **Load a map file** in server mode. Enter the Telegram, Discord and SNMP keys again there, because Windows seals them to the account that saved them.
+
+### Settings on the server
+
+Edit `C:\ProgramData\Fanar\server.json`, then run `service stop` and `service start`:
+
+```json
+{
+ "addr": ":8443",
+ "allow": ["10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"],
+ "hosts": [],
+ "cert": "",
+ "key": "",
+ "syslog": ""
+}
+```
+
+- **addr:** the port, or an address and port.
+- **allow:** the networks that may connect. Everything else is refused, and the whole internet (`0.0.0.0/0`) is never accepted.
+- **hosts:** the names people use, like `fanar.corp.example`, to refuse any other name. Empty allows any.
+- **cert, key:** paths to your own certificate and key in PEM, for example from your company's certificate authority. Empty uses Fanar's own.
+- **syslog:** `host:port` to send the audit log to a syslog server over UDP, for example `192.0.2.20:514`.
+
+### Accounts and security
+
+- Passwords: at least 12 characters, stored only as Argon2id hashes.
+- 5 wrong passwords or codes lock an account for 15 minutes; an admin can unlock it sooner.
+- Sessions end after 30 minutes without use, and after 12 hours in any case.
+- Two-step login: each person sets it up in **Settings > Your account** with an authenticator app. An admin can require it for everyone, and can remove it for someone who lost their phone.
+- **Settings > Audit log** shows sign-ins, failures, locks and every change. It is also in `audit.jsonl`.
+- Active Directory sign-in shows in **Settings > Security** as coming later.
+
+### Commands
+
+```powershell
+.\fanar.exe service install | Out-Host     # install or update, and start
+.\fanar.exe service status | Out-Host
+.\fanar.exe service stop | Out-Host
+.\fanar.exe service start | Out-Host
+.\fanar.exe service uninstall | Out-Host   # keeps C:\ProgramData\Fanar
+.\fanar.exe user reset NAME | Out-Host     # new temporary password; add -totp to remove two-step login
+```
+
+`| Out-Host` makes PowerShell wait for the command and show what it says. To update, run `service install` again with the new `fanar.exe`.
+
+Linux, Proxmox and Docker come later. On Linux you can try server mode in the foreground with `fanar -server -data ./data`.
 
 ## Build
 
-Install [Go](https://go.dev/dl/) 1.24 or newer, then run `build.bat`. It runs the tests and creates `fanar.exe` in this folder. The one library Fanar uses, [gosnmp](https://github.com/gosnmp/gosnmp) (BSD license), is downloaded by Go the first time.
+Install [Go](https://go.dev/dl/) 1.26 or newer, then run `build.bat`. It runs the tests and creates `fanar.exe` in this folder. The libraries Fanar uses, [gosnmp](https://github.com/gosnmp/gosnmp) and Go's own `golang.org/x/crypto` and `golang.org/x/sys` (all BSD licenses), are downloaded by Go the first time.
 
 The tests run a simulated network with its own clock, so days of monitoring take a second. They also run the real TCP and web checks against servers on your own PC, and the real SNMP client against a small SNMP agent on your own PC. Ping is not tested, because it needs root on Linux and macOS.
 
@@ -286,7 +364,12 @@ Each feature has its own folder with its own tests and a short `NOTES.md`. [AGEN
 | `internal/alerts` | Telegram and Discord alerts, and keeping their keys out of the window |
 | `internal/snmp` | SNMP profiles and their secrets, polling, traffic and the short history |
 | `internal/discovery` | Scan a subnet, and Draw the map for me: ping, then LLDP and CDP over SNMP |
-| `internal/server` | The window's local API and its guard, and live updates |
+| `internal/server` | The window's API and its guard in both modes, sign-in routes, and live updates |
+| `internal/auth` | Server mode accounts: roles, Argon2id, lockout, sessions, two-step login |
+| `internal/audit` | Server mode audit log and syslog |
+| `internal/https` | Server mode settings (`server.json`), TLS and the certificate |
+| `internal/service` | The Windows service: install, uninstall, run |
+| `internal/secrets` | Seals keys with Windows DPAPI |
 | `internal/tray` | Tray icon, menu and notifications on Windows |
 | `ui/` | The window: `app.js` (top bar, sections, settings), `map.js`, `panel.js` (device panel), `add.js` (add-device guide and How Fanar works), `snmp.js` (SNMP profiles, graphs, traffic on cables, Draw the map for me), `util.js` |
 | `tools/notescheck` | Checks that each folder's `NOTES.md` was stamped after its last code change |
@@ -300,8 +383,8 @@ Each feature has its own folder with its own tests and a short `NOTES.md`. [AGEN
 Set `Version` in `internal/core/version.go` (and in `res/fanar.rc` and `res/fanar.manifest`, then rebuild `rsrc_windows_amd64.syso`), commit, then push a matching tag:
 
 ```bash
-git tag v1.4.0
-git push origin v1.4.0
+git tag v1.5.0
+git push origin v1.5.0
 ```
 
 To rebuild `rsrc_windows_amd64.syso` with LLVM on any system:

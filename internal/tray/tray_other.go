@@ -3,11 +3,12 @@
 package tray
 
 import (
-	"fanar/internal/monitor"
 	"fmt"
 	"os"
 	"os/signal"
 	"syscall"
+
+	"fanar/internal/monitor"
 )
 
 // Builds for Linux and macOS run without a tray icon.

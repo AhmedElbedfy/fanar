@@ -1,10 +1,11 @@
 package monitor
 
 import (
-	"fanar/internal/core"
 	"strings"
 	"testing"
 	"time"
+
+	"fanar/internal/core"
 )
 
 // bounce makes id answer for up, then go silent for down, again and again,

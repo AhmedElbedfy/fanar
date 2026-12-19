@@ -1,6 +1,6 @@
 # AGENTS.md: a guide for any AI working on Fanar
 
-Fanar is a light network monitor for one PC: draw the network, see what is up or down, get alerts. It is a single Go program with the window built in. People build it with AI help ("vibe coding"), so this file is the map. Read it first, then the `NOTES.md` of each folder you will touch.
+Fanar is a light network monitor: draw the network, see what is up or down, get alerts. It runs in PC mode (one person, this PC only) or server mode (a team, over HTTPS on the office network, with accounts). It is a single Go program with the window built in. People build it with AI help ("vibe coding"), so this file is the map. Read it first, then the `NOTES.md` of each folder you will touch.
 
 ## Working from a chat window
 
@@ -21,10 +21,15 @@ Then give back whole files or exact edits, the new `Stamp:` line for each folder
 | `internal/core` | The map model and its validation, the data folder, events, version, helpers | nothing in Fanar |
 | `internal/checks` | Ping, TCP and web checks on one device | core |
 | `internal/monitor` | The engine: schedule, states, flapping, maintenance, history, alerts to raise | core, checks |
-| `internal/alerts` | Telegram and Discord, and their keys | core |
-| `internal/snmp` | SNMP profiles and secrets, polling, traffic, graphs | core |
+| `internal/alerts` | Telegram and Discord, and their keys | core, secrets |
+| `internal/snmp` | SNMP profiles and secrets, polling, traffic, graphs | core, secrets |
 | `internal/discovery` | Scan a subnet, and Draw the map for me (LLDP, CDP) | core, checks, snmp |
-| `internal/server` | The window's HTTP API and its guard | features, ui |
+| `internal/server` | The window's HTTP API, its guard, sign-in routes and roles | features, ui |
+| `internal/auth` | Server mode accounts, sessions, lockout, two-step login | core, secrets |
+| `internal/audit` | Server mode audit log and syslog | core |
+| `internal/https` | Server mode settings, TLS, certificate | core |
+| `internal/service` | The Windows service | nothing in Fanar |
+| `internal/secrets` | DPAPI sealing of keys | nothing in Fanar |
 | `internal/tray` | Windows tray icon, menu, popups, opening the window | core, monitor |
 | `ui` | The window: HTML, CSS, JavaScript modules, embedded in the exe | nothing |
 | `tools/notescheck` | The CI check that keeps the notes honest | nothing |
@@ -35,10 +40,11 @@ A feature folder never imports `server` or `app`. If two features need the same 
 
 ## Conventions
 
-- Go standard library first. The only outside library is `gosnmp`. Ask the person before adding another.
+- Go standard library first. The outside libraries are `gosnmp`, `golang.org/x/crypto` (Argon2id) and `golang.org/x/sys` (Windows). Ask the person before adding another.
 - `gofmt`, `go vet` and the tests must pass. Errors the person sees are short plain-English sentences.
 - Validate on the server. The window can be bypassed, so every value from it is checked in Go (`core.Config.Clean`, each feature's `Change`).
-- Secrets (Telegram token, Discord webhook, SNMP communities and passwords) live only in their own 0600 file in the data folder. Never in `fanar.json`, backups, examples, logs, git, or the window except as the last 4 characters.
+- Secrets (Telegram token, Discord webhook, SNMP communities and passwords, two-step login keys) live only in their own 0600 file in the data folder, sealed with `internal/secrets` (DPAPI on Windows). Never in `fanar.json`, backups, examples, logs, the audit log, git, or the window except as the last 4 characters. Passwords are only ever stored as Argon2id hashes.
+- Server mode: every new API route is admin-only unless you add it to `routes` in `internal/server/access.go`. Never trust `X-Forwarded-For`; the client address is the connection's.
 - Examples, tests and docs use documentation addresses only: 192.0.2.0/24, 198.51.100.0/24, 203.0.113.0/24. No real company names, hosts or keys.
 - Anything that scans or touches the network runs only when the person starts it, on targets they type. SNMP only reads; never send SET.
 - Keep the app generic, with no company or vendor branding.
@@ -48,8 +54,10 @@ A feature folder never imports `server` or `app`. If two features need the same 
 Each folder under `internal/`, and `ui/`, has a `NOTES.md`: what it does, its files, its interface, how to change it, and gotchas. Its first lines carry a stamp:
 
 ```
-Stamp: 1.4.0
+Stamp: 1.5.0
 ```
+
+A second change within one version adds the date: `Stamp: 1.5.0 (2026-12-19)`.
 
 When you change code in a folder (tests alone don't count):
 
@@ -78,7 +86,8 @@ gofmt -l .                     # must print nothing
 go run ./tools/notescheck      # notes are up to date
 GOOS=windows go vet ./...      # the Windows-only files
 CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "-s -w -H windowsgui" -o fanar.exe .
-go run . -data ./data-test     # run it; the window is at http://127.0.0.1:8470/
+go run . -data ./data-test     # PC mode; the window is at http://127.0.0.1:8470/
+go run . -server -data ./data-server   # server mode in the foreground; https://localhost:8443/
 ```
 
 The monitor tests run a simulated network with its own clock, so days take a second. Ping is not tested in CI because it needs root on Linux.
@@ -102,7 +111,20 @@ What Fanar protects, and from whom:
 | The release download | A swapped `fanar.exe` | SHA-256 file with each release, checked by `install.ps1`; built by GitHub Actions |
 | Libraries and Go | Known vulnerabilities | govulncheck in CI, builds with the newest Go |
 
-There is no login in this mode because the window is reachable only from this PC. Anything that makes Fanar reachable from other PCs needs accounts, HTTPS and a review of this table. See SECURITY.md for reporting a problem.
+### Server mode adds
+
+| Asset | Threat | Defence |
+|---|---|---|
+| The window on the network | Anyone on the internet or another network | Source address must be in `allow` (private ranges by default, never `0.0.0.0/0`), Windows Firewall rule for the local subnet only, optional `hosts` list |
+| Traffic | Someone on the office network reading or changing it | HTTPS only, TLS 1.2 or newer, HSTS; the certificate fingerprint is printed so people can check the browser warning |
+| Accounts | Guessing passwords, stolen passwords | Argon2id hashes, 12-character minimum, lockout after 5 wrong tries, per-address rate limit, same error for wrong name or password, optional or required two-step login (TOTP, no code twice) |
+| Sessions | Stolen or forged requests | Random 256-bit token stored hashed, `__Host-` cookie HttpOnly, Secure, SameSite=Strict, CSRF token on every change, 30-minute idle and 12-hour absolute timeouts, sign-out everywhere on a password change |
+| Roles | A viewer or operator doing more than their role | Default-deny route table checked on the server for every request; only listed routes are open below admin; operators can't change settings; refusals are audited |
+| Accountability | Not knowing who did what | Audit log of sign-ins, failures, locks, account and settings changes, with optional syslog; no secrets in it |
+| The server | A flaw in Fanar used to take over Windows | The service runs as LocalService (no admin rights); the data folder is readable only by that account, SYSTEM and Administrators |
+| First admin | Someone on the network claiming the empty server | A one-time setup code that only someone at the server can read |
+
+Not yet covered: Active Directory sign-in, rotating `audit.jsonl`, and Linux or Docker installs. See SECURITY.md for reporting a problem.
 
 ## Before you open a pull request
 

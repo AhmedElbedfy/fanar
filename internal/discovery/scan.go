@@ -3,7 +3,6 @@ package discovery
 import (
 	"context"
 	"errors"
-	"fanar/internal/checks"
 	"fmt"
 	"net"
 	"net/netip"
@@ -11,6 +10,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"fanar/internal/checks"
 )
 
 // Finding devices on a subnet by ping.

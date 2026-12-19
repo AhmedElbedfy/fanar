@@ -3,10 +3,11 @@ package monitor
 import (
 	"encoding/binary"
 	"errors"
-	"fanar/internal/core"
 	"os"
 	"strings"
 	"time"
+
+	"fanar/internal/core"
 )
 
 // history.bin keeps latency and uptime history across restarts.

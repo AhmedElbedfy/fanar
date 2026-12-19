@@ -1,6 +1,6 @@
 # monitor
 
-Stamp: 1.4.0
+Stamp: 1.5.0 (2026-12-19)
 
 The engine. It decides when each device is checked, what state it is in, and when to alert.
 
@@ -14,7 +14,7 @@ The engine. It decides when each device is checked, what state it is in, and whe
 
 ## Interface
 
-`NewEngine`, `SetConfig`, `Loop`, `CheckNow`, `OnRemote`, `Watch` (tray), `Restore`, `Note`, `MarshalState`, `Events`, `Subscribe`, `AllStats`, `History`, `ApplyConfig`, `SaveHistory`, `LoadHistory`.
+`NewEngine`, `SetConfig`, `Settings`, `Loop`, `CheckNow`, `OnRemote`, `Watch` (tray), `Restore`, `Note`, `MarshalState`, `Events`, `Subscribe`, `AllStats`, `History`, `ApplyConfig`, `SaveHistory`, `LoadHistory`.
 
 ## The rules, in short
 

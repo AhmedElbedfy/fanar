@@ -10,4 +10,10 @@ regexes = [
   '''Br4nch-Read-0nly-2026''',
   '''auth-pass-123''',
   '''priv-pass-456''',
+  '''correct horse battery''',
+  '''another long password''',
+  '''temporary password 1''',
+  '''a brand new password''',
+  '''wrong password''',
+  '''SETUP-CODE-1234''',
 ]

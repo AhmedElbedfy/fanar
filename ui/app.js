@@ -5,6 +5,7 @@ import { panel, panelLive, fold, say, remove, headline, goTo, explain, endMapMai
 import { addDevice, howItWorks } from './add.js'
 import { snmpSettings, snmpLive, snmpPanel, discover } from './snmp.js'
 import { rates } from './map.js'
+import { session, signIn, firstSteps, accountCards, signOut } from './account.js'
 
 // ---------- Theme, sound, window title ----------
 
@@ -65,12 +66,14 @@ function bar() {
   $('#lamps').replaceChildren(...lamps())
   nav()
   const night = document.documentElement.dataset.theme === 'night'
+  const looker = S.mode === 'server' && S.me?.role === 'viewer' // a viewer looks; operators and admins change the map
   $('#acts').replaceChildren(
-    onMap ? btn(S.edit ? 'Done' : 'Edit map', () => S.on.edit(!S.edit), S.edit ? 'draw' : '', S.edit ? '' : 'pencil') : '',
-    h('button', { class: 'btn main add', type: 'button', title: 'Add a device (N)', onclick: () => S.on.add() }, icon('plus'), h('span', { class: 'w' }, 'Add device')),
+    onMap && !looker ? btn(S.edit ? 'Done' : 'Edit map', () => S.on.edit(!S.edit), S.edit ? 'draw' : '', S.edit ? '' : 'pencil') : '',
+    looker ? '' : h('button', { class: 'btn main add', type: 'button', title: 'Add a device (N)', onclick: () => S.on.add() }, icon('plus'), h('span', { class: 'w' }, 'Add device')),
     ib('help', 'How Fanar works (?)', howItWorks),
     ib('screen', 'Wall screen (W)', () => wall(true)),
-    ib(night ? 'sun' : 'moon', night ? 'Light mode' : 'Dark mode', () => { setTheme(night ? 'day' : 'night'); bar(); if (S.view === 'settings') table() }))
+    ib(night ? 'sun' : 'moon', night ? 'Light mode' : 'Dark mode', () => { setTheme(night ? 'day' : 'night'); bar(); if (S.view === 'settings') table() }),
+    S.me ? ib('user', `Signed in as ${S.me.name}. Click to sign out.`, () => { if (confirm(`Sign out ${S.me.name}?`)) signOut() }) : '')
   badge()
 }
 
@@ -80,7 +83,7 @@ function banner() {
   b.classList.toggle('maint', maint)
   b.hidden = !S.blind && !S.lost && !maint
   if (maint) return b.replaceChildren(h('span', {}, h('b', {}, 'Maintenance. '), `No alerts for this map ${untilText(m.maint.until)}. Fanar still checks every device.`), btn('End now', () => endMapMaint(m.id)))
-  if (S.lost) b.replaceChildren(h('b', {}, 'Fanar is not running. '), 'What you see is from the last update. Start fanar.exe again and this window will reconnect.')
+  if (S.lost) b.replaceChildren(h('b', {}, 'Fanar is not running. '), S.mode === 'server' ? 'What you see is from the last update. Fanar on the server does not answer; this window reconnects when it does.' : 'What you see is from the last update. Start fanar.exe again and this window will reconnect.')
   else if (S.blind) b.replaceChildren(h('b', {}, 'No device answers. '), `This PC may be off the work network, so check its cable, Wi-Fi or VPN. Outages have not been recorded since ${clock(S.blind)}.`)
 }
 
@@ -283,22 +286,33 @@ function settingsPage() {
   } })
   const theme = pref('theme') === 'day' || pref('theme') === 'night' ? pref('theme') : 'auto'
   const card = (name, lead, ...kids) => h('section', { class: 'card' }, h('h3', {}, name), lead && h('p', { class: 'dim' }, lead), ...kids)
+  const server = S.mode === 'server', admin = !server || S.me?.role === 'admin'
+  const about = server
+    ? `Fanar ${S.version}, server mode. It is served over HTTPS to the office network only, and everyone signs in. Passwords are hashed with Argon2id, and the keys it keeps (SNMP profiles, the Telegram bot token, the Discord webhook) are sealed with Windows DPAPI. Fanar never signs in to a device and never changes one.`
+    : `Fanar ${S.version}. The window is served on this PC only, so other PCs cannot open it. Fanar never signs in to a device and never changes one. The only keys it keeps are the SNMP profiles, a Telegram bot token and a Discord webhook, if you add them.`
+  const appearance = card('Appearance', 'Auto follows the Windows setting for light or dark apps.',
+    h('div', { class: 'seg', role: 'group', 'aria-label': 'Colours', style: 'margin-top:10px' }, [['auto', 'Auto'], ['day', 'Light'], ['night', 'Dark']].map(([v, t]) => h('button', { type: 'button', 'aria-pressed': String(theme === v), onclick: () => { setTheme(v); bar(); settingsPage() } }, t))))
+  const how = card('How Fanar works', 'What it checks, how often, what the colours mean, and what it never does.',
+    h('div', { class: 'row', style: 'margin-top:10px' }, btn('Read how it works', howItWorks, '', 'help')))
+  const aboutCard = card('About', about, server ? '' : h('div', { class: 'row', style: 'margin-top:10px' }, btn('Quit and stop monitoring', async () => { if (saving()) await new Promise(r => setTimeout(r, 800)); await api('POST', 'quit').catch(() => {}) }, 'warnout')))
+  if (!admin) {
+    el.replaceChildren(h('div', { class: 'page' }, ...accountCards(card), appearance, how, aboutCard))
+    el.scrollTop = keep
+    return
+  }
   el.replaceChildren(h('div', { class: 'page' },
+    ...accountCards(card),
     card('Checks', `Right now Fanar checks each device every ${s.interval} seconds and calls it down after ${many(s.fails, 'missed check')} in a row.`,
       h('div', { class: 'two' }, num('Check every (seconds)', 'interval', 5, 3600, 'A device can have its own value.'), num('Down after (missed checks)', 'fails', 1, 10, 'After one miss, Fanar checks again every 3 seconds to be sure.'),
         num('Wait for an answer (ms)', 'timeout', 200, 10000, 'Raise it for satellite or 4G links.'), num('Slow above (ms)', 'slowMs', 1, 10000, 'Three slow checks in a row show a warning.'))),
     card('Alerts', 'When a device goes down or comes back. A device that keeps going down and up alerts once, then waits until it is steady. Devices in maintenance send no alerts.',
-      ck('Show a Windows notification', 'popups'), ck('Play a sound in this window', 'sound'), ...remoteAlerts()),
+      server ? '' : ck('Show a Windows notification', 'popups'), ck('Play a sound in this window', 'sound'), ...remoteAlerts()),
     card('SNMP graphs', `Fanar asks each device that has an SNMP profile for its port traffic, uptime, CPU and memory, every ${s.snmpEvery} seconds. It only reads, and never changes anything on a device.`,
       ...snmpSettings(num)),
-    card('Appearance', 'Auto follows the Windows setting for light or dark apps.',
-      h('div', { class: 'seg', role: 'group', 'aria-label': 'Colours', style: 'margin-top:10px' }, [['auto', 'Auto'], ['day', 'Light'], ['night', 'Dark']].map(([v, t]) => h('button', { type: 'button', 'aria-pressed': String(theme === v), onclick: () => { setTheme(v); bar(); settingsPage() } }, t)))),
+    appearance,
     card('Your map', `Fanar keeps everything in ${S.dir}, and keeps a copy of the map for each of the last 14 days it changed.`,
       h('div', { class: 'row', style: 'margin-top:10px' }, btn('Download the map', () => download(`fanar-map-${stamp()}.json`, JSON.stringify(S.cfg, null, 1), 'application/json')), btn('Load a map file', () => file.click()), file)),
-    card('How Fanar works', 'What it checks, how often, what the colours mean, and what it never does.',
-      h('div', { class: 'row', style: 'margin-top:10px' }, btn('Read how it works', howItWorks, '', 'help'))),
-    card('About', `Fanar ${S.version}. The window is served on this PC only, so other PCs cannot open it. Fanar never signs in to a device and never changes one. The only keys it keeps are the SNMP profiles, a Telegram bot token and a Discord webhook, if you add them.`,
-      h('div', { class: 'row', style: 'margin-top:10px' }, btn('Quit and stop monitoring', async () => { if (saving()) await new Promise(r => setTimeout(r, 800)); await api('POST', 'quit').catch(() => {}) }, 'warnout')))))
+    how, aboutCard))
   el.scrollTop = keep
 }
 
@@ -417,10 +431,11 @@ const listSoon = () => { listTimer ||= setTimeout(() => { listTimer = null; if (
 S.on.cfg = (o = {}) => { bar(); tools(); banner(); if (S.view === 'map') draw(); else table(); if (!o.keepPanel) panel() }
 S.on.sel = () => { if (S.view === 'map') paint(); else if (S.view === 'list') listView(); panel() }
 S.on.undo = doUndo
-S.on.add = () => { if (S.wall) wall(false); addDevice(view) }
+const looking = () => S.mode === 'server' && S.me?.role === 'viewer' && (toast('Only an operator or an admin can change the map.'), true)
+S.on.add = () => { if (looking()) return; if (S.wall) wall(false); addDevice(view) }
 S.on.view = v => view(v)
 S.on.help = howItWorks
-S.on.edit = on => { S.edit = on; S.tool = ''; if (S.view !== 'map' || S.wall) { S.wall && wall(false); S.view = 'map'; $('#stage').hidden = false; $('#table').hidden = true } if (!on && S.sel.kind !== 'dev') S.sel = { kind: '', ids: new Set() }; if (!on && S.sel.ids.size > 1) S.sel = { kind: '', ids: new Set() }; all() }
+S.on.edit = on => { if (on && looking()) return; S.edit = on; S.tool = ''; if (S.view !== 'map' || S.wall) { S.wall && wall(false); S.view = 'map'; $('#stage').hidden = false; $('#table').hidden = true } if (!on && S.sel.kind !== 'dev') S.sel = { kind: '', ids: new Set() }; if (!on && S.sel.ids.size > 1) S.sel = { kind: '', ids: new Set() }; all() }
 
 // ---------- Search and keys ----------
 
@@ -497,13 +512,18 @@ addEventListener('keydown', e => {
 document.querySelectorAll('[data-i]').forEach(e => e.replaceWith(icon(e.dataset.i)))
 document.body.dataset.view = 'map'
 try {
-  await load()
-  zoomBar(); all(); listen()
+  const ses = await session()
+  if (ses.mode === 'server' && (!ses.me || ses.me.mustChange || ses.me.mustEnroll)) {
+    ses.me ? firstSteps(ses.me) : signIn(ses)
+  } else {
+    await load()
+    zoomBar(); all(); listen()
+  }
 } catch (e) {
   console.error(e)
   S.lost = true
   $('#banner').hidden = false
-  $('#banner').textContent = 'Fanar did not answer. Close this window and start fanar.exe again.'
+  $('#banner').textContent = S.mode === 'server' ? 'Fanar on the server did not answer. Reload this page in a minute.' : 'Fanar did not answer. Close this window and start fanar.exe again.'
 }
 new ResizeObserver(() => { if (S.view === 'map' && S.cfg) camera() }).observe($('#stage'))
 setInterval(() => { if (!S.cfg) return; if (S.view === 'map') paint(); wallBar(); if (!S.edit && !$('#panel').matches(':hover')) panelLive() }, 15000)

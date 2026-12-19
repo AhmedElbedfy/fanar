@@ -2,13 +2,14 @@ package monitor
 
 import (
 	"encoding/json"
-	"fanar/internal/checks"
-	"fanar/internal/core"
 	"math"
 	"sort"
 	"strings"
 	"sync"
 	"time"
+
+	"fanar/internal/checks"
+	"fanar/internal/core"
 )
 
 const (

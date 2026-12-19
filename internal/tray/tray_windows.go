@@ -2,14 +2,15 @@ package tray
 
 import (
 	"embed"
-	"fanar/internal/core"
-	"fanar/internal/monitor"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"sync"
 	"syscall"
 	"unsafe"
+
+	"fanar/internal/core"
+	"fanar/internal/monitor"
 )
 
 //go:embed icons

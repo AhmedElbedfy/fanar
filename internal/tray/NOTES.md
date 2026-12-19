@@ -1,6 +1,6 @@
 # tray
 
-Stamp: 1.4.0
+Stamp: 1.5.0
 
 The lighthouse near the clock on Windows: its color shows the worst state, its menu opens the window or quits, and it shows popup alerts.
 

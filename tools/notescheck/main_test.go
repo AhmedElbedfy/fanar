@@ -122,3 +122,19 @@ func TestMissingNotesAndStamp(t *testing.T) {
 		t.Errorf("got %s", p)
 	}
 }
+
+// A second change within one version moves the stamp with a date.
+func TestDatedStampWithinAVersion(t *testing.T) {
+	root, run, write := repo(t)
+	write("internal/alerts/notify.go", "package alerts\n\nfunc Z() {}\n")
+	write("internal/alerts/NOTES.md", "# Alerts\n\nStamp: 1.0.0 (2026-12-19)\n")
+	run("commit", "-qam", "same version, dated stamp")
+	if p := problems(t, root); len(p) != 0 {
+		t.Errorf("got %v", p)
+	}
+	write("internal/alerts/NOTES.md", "# Alerts\n\nStamp: 1.0.0 (19 Dec)\n")
+	run("commit", "-qam", "bad date")
+	if p := problems(t, root); len(p) != 1 || !strings.Contains(p[0], "has no") {
+		t.Errorf("a stamp with a bad date passed: %v", p)
+	}
+}

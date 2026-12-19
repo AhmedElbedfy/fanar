@@ -1,8 +1,8 @@
 # server
 
-Stamp: 1.4.0
+Stamp: 1.5.0 (2026-12-19)
 
-The HTTP side: serves `ui/` and the JSON API the window uses, and nothing else.
+The HTTP side: serves `ui/` and the JSON API the window uses, in either mode.
 
 ## Files
 
@@ -10,20 +10,38 @@ The HTTP side: serves `ui/` and the JSON API the window uses, and nothing else.
 |---|---|
 | `api.go` | `NewServer(Options)`, routes, the guard, state, live stream (SSE), history, saving the map, subnet scan |
 | `snmp_api.go` | Routes for SNMP profiles, graphs and Draw the map for me |
+| `access.go` | Server mode: who may call each route (`routes`), sessions, CSRF, roles, audit of changes |
+| `account.go` | Server mode: sign-in, first admin, your password and two-step login, people, security, audit log |
 
 ## Interface
 
-- `NewServer(Options{Engine, Host, Dir, Quit, Alerts, SNMP})`, then `Handler()`.
+- `NewServer(Options{Engine, Host, Dir, Quit, Alerts, SNMP})` for PC mode.
+- Add `Server: true, Auth, Audit, Net` for server mode. Then `Handler()`.
 
 ## The guard (keep it)
 
-- Only the Host it listens on (`127.0.0.1:port` or `localhost:port`), so DNS rebinding fails.
-- `Origin` must match, and `Sec-Fetch-Site` must be same-origin, so other web pages in the same browser cannot reach the API.
-- Writes must be `application/json`, so a plain HTML form cannot post.
-- Headers: CSP `default-src 'self'`, `frame-ancestors 'none'`, nosniff, no-referrer, no-store.
-- Request bodies are size-limited with `http.MaxBytesReader`.
+PC mode:
+- Only 127.0.0.1 may connect, and only with the Host it listens on, so DNS rebinding fails.
+- `Origin` must match and `Sec-Fetch-Site` must be same-origin, so other web pages in the same browser cannot reach the API.
+
+Server mode:
+- Only the networks in `server.json` may connect; the Host must be in its `hosts` list when one is set.
+- HTTPS only, HSTS, and `X-Frame-Options: DENY`.
+- Every route not listed in `routes` in `access.go` is admin-only, so a new route is closed until someone opens it on purpose. Listed routes name the lowest role: viewer (look, Check now) or operator (`PUT /api/config`, the map and maintenance).
+- `putConfig` refuses a non-admin save that changes `Settings`, so operators edit the map but not the check settings.
+- Changes need the session's `X-CSRF-Token`. The cookie is `__Host-fanar`: HttpOnly, Secure, SameSite=Strict.
+- An account that must change its password or set up two-step login can only do that (`firstSteps`).
+- Every change is written to the audit log with who, their role, from where, and whether it worked; so are refusals. Sign-ins log themselves.
+- `/api/quit` is refused; the service stops from Windows.
+
+Both modes: writes must be `application/json`, bodies are size-limited, CSP `default-src 'self'` with `frame-ancestors 'none'`, nosniff, no-referrer, no-store.
 
 ## How to change it
 
-- A new route: decode with a size limit, validate, call the feature's method, and reply with `send` or `fail` (plain-English message). Add a test in `api_test.go`.
+- A new route: decode with a size limit, validate, call the feature's method, reply with `send` or `fail` (plain-English message). If viewers or operators may call it, add it to `routes` with the lowest role allowed. Add a test in `api_test.go` or `remote_test.go`.
 - Keep feature logic in the feature's folder. A handler should be a few lines.
+
+## Gotchas
+
+- Non-admins see `alerts` as null, `dir` empty and SNMP profiles without key endings in `/api/state`.
+- Sessions live in memory: restarting Fanar signs everyone out.

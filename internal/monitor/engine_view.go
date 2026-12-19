@@ -3,9 +3,10 @@ package monitor
 import (
 	"encoding/json"
 	"errors"
-	"fanar/internal/core"
 	"slices"
 	"time"
+
+	"fanar/internal/core"
 )
 
 // What the rest of the app may ask of the engine. Every method here takes
@@ -60,6 +61,13 @@ func (e *Engine) MarshalState(extra map[string]any) []byte {
 	extra["blind"] = e.blindAt()
 	b, _ := json.Marshal(extra)
 	return b
+}
+
+// Settings returns the settings in use now.
+func (e *Engine) Settings() core.Settings {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return e.cfg.Settings
 }
 
 // Events returns a copy of the whole event log.

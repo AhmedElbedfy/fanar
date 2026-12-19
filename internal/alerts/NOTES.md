@@ -1,6 +1,6 @@
 # alerts
 
-Stamp: 1.4.0
+Stamp: 1.5.0
 
 Sends alerts to Telegram and Discord, and keeps the bot token and webhook safe.
 
@@ -21,6 +21,7 @@ Sends alerts to Telegram and Discord, and keeps the bot token and webhook safe.
 
 ## Gotchas
 
-- Keys live only in `alerts.json` (0600). Never in `fanar.json`, backups, git or logs. `View` shows only the last 4 characters, and errors pass through `core.Scrub` so a key never reaches the window.
+- Keys live only in `alerts.json` (0600), sealed with DPAPI on Windows (`internal/secrets`); `sealed` and `opened` do it on save and load, and plain keys from older files still load.
+- Never in `fanar.json`, backups, git or logs. `View` shows only the last 4 characters, and errors pass through `core.Scrub` so a key never reaches the window.
 - An empty key in a change means "keep the saved one".
 - On HTTP 429 it waits for Retry-After once, up to 30 seconds.

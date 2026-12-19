@@ -2,7 +2,6 @@ package alerts
 
 import (
 	"encoding/json"
-	"fanar/internal/core"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -13,6 +12,9 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"fanar/internal/core"
+	"fanar/internal/secrets"
 )
 
 // Made-up keys. They have the right shape and work nowhere.
@@ -308,5 +310,22 @@ func TestAlertsQueueAndArrive(t *testing.T) {
 		if !strings.Contains(g, "Shop 7 is down") || !strings.Contains(g, "🔴") {
 			t.Errorf("message is %s", g)
 		}
+	}
+}
+
+// Keys go to the file sealed (DPAPI on Windows) and come back the same.
+func TestKeysAreSealedInTheFile(t *testing.T) {
+	c := AlertConf{}
+	c.Telegram.Token, c.Discord.Webhook = fakeToken, fakeHook
+	if got := opened(sealed(c)); got != c {
+		t.Errorf("round trip gave %+v", got)
+	}
+	if s := sealed(c); secrets.Available() && (s.Telegram.Token == fakeToken || !secrets.Sealed(s.Discord.Webhook)) {
+		t.Error("keys are not sealed")
+	}
+	// A key sealed by another account is dropped, and that service turned off.
+	c.Telegram.On, c.Telegram.Token = true, "dpapi:not-openable"
+	if got := opened(c); got.Telegram.On || got.Telegram.Token != "" {
+		t.Errorf("unreadable key kept: %+v", got.Telegram)
 	}
 }

@@ -50,3 +50,10 @@ func TestOpenDataUsesTheFolderGiven(t *testing.T) {
 		t.Errorf("got %s", got)
 	}
 }
+
+func TestSetupCodeShape(t *testing.T) {
+	a, b := setupCode(), setupCode()
+	if len(a) != 14 || a[4] != '-' || a[9] != '-' || a == b || strings.ToUpper(a) != a {
+		t.Errorf("codes %q %q", a, b)
+	}
+}
