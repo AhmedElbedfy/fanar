@@ -1,6 +1,6 @@
 # monitor
 
-Stamp: 1.8.0
+Stamp: 1.10.0
 
 The engine. It decides when each device is checked, what state it is in, and when to alert.
 

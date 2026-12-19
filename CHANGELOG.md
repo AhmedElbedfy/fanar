@@ -2,6 +2,14 @@
 
 One entry per version. Newest first.
 
+## 1.10.0 (2026-12-19)
+
+A status page for the helpdesk, and backup and restore of Fanar itself.
+
+- **Status page:** in server mode, `/status.html` shows each map and whether its devices are up, to anyone on the office network without signing in, once an admin turns it on. Optionally with device names. Never addresses, reasons or settings.
+- **Backup and restore of Fanar:** one file with everything Fanar keeps, encrypted with a passphrase (Argon2id and AES-256-GCM). Keys are opened inside the file and sealed again on restore, so a backup moves to a new server. A restore is checked first, changes nothing if anything is wrong, is finished at the next start, and keeps the data as it was. Admins only; every backup and restore is in the audit log.
+- Wazuh rules for backups and restores of Fanar.
+
 ## 1.9.0 (2026-12-19)
 
 The phone view and notes on outages.

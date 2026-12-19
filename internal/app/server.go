@@ -52,7 +52,7 @@ func runServer(data string) {
 
 // serve starts everything for server mode and returns when stop closes.
 func serve(data string, stop <-chan struct{}) error {
-	st, err := core.OpenStore(data)
+	st, err := openStore(data)
 	if err != nil {
 		return fmt.Errorf("Fanar cannot write its data folder %s: %w", data, err)
 	}
@@ -81,6 +81,10 @@ func serve(data string, stop <-chan struct{}) error {
 		return err
 	}
 	defer al.Close()
+	if restored != "" {
+		say("Finished restoring a backup. The data as it was is in %s", filepath.Join(data, restored))
+		al.Add(audit.Entry{Action: "fanar-restore-applied", OK: true, Detail: "the data as it was is in " + restored})
+	}
 
 	f, msg := start(st, data)
 	if f == nil {
@@ -114,7 +118,18 @@ func serve(data string, stop <-chan struct{}) error {
 		os.Remove(codeFile)
 	}
 
-	s := server.NewServer(server.Options{Engine: f.e, Dir: data, Alerts: f.n, SNMP: f.p, ISP: f.wan, Expiry: f.exp, Forward: f.fwd, Report: f.src, Weekly: f.rep, Backup: f.bak, BackupErr: f.bakErr, Incidents: f.inc, Server: true, Auth: a, Audit: al, Net: conf})
+	// After a restore, a Windows service stops with an error, so Windows
+	// starts it again (its recovery settings) and the restore is finished at
+	// start. Run in a terminal, Fanar asks to be started again instead.
+	var restart func()
+	if service.IsService() {
+		restart = func() {
+			say("Stopping so Windows starts Fanar again and finishes the restore.")
+			f.shutdown()
+			os.Exit(1)
+		}
+	}
+	s := server.NewServer(server.Options{Engine: f.e, Dir: data, Alerts: f.n, SNMP: f.p, ISP: f.wan, Expiry: f.exp, Forward: f.fwd, Report: f.src, Weekly: f.rep, Backup: f.bak, BackupErr: f.bakErr, Incidents: f.inc, SaveAll: f.saveAll, Restart: restart, Server: true, Auth: a, Audit: al, Net: conf})
 	ln, err := net.Listen("tcp", conf.Addr)
 	if err != nil {
 		return fmt.Errorf("Fanar could not listen on %s: %w. Change addr in %s", conf.Addr, err, st.Path("server.json"))

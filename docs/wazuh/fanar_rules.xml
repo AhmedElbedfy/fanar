@@ -131,4 +131,10 @@
     <description>Fanar audit: $(user) downloaded a full configuration: $(detail)</description>
   </rule>
 
+  <rule id="100827" level="10">
+    <if_sid>100820</if_sid>
+    <field name="action">^fanar-export$|^fanar-restore$|^fanar-restore-applied$</field>
+    <description>Fanar audit: $(action) by $(user) from $(srcip): $(detail)</description>
+  </rule>
+
 </group>

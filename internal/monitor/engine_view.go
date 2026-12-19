@@ -174,6 +174,17 @@ func (e *Engine) MarshalState(extra map[string]any) []byte {
 	return b
 }
 
+// Live gives every device's state now, and whether this PC sees nothing.
+func (e *Engine) Live() ([]Live, bool) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	out := make([]Live, 0, len(e.devs))
+	for _, d := range e.devs {
+		out = append(out, d.live())
+	}
+	return out, e.blindAt() > 0
+}
+
 // Settings returns the settings in use now.
 func (e *Engine) Settings() core.Settings {
 	e.mu.Lock()
