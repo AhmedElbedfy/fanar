@@ -135,6 +135,21 @@ export const dev = id => S.byId?.get(id)
 export const index = () => { S.byId = new Map(S.cfg.devices.map(d => [d.id, d])) }
 export const onMap = (d, m = S.map) => !!d.pos[m]
 export const mapDevs = (m = S.map) => S.cfg.devices.filter(d => d.pos[m])
+// Maps inside maps: Egypt > Cairo > Branch 7 > Rack.
+export const mapOf = id => S.cfg.maps.find(m => m.id === id)
+export const kidsOf = id => S.cfg.maps.filter(m => m.parent === id)
+export function within(id) { // the map and every map inside it
+  const out = [], todo = [id], seen = new Set()
+  while (todo.length) { const x = todo.shift(); if (seen.has(x)) continue; seen.add(x); out.push(x); todo.push(...kidsOf(x).map(m => m.id)) }
+  return out
+}
+export const devsWithin = id => { const ids = within(id); return S.cfg.devices.filter(d => ids.some(m => d.pos[m])) }
+export function mapPath(id) { // from the top map down to this one
+  const out = [], seen = new Set()
+  for (let m = mapOf(id); m && !seen.has(m.id); m = mapOf(m.parent)) { seen.add(m.id); out.unshift(m) }
+  return out
+}
+export const rootOf = id => mapPath(id)[0]?.id || id
 export const monitored = d => (d.addr && (d.ping || d.tcp.length > 0)) || !!d.http
 export function stat(d) {
   if (d.paused) return 'paused'

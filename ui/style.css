@@ -563,3 +563,35 @@ table.rt tr.go{cursor:pointer}
 .ubar{display:block;height:7px;border-radius:4px;background:var(--downsoft);overflow:hidden}
 .ubar i{display:block;height:100%;background:var(--up)}
 @media (max-width:600px){.tiles{grid-template-columns:repeat(2,1fr)}}
+
+/* ---------- 1.8.0: maps inside maps, pictures under maps ---------- */
+#tabs .sepr{color:var(--ink3,var(--ink2));align-self:center;padding:0 1px}
+#tabs button.crumb{padding:6px 8px}
+.region{cursor:pointer}
+.region .rbox{fill:var(--paper);stroke:var(--landline);stroke-width:1.2;vector-effect:non-scaling-stroke;filter:drop-shadow(0 1px 2px #0002)}
+.region .rbar{fill:var(--off)}
+.region.s-up .rbar{fill:var(--up)}
+.region.s-warn .rbar{fill:var(--warnfill)}
+.region.s-down .rbar{fill:var(--down)}
+.region.s-down .rbox{stroke:var(--down);stroke-width:2}
+.region .ico{fill:none;stroke:var(--ink2);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.region .rname{font-family:var(--disp);font-weight:600;font-size:14px;fill:var(--ink)}
+.region .rsub{font-size:12px;fill:var(--ink2)}
+.region.s-down .rsub{fill:var(--down);font-weight:600}
+.region .rgo{font-size:22px;fill:var(--ink2);text-anchor:middle}
+.region:hover .rbox,.region:focus .rbox{stroke:var(--draw);stroke-width:2}
+.edit .region{cursor:move}
+image.backdrop{pointer-events:none}
+.kv{display:grid;grid-template-columns:118px 1fr;gap:8px;padding:3px 0;font-size:13px}
+.warnt{color:var(--warn)}
+pre.pub{white-space:pre-wrap;word-break:break-all;background:var(--paper2);border-radius:8px;padding:8px 10px;font-size:12px;margin:6px 0;max-height:280px;overflow:auto}
+.cfgsplit{display:grid;grid-template-columns:220px 1fr;gap:14px;min-height:50vh}
+.vlist{display:flex;flex-direction:column;gap:2px;max-height:60vh;overflow:auto}
+.vlist button{text-align:left;padding:6px 9px;border-radius:7px;display:flex;flex-direction:column;gap:1px}
+.vlist button.on{background:var(--paper2)}
+.vlist button:hover{background:var(--paper2)}
+.cfgview pre{font:12px/1.45 ui-monospace,Consolas,monospace;white-space:pre;overflow:auto;max-height:60vh;background:var(--paper2);border-radius:8px;padding:10px;margin:0}
+pre.diff .add{background:#17824a26;display:block}
+pre.diff .del{background:#cf221826;display:block}
+pre.diff .gap{color:var(--ink2);display:block}
+@media (max-width:700px){.cfgsplit{grid-template-columns:1fr}.vlist{max-height:22vh}}

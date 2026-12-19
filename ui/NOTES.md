@@ -1,6 +1,6 @@
 # ui
 
-Stamp: 1.7.0
+Stamp: 1.8.0
 
 The window: plain HTML, CSS and JavaScript modules with no build step and no outside requests. `embed.go` puts them inside `fanar.exe`.
 
@@ -18,6 +18,8 @@ The window: plain HTML, CSS and JavaScript modules with no build step and no out
 | `isp.js` | ISP links: the device panel part, the Edit part, and the ISP links page |
 | `expiry.js` | Renewals: the Alerts page card, the device panel part, and the dates in Edit |
 | `alerts.js` | Quiet hours, escalation and areas, the weekly report settings and the Uptime report dialog, email, the Wazuh card, and Acknowledge |
+| `assets.js` | Asset details: the panel part, the Edit part, the Devices page table, CSV import (column names, matching by IP or name) |
+| `backup.js` | Configuration backups (admins): logins in Settings, the Edit part, the panel part, versions and what changed |
 | `util.js` | Shared state `S`, the `h()` element helper, API calls (with the CSRF token in server mode), status words, undo |
 | `account.js` | Server mode: sign-in, first admin, first steps, your account, people, security, audit log |
 | `style.css` | All styles, light and dark |

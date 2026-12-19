@@ -19,9 +19,10 @@ import (
 
 // Kinds of item.
 const (
-	Cert    = "cert"
-	License = "license"
-	Date    = "date"
+	Cert     = "cert"
+	License  = "license"
+	Date     = "date"
+	Warranty = "warranty"
 )
 
 // tlsPorts are the TCP checks that are worth reading a certificate from.
@@ -231,6 +232,9 @@ func (w *Watch) Items() ([]Item, int64) {
 			if err == nil {
 				out = append(out, Item{Dev: d.ID, Kind: Date, What: x.What, Expires: t.Unix(), Detail: "typed in by hand"})
 			}
+		}
+		if t, err := time.ParseInLocation("2006-01-02", d.Asset.Warranty, time.Local); err == nil {
+			out = append(out, Item{Dev: d.ID, Kind: Warranty, What: "Warranty", Expires: t.Unix(), Detail: "from the asset details"})
 		}
 		for _, l := range lic[d.ID] {
 			if l.Expires > 0 {

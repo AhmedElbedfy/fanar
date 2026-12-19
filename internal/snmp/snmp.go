@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"math"
 	"os"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -58,6 +59,15 @@ const (
 	// licensed, and when it expires, as text like "Sun Feb 10 21:00:00 2030".
 	oidFgLicDesc = ".1.3.6.1.4.1.12356.101.4.6.3.1.2.1.1"
 	oidFgLicExp  = ".1.3.6.1.4.1.12356.101.4.6.3.1.2.1.2"
+
+	// Hardware: ENTITY-MIB's chassis row, then the vendor's own values.
+	oidEntClass    = ".1.3.6.1.2.1.47.1.1.1.1.5"  // 3 = chassis
+	oidEntFirmware = ".1.3.6.1.2.1.47.1.1.1.1.9"  // entPhysicalFirmwareRev
+	oidEntSoftware = ".1.3.6.1.2.1.47.1.1.1.1.10" // entPhysicalSoftwareRev
+	oidEntSerial   = ".1.3.6.1.2.1.47.1.1.1.1.11"
+	oidEntModel    = ".1.3.6.1.2.1.47.1.1.1.1.13"
+	oidFnSerial    = ".1.3.6.1.4.1.12356.100.1.1.1.0" // FORTINET-CORE-MIB fnSysSerial
+	oidFgVersion   = ".1.3.6.1.4.1.12356.101.4.1.1.0" // fgSysVersion, like v7.2.8,build1639,...
 
 	oidHrCPU        = ".1.3.6.1.2.1.25.3.3.1.2"        // HOST-RESOURCES: load of each processor
 	oidFgCPU        = ".1.3.6.1.4.1.12356.101.4.1.3.0" // FortiGate fgSysCpuUsage
@@ -497,6 +507,14 @@ type Health struct {
 	Mem    float64   `json:"mem"`
 	Ifs    []IfNow   `json:"ifs"`
 	Lics   []License `json:"lics,omitempty"` // FortiGate contracts
+	Hw     *Hardware `json:"hw,omitempty"`   // serial, model, firmware, as the device says
+}
+
+// Hardware is what a device says about itself, for asset details.
+type Hardware struct {
+	Serial   string `json:"serial,omitempty"`
+	Model    string `json:"model,omitempty"`
+	Firmware string `json:"firmware,omitempty"`
 }
 
 // License is one contract a device reports, such as FortiGuard web filter.
@@ -544,6 +562,7 @@ type pollState struct {
 	oper     map[int]bool      // up at the last poll
 	flips    map[int][]int64   // when it went up or down, within 24 hours
 	lics     []License
+	hw       *Hardware
 }
 
 func (st *pollState) reset() { *st = pollState{} }
@@ -702,6 +721,10 @@ func poll(a Asker, st *pollState, now time.Time) (Health, error) {
 		st.lics = licenses(a)
 	}
 	h.Lics = st.lics
+	if st.hw == nil || st.polls%(metaEvery*6) == 0 {
+		st.hw = hardware(a, st.vendor, h.Descr)
+	}
+	h.Hw = st.hw
 	st.polls++
 	return h, nil
 }
@@ -760,6 +783,63 @@ func licenses(a Asker) []License {
 		out = append(out, License{Name: n, Expires: ExpiryTime(Text(exp[ix]))})
 	}
 	return out
+}
+
+var versionRe = regexp.MustCompile(`(?i)\bversion\s+([0-9][0-9A-Za-z.()_-]{0,40})`)
+
+// hardware reads the serial number, model and firmware: from the chassis row
+// of ENTITY-MIB, then from FortiGate's own values, then the firmware from the
+// system description ("... Version 15.2(7)E8, ..."). Missing values stay empty.
+func hardware(a Asker, vendor, descr string) *Hardware {
+	hw := &Hardware{}
+	if cls, err := Column(a, oidEntClass); err == nil {
+		idx := make([]int, 0, len(cls))
+		for ix, v := range cls {
+			if n, ok := Num(v); ok && n == 3 {
+				idx = append(idx, ix)
+			}
+		}
+		sort.Ints(idx)
+		if len(idx) > 0 {
+			i := "." + strconv.Itoa(idx[0])
+			v, _ := a.Get(oidEntSerial+i, oidEntModel+i, oidEntSoftware+i, oidEntFirmware+i)
+			hw.Serial = clean(Text(v[oidEntSerial+i]), 64)
+			hw.Model = clean(Text(v[oidEntModel+i]), 64)
+			hw.Firmware = clean(Text(v[oidEntSoftware+i]), 64)
+			if hw.Firmware == "" {
+				hw.Firmware = clean(Text(v[oidEntFirmware+i]), 64)
+			}
+		}
+	}
+	if vendor == "fortinet" {
+		v, _ := a.Get(oidFnSerial, oidFgVersion)
+		if s := clean(Text(v[oidFnSerial]), 64); s != "" {
+			hw.Serial = s
+		}
+		if f := clean(Text(v[oidFgVersion]), 64); f != "" {
+			hw.Firmware = strings.SplitN(f, ",", 2)[0] // "v7.2.8,build1639,..." -> v7.2.8
+		}
+	}
+	if hw.Firmware == "" {
+		if m := versionRe.FindStringSubmatch(descr); m != nil {
+			hw.Firmware = strings.TrimRight(m[1], ",.")
+		}
+	}
+	if *hw == (Hardware{}) {
+		return &Hardware{}
+	}
+	return hw
+}
+
+// clean keeps one line of printable text.
+func clean(s string, n int) string {
+	s = strings.Map(func(r rune) rune {
+		if r < 32 || r == 127 {
+			return -1
+		}
+		return r
+	}, s)
+	return core.CutRunes(strings.TrimSpace(s), n)
 }
 
 // ExpiryTime reads a FortiGate expiry such as "Sun Feb 10 21:00:00 2030".
@@ -1100,7 +1180,7 @@ func (p *Poller) store(r *snmpRun, h Health, now time.Time) {
 			f.In, f.Out, f.Err, f.Disc = -1, -1, -1, -1
 			h.Ifs = append(h.Ifs, f)
 		}
-		h.Name, h.Descr, h.Lics = r.now.Name, r.now.Descr, r.now.Lics
+		h.Name, h.Descr, h.Lics, h.Hw = r.now.Name, r.now.Descr, r.now.Lics, r.now.Hw
 		r.now = h
 		return
 	}
@@ -1275,6 +1355,19 @@ func (p *Poller) Device(id string) (map[string]any, bool) {
 		h.Ifs = []IfNow{}
 	}
 	return map[string]any{"health": h, "profile": prof.Name, "every": int(p.every.Seconds()), "busy": r.busy, "next": r.next.Unix(), "now": time.Now().Unix()}, true
+}
+
+// Hardware gives what each device said about itself at its last good poll.
+func (p *Poller) Hardware() map[string]Hardware {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	out := map[string]Hardware{}
+	for id, r := range p.runs {
+		if r.now.Hw != nil && *r.now.Hw != (Hardware{}) {
+			out[id] = *r.now.Hw
+		}
+	}
+	return out
 }
 
 // Licenses gives the contracts each device reported at its last good poll.

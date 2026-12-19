@@ -3,6 +3,7 @@ package core
 import (
 	"errors"
 	"fmt"
+	"math"
 	"net"
 	"net/url"
 	"regexp"
@@ -55,6 +56,8 @@ type Settings struct {
 	ReportOn   bool `json:"reportOn"`
 	ReportDay  int  `json:"reportDay"`
 	ReportHour int  `json:"reportHour"`
+	// Configuration backups run each night at BackupHour (0 to 23).
+	BackupHour int `json:"backupHour"`
 }
 
 // Quiet reports whether t is inside the quiet hours.
@@ -87,7 +90,29 @@ type Map struct {
 	ID    string `json:"id"`
 	Name  string `json:"name"`
 	Maint Maint  `json:"maint"` // maintenance for every device on this map
+	// Maps can sit inside each other, like Egypt > Cairo > Branch 7 > Rack.
+	// Parent is the map this one is inside ("" = top). At is where it is
+	// drawn on the parent, as one box with the state of everything inside.
+	Parent string      `json:"parent,omitempty"`
+	At     *[2]float64 `json:"at,omitempty"`
+	Bg     *Backdrop   `json:"bg,omitempty"` // a picture under the map
 }
+
+// Backdrop is a picture drawn under a map, such as a country outline or a
+// floor plan. The picture itself is in backdrops/<map id>.<Ext>; only an
+// admin or operator can upload one, through the server, which re-encodes it.
+type Backdrop struct {
+	Ext  string  `json:"ext"` // png or jpg
+	W    float64 `json:"w"`   // size on the map
+	H    float64 `json:"h"`
+	X    float64 `json:"x"`
+	Y    float64 `json:"y"`
+	Fade int     `json:"fade"` // 0 to 90 percent lighter
+	V    int64   `json:"v"`    // changes with each upload, so browsers fetch the new one
+}
+
+// MaxDepth is how many maps deep the tree may go.
+const MaxDepth = 6
 
 // Maint is planned work. Fanar keeps checking and logging, but sends no
 // alerts and does not count the time as downtime.
@@ -118,6 +143,19 @@ type Device struct {
 	Pos      map[string][2]float64 `json:"pos"`   // map id -> x,y
 	Wans     []Wan                 `json:"wans"`  // ISP links checked from here
 	Dates    []Due                 `json:"dates"` // renewals to warn about, typed in by hand
+	Asset    Asset                 `json:"asset"` // serial, model, firmware, warranty
+}
+
+// Asset is what a device is, for the inventory: typed in, imported from a
+// CSV file, or filled from what the device said over SNMP. Warranty is a
+// date like 2027-03-31 and is warned about like a renewal.
+type Asset struct {
+	Serial   string `json:"serial,omitempty"`
+	Model    string `json:"model,omitempty"`
+	Firmware string `json:"firmware,omitempty"`
+	Warranty string `json:"warranty,omitempty"`
+	Tag      string `json:"tag,omitempty"` // the company's asset tag
+	Place    string `json:"place,omitempty"`
 }
 
 // Wan is one ISP link of a device: an address on the far side of the link,
@@ -186,7 +224,7 @@ func DefaultConfig() *Config {
 	return &Config{
 		Rev: 1,
 		Settings: Settings{Interval: 30, Timeout: 1500, Fails: 3, SlowMs: 200, Sound: true, Popups: true, SnmpEvery: 60, WanEvery: 60, WanPings: 5, WarnDays: 30,
-			QuietFrom: "22:00", QuietTo: "07:00", GroupAreas: true, ReportHour: 8},
+			QuietFrom: "22:00", QuietTo: "07:00", GroupAreas: true, ReportHour: 8, BackupHour: 2},
 		Maps:    []Map{{ID: "main", Name: "Network"}},
 		Devices: []Device{}, Links: []Link{}, Zones: []Zone{},
 	}
@@ -215,6 +253,7 @@ func (c *Config) Clean() error {
 	s.EscalateMin = max(0, min(s.EscalateMin, 1440))
 	s.ReportDay = max(0, min(s.ReportDay, 6))
 	s.ReportHour = max(0, min(s.ReportHour, 23))
+	s.BackupHour = max(0, min(s.BackupHour, 23))
 	if s.EscalateMin > 0 && s.EscalateMin < 5 {
 		s.EscalateMin = 5
 	}
@@ -223,7 +262,7 @@ func (c *Config) Clean() error {
 	if len(c.Maps) == 0 {
 		c.Maps = []Map{{ID: "main", Name: "Network"}}
 	}
-	if len(c.Maps) > 50 || len(c.Devices) > 5000 || len(c.Links) > 20000 || len(c.Zones) > 1000 {
+	if len(c.Maps) > 400 || len(c.Devices) > 5000 || len(c.Links) > 20000 || len(c.Zones) > 1000 {
 		return errors.New("too many items")
 	}
 	maps := map[string]bool{}
@@ -237,7 +276,18 @@ func (c *Config) Clean() error {
 			m.Name = "Map"
 		}
 		m.Maint = m.Maint.tidy(now)
+		if m.At != nil && !(finite(m.At[0]) && finite(m.At[1])) {
+			m.At = nil
+		}
+		if b := m.Bg; b != nil {
+			if (b.Ext != "png" && b.Ext != "jpg") || !finite(b.W) || !finite(b.H) || b.W < 10 || b.H < 10 || b.W > 1e5 || b.H > 1e5 || !finite(b.X) || !finite(b.Y) {
+				m.Bg = nil
+			} else {
+				b.Fade = max(0, min(b.Fade, 90))
+			}
+		}
 	}
+	c.tidyTree(maps)
 
 	devs := map[string]bool{}
 	for i := range c.Devices {
@@ -375,7 +425,27 @@ func (d *Device) cleanExtras() error {
 		dates = append(dates, x)
 	}
 	d.Dates = dates
+	a := &d.Asset
+	for _, f := range []*string{&a.Serial, &a.Model, &a.Firmware, &a.Tag} {
+		*f = oneLine(*f, 64)
+	}
+	a.Place = oneLine(a.Place, 120)
+	if a.Warranty = strings.TrimSpace(a.Warranty); a.Warranty != "" {
+		if _, err := time.Parse("2006-01-02", a.Warranty); err != nil {
+			return fmt.Errorf("the warranty date of %q must look like 2027-03-31", d.Name)
+		}
+	}
 	return nil
+}
+
+// oneLine keeps printable text on one line, cut to n letters.
+func oneLine(s string, n int) string {
+	return Cut(strings.Map(func(r rune) rune {
+		if r < 32 || r == 127 {
+			return ' '
+		}
+		return r
+	}, s), n)
 }
 
 func pick[T any](c bool, a, b T) T {
@@ -434,4 +504,62 @@ func (c *Config) AreaOf(d Device) string {
 		}
 	}
 	return best
+}
+
+func finite(f float64) bool { return !math.IsNaN(f) && !math.IsInf(f, 0) && math.Abs(f) < 1e7 }
+
+// tidyTree drops a parent that does not exist, that would make a loop, or
+// that is too deep. The map keeps everything else; it moves to the top.
+func (c *Config) tidyTree(maps map[string]bool) {
+	parent := map[string]string{}
+	for _, m := range c.Maps {
+		parent[m.ID] = m.Parent
+	}
+	for i := range c.Maps {
+		m := &c.Maps[i]
+		if m.Parent == "" {
+			continue
+		}
+		if !maps[m.Parent] || m.Parent == m.ID {
+			m.Parent, parent[m.ID] = "", ""
+			continue
+		}
+		seen, at, depth := map[string]bool{m.ID: true}, m.Parent, 1
+		for at != "" {
+			if seen[at] || depth >= MaxDepth {
+				m.Parent, parent[m.ID] = "", ""
+				break
+			}
+			seen[at] = true
+			at, depth = parent[at], depth+1
+		}
+	}
+	for i := range c.Maps {
+		if c.Maps[i].Parent == "" {
+			c.Maps[i].At = nil
+		}
+	}
+}
+
+// Within lists the map and every map inside it, at any depth.
+func (c *Config) Within(id string) []string {
+	kids := map[string][]string{}
+	for _, m := range c.Maps {
+		if m.Parent != "" {
+			kids[m.Parent] = append(kids[m.Parent], m.ID)
+		}
+	}
+	out, todo := []string{}, []string{id}
+	seen := map[string]bool{}
+	for len(todo) > 0 {
+		x := todo[0]
+		todo = todo[1:]
+		if seen[x] {
+			continue
+		}
+		seen[x] = true
+		out = append(out, x)
+		todo = append(todo, kids[x]...)
+	}
+	return out
 }

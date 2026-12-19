@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"fanar/internal/alerts"
+	"fanar/internal/backup"
 	"fanar/internal/checks"
 	"fanar/internal/core"
 	"fanar/internal/expiry"
@@ -65,18 +66,20 @@ func Run() {
 
 // parts are the features every mode runs.
 type parts struct {
-	store *core.Store
-	dir   string
-	e     *monitor.Engine
-	n     *alerts.Notifier
-	p     *snmp.Poller
-	wan   *isp.Checker
-	exp   *expiry.Watch
-	fwd   *forward.Forwarder
-	rep   *report.Weekly
-	src   report.Source
-	stop  chan struct{}
-	once  sync.Once
+	store  *core.Store
+	dir    string
+	e      *monitor.Engine
+	n      *alerts.Notifier
+	p      *snmp.Poller
+	wan    *isp.Checker
+	exp    *expiry.Watch
+	bak    *backup.Manager // nil when backup.json can't be opened; bakErr says why
+	bakErr string
+	fwd    *forward.Forwarder
+	rep    *report.Weekly
+	src    report.Source
+	stop   chan struct{}
+	once   sync.Once
 }
 
 // start opens the data folder and starts checking. It returns a plain
@@ -106,6 +109,13 @@ func start(st *core.Store, dir string) (*parts, string) {
 	f.exp = expiry.New(st.Path("expiry.json"))
 	f.exp.Report, f.exp.Licenses = f.e.Report, f.p.Licenses
 	f.exp.Sync(cfg)
+	if f.bak, err = backup.New(st.Path("backup.json"), st.Path("backups")); err != nil {
+		f.bakErr = err.Error()
+	} else {
+		f.bak.Report, f.bak.Hour = f.e.Report, func() int { return f.e.Settings().BackupHour }
+		f.bak.Sync(cfg)
+		go f.bak.Loop(f.stop)
+	}
 	f.src = report.Source{Config: f.e.Config, Totals: f.e.Totals, Events: f.e.Events, ISP: f.wan.Uptime}
 	f.rep = report.NewWeekly(st.Path("report.json"), f.src, f.n.Report)
 	go f.e.Loop(f.stop)
@@ -148,7 +158,7 @@ func runPC(port int, data string, hidden bool) {
 		tray.Fatal(msg)
 	}
 	url := "http://" + host + "/"
-	s := server.NewServer(server.Options{Engine: f.e, Host: host, Dir: dir, Quit: tray.Quit, Alerts: f.n, SNMP: f.p, ISP: f.wan, Expiry: f.exp, Forward: f.fwd, Report: f.src, Weekly: f.rep})
+	s := server.NewServer(server.Options{Engine: f.e, Host: host, Dir: dir, Quit: tray.Quit, Alerts: f.n, SNMP: f.p, ISP: f.wan, Expiry: f.exp, Forward: f.fwd, Report: f.src, Weekly: f.rep, Backup: f.bak, BackupErr: f.bakErr})
 	srv := &http.Server{Handler: s.Handler(), ReadHeaderTimeout: 5 * time.Second}
 	go srv.Serve(ln)
 	if !hidden {

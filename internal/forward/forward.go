@@ -112,6 +112,8 @@ func level(ev core.Event) string {
 	case ev.Kind == "escalate", ev.Kind == "blind", ev.Kind == "stilldown",
 		ev.Kind == "dev" && ev.To == "down", ev.Kind == "steady" && ev.To == "down", ev.Kind == "wan" && ev.To == "down":
 		return "alert"
+	case ev.Kind == "backup" && ev.To == "failed":
+		return "warning"
 	case ev.Kind == "flap", ev.Kind == "expiry", ev.Kind == "wan" && ev.To == "poor", ev.Kind == "dev" && (ev.To == "warn" || ev.To == "unreach"):
 		return "warning"
 	}

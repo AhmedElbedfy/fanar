@@ -1001,7 +1001,7 @@ func (e *Engine) escalate(now time.Time) {
 }
 
 func alertText(evs []core.Event, area map[string]string) (title, text string, bad bool) {
-	var down, up, flap, wanBad, wanOK, due []string
+	var down, up, flap, wanBad, wanOK, due, saved []string
 	var downIDs []string
 	after := false // a device is still down when its maintenance ended
 	for _, v := range evs {
@@ -1016,6 +1016,8 @@ func alertText(evs []core.Event, area map[string]string) (title, text string, ba
 			wanBad = append(wanBad, v.Name+" "+v.What+": "+v.Reason)
 		case v.Kind == "expiry":
 			due = append(due, v.Name+": "+v.What+" "+v.Reason)
+		case v.Kind == "backup":
+			saved = append(saved, v.Name+": "+v.Reason)
 		case v.Kind == "flap":
 			flap = append(flap, v.Name)
 		case v.Kind == "steady" && v.To == stDown:
@@ -1099,7 +1101,14 @@ func alertText(evs []core.Event, area map[string]string) (title, text string, ba
 			text = strings.TrimSpace(text + "\nRenewals: " + list(due))
 		}
 	}
-	return title, text, len(down) > 0 || len(flap) > 0 || len(wanBad) > 0 || len(due) > 0
+	if len(saved) > 0 {
+		if title == "" {
+			title, text = pick(len(saved) == 1, "Configuration backup failed", core.Itoa(len(saved))+" configuration backups failed"), lines(saved)
+		} else {
+			text = strings.TrimSpace(text + "\nBackups failed: " + list(saved))
+		}
+	}
+	return title, text, len(down) > 0 || len(flap) > 0 || len(wanBad) > 0 || len(due) > 0 || len(saved) > 0
 }
 
 // byArea folds devices of one area into one line, "Branch 7 (6 devices)".

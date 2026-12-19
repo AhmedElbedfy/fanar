@@ -44,6 +44,7 @@ var routes = map[string]string{
 	"GET /api/events":           anyone,
 	"GET /api/snmp/live":        anyone,
 	"GET /api/snmp/dev":         anyone,
+	"GET /api/snmp/hardware":    anyone,
 	"GET /api/snmp/points":      anyone,
 	"POST /api/check":           anyone,
 	"GET /api/scan":             anyone,
@@ -55,6 +56,8 @@ var routes = map[string]string{
 	"GET /api/expiry":           anyone,
 	"POST /api/expiry/check":    anyone,   // reads the certificates again
 	"POST /api/ack":             operator, // "I have seen this outage": stops its escalation
+	"POST /api/backdrop":        operator, // a picture under a map, part of drawing it
+	"GET /api/backdrop":         anyone,
 	"GET /api/report":           anyone,
 	"GET /api/report.pdf":       anyone,
 }

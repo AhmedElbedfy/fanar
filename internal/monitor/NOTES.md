@@ -1,6 +1,6 @@
 # monitor
 
-Stamp: 1.7.0
+Stamp: 1.8.0
 
 The engine. It decides when each device is checked, what state it is in, and when to alert.
 
@@ -23,7 +23,7 @@ The engine. It decides when each device is checked, what state it is in, and whe
 - When nothing private answers, this PC is off the network ("blind"), so nothing is called down.
 - Down 3 times in 30 minutes is flapping: one alert, then quiet until it is steady for 15 minutes.
 - Maintenance keeps checking and logging but sends no alerts and counts no downtime.
-- `Report` takes `wan` and `expiry` events from other features: logged like any event, alerted with the device alerts (one message for what arrives together), never during the device's maintenance. `alertText` words them.
+- `Report` takes `wan` and `expiry` events from other features: logged like any event, alerted with the device alerts (one message for what arrives together), never during the device's maintenance. `alertText` words them, and `backup` events (failed backups) too.
 
 - Quiet hours hold remote alerts (the tray popup still shows) and send one summary when they end, unless `QuietBreak` or more devices go down in one batch.
 - An outage nobody acknowledged escalates once after `EscalateMin`, through `OnEscalate`. Time in quiet hours, maintenance or flapping doesn't count; the timer starts again when quiet hours end. `Ack` stops it and logs an `ack` event.

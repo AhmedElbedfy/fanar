@@ -2,6 +2,17 @@
 
 One entry per version. Newest first.
 
+## 1.8.0 (2026-12-19)
+
+Maps inside maps, asset details and nightly configuration backups.
+
+- **Maps inside maps:** a map can sit inside another, up to six deep, such as Egypt, Cairo, Branch 7, the rack. Each one shows on its parent as a box with the state of everything inside it; click it to open, and the names at the top lead back. A map can have a picture under it (PNG or JPEG), which Fanar draws again from its pixels.
+- **Asset details:** serial number, model, firmware, warranty, asset tag and place for each device. Read over SNMP (ENTITY-MIB and FortiGate) where the device shares them, typed in, or imported from a CSV file matched by IP or name. Warranty dates are warned about like renewals.
+- **Configuration backups:** each night, over SSH with a read-only login, FortiGate `show` and Cisco `show running-config`. Versions are kept only when something changed, encrypted with AES-256-GCM under a DPAPI-sealed key, compared line by line, and shown with secrets masked. The device's SSH key is saved at the first backup, which an admin starts, and checked every time. Admins only; a raw download goes to the audit log. Logins can use a key Fanar makes, so the device never learns a secret.
+- Wazuh rules for changed configurations, failed backups and raw downloads.
+- New files in the data folder: `backup.json`, `backups\` and `backdrops\`.
+- Uses `golang.org/x/crypto/ssh`, part of a module Fanar already uses. No new modules.
+
 ## 1.7.0 (2026-12-19)
 
 Smarter alerts, email, a Wazuh link and an uptime report.

@@ -71,3 +71,24 @@ func TestExpiryTime(t *testing.T) {
 		}
 	}
 }
+
+func TestHardware(t *testing.T) {
+	f := Fortigate()
+	f.set(oidEntClass+".1", int64(3))
+	f.set(oidEntModel+".1", []byte("FGT60F"))
+	f.set(oidEntSerial+".1", []byte("ignored-by-fnSysSerial"))
+	f.set(oidFnSerial, []byte("FGT60FTK2009XXXX\n"))
+	f.set(oidFgVersion, []byte("v7.2.8,build1639,240313 (GA.M)"))
+	h, err := poll(f, &pollState{}, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if h.Hw == nil || *h.Hw != (Hardware{Serial: "FGT60FTK2009XXXX", Model: "FGT60F", Firmware: "v7.2.8"}) {
+		t.Errorf("fortigate hardware: %+v", h.Hw)
+	}
+	// A device with no ENTITY-MIB: the firmware comes from sysDescr.
+	hw := hardware(&FakeAgent{Vals: map[string]any{}}, "cisco", "Cisco IOS Software, C2960X Software (C2960X-UNIVERSALK9-M), Version 15.2(7)E8, RELEASE SOFTWARE (fc3)")
+	if hw.Firmware != "15.2(7)E8" || hw.Serial != "" {
+		t.Errorf("from sysDescr: %+v", hw)
+	}
+}

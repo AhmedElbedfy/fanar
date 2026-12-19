@@ -1,10 +1,12 @@
 // The right-hand panel: what is happening now, one device, or an edit form.
-import { S, h, svg, icon, ICON, KINDS, $, ib, btn, dot, stat, dev, title, tally, ms, pct, span, now, when, clock, many, uid, change, pickSel, one, ups, loops, kindName, monitored, toast, api, STATUS, MEANS, portName, pref, mapDevs, maintActive, mapInMaint, maintEnd, untilText, MAINT_FOR, startMaint } from './util.js'
-import { reveal, flash, tidy, join, draw } from './map.js'
+import { S, h, svg, icon, ICON, KINDS, $, ib, btn, dot, stat, dev, title, tally, ms, pct, span, now, when, clock, many, uid, change, pickSel, one, ups, loops, kindName, monitored, toast, api, STATUS, MEANS, portName, pref, mapDevs, maintActive, mapInMaint, maintEnd, untilText, MAINT_FOR, startMaint, mapOf, kidsOf, within } from './util.js'
+import { reveal, flash, tidy, join, draw, centre } from './map.js'
 import { snmpPanel, snmpPick, discover, profName } from './snmp.js'
 import { ispPanel, ispForm } from './isp.js'
 import { expiryPanel, datesForm } from './expiry.js'
 import { ackRow } from './alerts.js'
+import { assetPanel, assetForm } from './assets.js'
+import { backupPanel, backupForm } from './backup.js'
 
 const el = $('#panel')
 let range = '24h', hist = null, histFor = ''
@@ -17,7 +19,7 @@ export function panel() {
   if (S.edit && kind === 'dev' && dev(id)) return el.replaceChildren(...form(dev(id)))
   if (S.edit && kind === 'link') { const l = S.cfg.links.find(l => l.id === id); if (l) return el.replaceChildren(...linkForm(l)) }
   if (S.edit && kind === 'zone') { const z = S.cfg.zones.find(z => z.id === id); if (z) return el.replaceChildren(...zoneForm(z)) }
-  if (kind === 'dev' && dev(id)) { histFor = ''; hist = null; recentFor = ''; el.replaceChildren(h('div', { id: 'p-live' }), h('div', { id: 'p-how', class: 'sec' }), h('div', { id: 'p-recent', class: 'sec' }), h('div', { id: 'p-chart', class: 'sec' }), h('div', { id: 'p-isp', class: 'sec', hidden: true }), h('div', { id: 'p-snmp', class: 'sec', hidden: true }), h('div', { id: 'p-exp', class: 'sec', hidden: true }), h('div', { id: 'p-rest' })); details(); chart(); ispPanel(dev(id)); snmpPanel(dev(id)); expiryPanel(dev(id)); return }
+  if (kind === 'dev' && dev(id)) { histFor = ''; hist = null; recentFor = ''; el.replaceChildren(h('div', { id: 'p-live' }), h('div', { id: 'p-how', class: 'sec' }), h('div', { id: 'p-recent', class: 'sec' }), h('div', { id: 'p-chart', class: 'sec' }), h('div', { id: 'p-isp', class: 'sec', hidden: true }), h('div', { id: 'p-snmp', class: 'sec', hidden: true }), h('div', { id: 'p-exp', class: 'sec', hidden: true }), h('div', { id: 'p-asset', class: 'sec', hidden: true }), h('div', { id: 'p-bak', class: 'sec', hidden: true }), h('div', { id: 'p-rest' })); details(); chart(); ispPanel(dev(id)); snmpPanel(dev(id)); expiryPanel(dev(id)); assetPanel(dev(id)); backupPanel(dev(id)); return }
   if (S.edit) return el.replaceChildren(...mapForm())
   el.replaceChildren(...overview())
 }
@@ -130,6 +132,7 @@ export function say(e) {
   }
   const name = e.n ? many(e.n, 'device') : (dev(e.dev) && title(dev(e.dev))) || e.name || 'Deleted device'
   if (e.kind === 'stilldown') return ['down', name, 'Still down after maintenance ended']
+  if (e.kind === 'backup') return e.to === 'failed' ? ['warn', name, 'Configuration backup failed: ' + e.reason] : e.to === 'changed' ? ['none', name, 'Configuration changed: ' + e.reason] : ['up', name, 'Configuration backed up again']
   if (e.kind === 'ack') return ['down', name, `Acknowledged by ${e.by || 'someone'}`]
   if (e.kind === 'escalate') return ['down', name, `Escalated: still down after ${span(e.dur)} and nobody acknowledged it`]
   if (e.kind === 'wan') {
@@ -353,6 +356,8 @@ function form(d) {
   h('div', { class: 'sec' }, h('h3', {}, 'SNMP graphs'), snmpPick(d.snmp, v => set('snmp', v), 'Ask it over SNMP with')),
   ispForm(d, field, quiet),
   datesForm(d, field, quiet),
+  assetForm(d, field, quiet),
+  backupForm(d, field),
   h('div', { class: 'sec' }, h('h3', {}, 'Maintenance'), maintRow(d, true)),
   h('div', { class: 'sec' }, h('h3', {}, 'Connected to'),
     h('div', { class: links.length > 7 ? 'many' : '' }, links.length ? links.map(l => { const o = dev(l.a === d.id ? l.b : l.a); return h('div', { class: 'conn' }, h('button', { class: 'lk', type: 'button', dir: 'auto', title: 'Edit this connection', onclick: () => pickSel('link', [l.id]) }, title(o)), h('span', { class: 'r' }, !l.dep ? 'same level' : l.b === d.id ? 'upstream' : 'behind it'), ib('x', 'Remove this connection', () => change(c => { c.links = c.links.filter(x => x !== l) }))) }) : h('p', { class: 'dim' }, 'Nothing yet. If its upstream device goes down, this one shows as unreachable instead of raising its own alert.')),
@@ -420,8 +425,75 @@ function mapForm() {
     h('div', { style: 'display:grid;gap:7px;margin-top:16px' }, btn('Add a device', () => S.on.add(), '', 'plus'), btn('Paste a list of devices', () => S.on.paste(), '', 'paste'), btn('Scan a subnet', () => S.on.scan(), '', 'scan'), btn('Draw the map for me', discover, '', 'auto'), btn('Tidy up the layout', tidy, '', 'tidy'))),
   h('div', { class: 'sec' }, h('h3', {}, 'Good to know'), h('div', {},
     key('Drag +', 'Connect two devices'), key('Shift Drag', 'Select several'), key('Arrows', 'Nudge'), key('Del', 'Delete'), key('Ctrl Z', 'Undo'), key('F', 'Show the whole map'), key('E', 'Finish editing'))),
+  mapPlace(m), backdropForm(m),
   S.cfg.maps.length > 1 ? h('div', { class: 'sec' }, btn('Delete this map', () => {
-    change(c => { for (const d of c.devices) delete d.pos[m.id]; c.devices = c.devices.filter(d => Object.keys(d.pos).length); const ids = new Set(c.devices.map(d => d.id)); c.links = c.links.filter(l => ids.has(l.a) && ids.has(l.b)); c.zones = c.zones.filter(z => z.map !== m.id); c.maps = c.maps.filter(x => x.id !== m.id); S.map = c.maps[0].id })
-    toast(`${m.name} deleted`, 'Undo', S.on.undo)
+    const kids = kidsOf(m.id).length
+    change(c => { for (const d of c.devices) delete d.pos[m.id]; c.devices = c.devices.filter(d => Object.keys(d.pos).length); const ids = new Set(c.devices.map(d => d.id)); c.links = c.links.filter(l => ids.has(l.a) && ids.has(l.b)); c.zones = c.zones.filter(z => z.map !== m.id)
+      for (const k of c.maps) if (k.parent === m.id) { k.parent = m.parent || ''; k.at = m.parent ? m.at || [0, 0] : undefined } // the maps inside move up one level
+      c.maps = c.maps.filter(x => x.id !== m.id); S.map = m.parent && c.maps.some(x => x.id === m.parent) ? m.parent : c.maps.find(x => !x.parent)?.id || c.maps[0].id })
+    if (m.bg) api('POST', 'backdrop', { map: m.id, remove: true }).catch(() => {})
+    toast(`${m.name} deleted${kids ? `. The ${many(kids, 'map')} inside moved up` : ''}`, 'Undo', S.on.undo)
   }, 'warnout'), h('span', { class: 'help' }, n ? `${many(n, 'device')} on it. The ones shown on other maps stay there.` : 'It is empty.')) : '']
+}
+
+// Where a map sits: inside another map, drawn there as one box that opens it.
+// Egypt > Cairo > Branch 7 > Rack.
+function mapPlace(m) {
+  const mine = new Set(within(m.id)) // a map can't go inside itself or its own maps
+  const opts = S.cfg.maps.filter(x => !mine.has(x.id))
+  const sel = h('select', { onchange: e => {
+    const p = e.target.value
+    change(() => { m.parent = p; m.at = p ? freeSpot(p) : undefined }, quiet)
+    toast(p ? `${m.name} is now inside ${mapOf(p).name}` : `${m.name} is now a top map`)
+    S.on.cfg({ keepPanel: true })
+  } }, h('option', { value: '' }, 'Nothing: a top map'), opts.map(x => h('option', { value: x.id, selected: x.id === m.parent }, x.name)))
+  const kids = kidsOf(m.id)
+  return h('div', { class: 'sec' }, h('h3', {}, 'Maps inside maps'),
+    h('p', { class: 'dim small' }, 'Put a region inside the country, a branch inside the region, a rack inside the branch. A map inside this one shows here as one box with the state of everything in it, and opens when you click it.'),
+    field('This map is inside', sel),
+    h('div', { class: 'row', style: 'margin-top:10px' }, btn('Add a map inside this one', () => {
+      const k = { id: uid(), name: `New map ${S.cfg.maps.length + 1}`, parent: m.id, at: freeSpot(m.id) }
+      change(c => c.maps.push(k)); draw(); toast(`${k.name} added. Click its box to open it and rename it.`)
+    }, '', 'plus')),
+    kids.length ? h('p', { class: 'help' }, `Inside: ${kids.map(k => k.name).join(', ')}. Drag their boxes to place them.`) : '')
+}
+
+// A place for a new map box: the middle of the view if it is free, or beside
+// the other boxes.
+function freeSpot(id) {
+  const busy = kidsOf(id).filter(k => k.at).map(k => k.at)
+  let [x, y] = id === S.map ? centre() : [0, 0]
+  x = Math.round(x / 10) * 10; y = Math.round(y / 10) * 10
+  while (busy.some(([a, b]) => Math.abs(a - x) < 210 && Math.abs(b - y) < 90)) x += 220
+  return [x, y]
+}
+
+// A picture under the map: a country outline, a floor plan, a rack photo.
+function backdropForm(m) {
+  const file = h('input', { type: 'file', accept: 'image/png,image/jpeg', hidden: true, onchange: async () => {
+    const f = file.files[0]
+    file.value = ''
+    if (!f) return
+    if (f.size > 6 << 20) return toast('The picture can be up to 6 MB.')
+    const data = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(f) })
+    toast('Uploading the picture…')
+    try {
+      const v = await api('POST', 'backdrop', { map: m.id, data })
+      const k = 1600 / Math.max(v.w, v.h) // the long side 1600 wide, about two screens
+      change(() => { m.bg = { ext: v.ext, w: Math.round(v.w * k), h: Math.round(v.h * k), x: m.bg?.x || 0, y: m.bg?.y || 0, fade: m.bg?.fade ?? 30, v: v.v } }, quiet)
+      toast('Picture added under the map'); draw()
+    } catch (e) { toast(e.message) }
+  } })
+  const b = m.bg
+  const num = (label, key, lo, hi, help) => field(label, h('input', { type: 'number', min: lo, max: hi, value: key === 'size' ? Math.round(b.w) : b[key], onchange: e => {
+    const v = +e.target.value
+    if (!(v >= lo && v <= hi)) { toast(`Use a number from ${lo} to ${hi}.`); return }
+    change(() => { if (key === 'size') { const r = b.h / b.w; b.w = v; b.h = Math.round(v * r) } else b[key] = v }, quiet); draw()
+  } }), help)
+  return h('div', { class: 'sec' }, h('h3', {}, 'Picture under the map'),
+    b ? [h('div', { class: 'two' }, num('Width on the map', 'size', 20, 20000, 'The height follows.'), num('Lighter by (%)', 'fade', 0, 90)),
+      h('div', { class: 'two' }, num('Left edge', 'x', -20000, 20000), num('Top edge', 'y', -20000, 20000))]
+      : h('p', { class: 'dim small' }, 'A PNG or JPEG of up to 6 MB, such as a map of the country or a floor plan. Fanar keeps only the picture itself, drawn again, without any data hidden in the file.'),
+    h('div', { class: 'row', style: 'margin-top:10px' }, btn(b ? 'Change the picture' : 'Add a picture', () => file.click()), file,
+      b ? btn('Remove the picture', () => { change(() => { delete m.bg }, quiet); api('POST', 'backdrop', { map: m.id, remove: true }).catch(() => {}); draw() }, 'warnout') : ''))
 }

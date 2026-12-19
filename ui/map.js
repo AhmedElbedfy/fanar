@@ -1,8 +1,8 @@
 // The map: drawing, moving, joining.
-import { S, h, svg, icon, ICON, KINDS, $, ib, btn, stat, dev, title, mapDevs, worst, tally, ms, span, now, uid, change, begin, commit, pickSel, one, loops, kindName, monitored, toast, doUndo, doRedo, canUndo, canRedo, inMaint } from './util.js'
+import { S, h, svg, icon, ICON, KINDS, $, ib, btn, stat, dev, title, mapDevs, worst, tally, kidsOf, devsWithin, mapOf, many, ms, span, now, uid, change, begin, commit, pickSel, one, loops, kindName, monitored, toast, doUndo, doRedo, canUndo, canRedo, inMaint } from './util.js'
 import { linkRate, rateText, rateTip, discover } from './snmp.js'
 
-const root = $('#svg'), world = $('#world'), gz = $('#gz'), gl = $('#gl'), gn = $('#gn'), go = $('#go'), stage = $('#stage')
+const root = $('#svg'), world = $('#world'), gb = $('#gb'), gr = $('#gr'), gz = $('#gz'), gl = $('#gl'), gn = $('#gn'), go = $('#go'), stage = $('#stage')
 const R = 20
 let cams = {}
 try { cams = JSON.parse(localStorage.getItem('fanar.cams') || '{}') } catch { /* private window */ }
@@ -40,6 +40,9 @@ export function bounds(list = mapDevs(), zones = S.cfg.zones.filter(z => z.map =
   let a = 1e9, b = 1e9, c = -1e9, d = -1e9
   for (const v of list) { const [x, y] = v.pos[S.map]; a = Math.min(a, x - 55); b = Math.min(b, y - 30); c = Math.max(c, x + 55); d = Math.max(d, y + 62) }
   for (const z of zones) { a = Math.min(a, z.x); b = Math.min(b, z.y); c = Math.max(c, z.x + z.w); d = Math.max(d, z.y + z.h) }
+  for (const m of kidsOf(S.map)) if (m.at) { a = Math.min(a, m.at[0] - RW / 2); b = Math.min(b, m.at[1] - RH / 2); c = Math.max(c, m.at[0] + RW / 2); d = Math.max(d, m.at[1] + RH / 2) }
+  const bg = mapOf(S.map)?.bg
+  if (bg) { a = Math.min(a, bg.x); b = Math.min(b, bg.y); c = Math.max(c, bg.x + bg.w); d = Math.max(d, bg.y + bg.h) }
   return a > c ? null : [a, b, c, d]
 }
 export function fit() {
@@ -66,7 +69,8 @@ export function flash(id) {
 
 // ---------- Drawing ----------
 
-const nodes = new Map(), wires = new Map(), areas = new Map()
+const nodes = new Map(), wires = new Map(), areas = new Map(), regions = new Map()
+const RW = 200, RH = 78 // a map inside this one, drawn as one box
 const short = (s, n) => [...s].length > n ? [...s].slice(0, n - 1).join('') + '…' : s
 
 // Seen from far away names are larger, so there is room for less of them.
@@ -89,7 +93,17 @@ const zoneAt = (x, y) => S.cfg.zones.filter(z => z.map === S.map && x >= z.x && 
 const inZone = z => mapDevs().filter(d => { const [x, y] = d.pos[S.map]; return x >= z.x && x <= z.x + z.w && y >= z.y && y <= z.y + z.h })
 
 export function draw() {
-  for (const [m, g] of [[nodes, gn], [wires, gl], [areas, gz]]) { m.clear(); g.replaceChildren() }
+  for (const [m, g] of [[nodes, gn], [wires, gl], [areas, gz], [regions, gr]]) { m.clear(); g.replaceChildren() }
+  const here = mapOf(S.map), bg = here?.bg
+  gb.replaceChildren(bg ? svg('image', { href: `/api/backdrop?map=${encodeURIComponent(here.id)}&v=${bg.v}`, x: bg.x, y: bg.y, width: bg.w, height: bg.h, preserveAspectRatio: 'none', opacity: 1 - bg.fade / 100, class: 'backdrop' }) : '')
+  for (const m of kidsOf(S.map).filter(m => m.at)) {
+    const g = svg('g', { 'data-region': m.id, tabindex: '0', role: 'button', 'aria-label': `Open ${m.name}` }, svg('title'),
+      svg('rect', { class: 'rbox', x: -RW / 2, y: -RH / 2, width: RW, height: RH, rx: 12 }), svg('rect', { class: 'rbar', x: -RW / 2, y: -RH / 2, width: 7, height: RH, rx: 3 }),
+      svg('path', { class: 'ico', d: ICON.map, transform: `translate(${-RW / 2 + 16} -24) scale(.85)` }),
+      svg('text', { class: 'rname', x: -RW / 2 + 42, y: -6 }, short(m.name, 18)), svg('text', { class: 'rsub', x: -RW / 2 + 42, y: 14 }), svg('text', { class: 'rgo', x: RW / 2 - 14, y: 5 }, '›'))
+    g.addEventListener('keydown', e => { if (e.key === 'Enter') S.on.openMap?.(m.id) })
+    regions.set(m.id, g); gr.append(g); placeRegion(m)
+  }
   for (const z of S.cfg.zones.filter(z => z.map === S.map).sort((a, b) => b.w * b.h - a.w * a.h)) {
     const g = svg('g', { 'data-zone': z.id }, svg('rect', { class: 'area', rx: 6 }), svg('text', { class: 'lbl' }, z.label), svg('text', { class: 'cnt' }), svg('rect', { class: 'knob', width: 13, height: 13, rx: 3 }))
     areas.set(z.id, g); gz.append(g); placeZone(z)
@@ -116,6 +130,7 @@ export function draw() {
   emptyState()
 }
 
+function placeRegion(m) { regions.get(m.id)?.setAttribute('transform', `translate(${m.at[0]} ${m.at[1]})`) }
 function placeNode(d) { const [x, y] = d.pos[S.map]; nodes.get(d.id)?.setAttribute('transform', `translate(${x} ${y})`) }
 function placeZone(z) {
   const g = areas.get(z.id), [r, t, c, k] = g.children
@@ -193,6 +208,15 @@ export function paint(ids) {
     g.setAttribute('class', `link s-${s}${flap ? ' flap' : ''}${S.sel.kind === 'link' && S.sel.ids.has(l.id) ? ' sel' : ''}`)
   }
   rates()
+  for (const m of kidsOf(S.map)) {
+    const g = regions.get(m.id)
+    if (!g) continue
+    const list = devsWithin(m.id).filter(d => monitored(d) && !d.paused), t = tally(list), s = S.blind && list.length ? 'unseen' : worst(list)
+    g.setAttribute('class', `region s-${s}${S.sel.kind === 'region' && S.sel.ids.has(m.id) ? ' sel' : ''}`)
+    const sub = !list.length ? (kidsOf(m.id).length ? many(kidsOf(m.id).length, 'map') + ' inside' : 'Empty') : t.down ? `${t.down} down of ${list.length}` : t.unreach ? `${t.unreach} unreachable` : t.warn ? `${t.warn} with warnings` : `All ${list.length} up`
+    g.querySelector('.rsub').textContent = sub
+    g.querySelector('title').textContent = `${m.name}: ${sub}. Click to open.`
+  }
   for (const z of S.cfg.zones) {
     const g = areas.get(z.id)
     if (!g) continue
@@ -388,7 +412,7 @@ root.addEventListener('pointerdown', e => {
   if (e.button > 1) return
   document.activeElement?.blur?.()
   root.setPointerCapture(e.pointerId)
-  const p = at(e), id = nodeOf(e), link = e.target.closest?.('[data-link]')?.dataset.link, zone = e.target.closest?.('[data-zone]')?.dataset.zone
+  const p = at(e), id = nodeOf(e), link = e.target.closest?.('[data-link]')?.dataset.link, zone = e.target.closest?.('[data-zone]')?.dataset.zone, region = e.target.closest?.('[data-region]')?.dataset.region
   const c = cam(), base = { sx: e.clientX, sy: e.clientY, p, moved: false }
   const pan = { ...base, kind: 'pan', cx: c.x, cy: c.y }
   if (e.button === 1 || space) { act = pan; e.preventDefault(); return }
@@ -398,6 +422,8 @@ root.addEventListener('pointerdown', e => {
   if (S.edit && (e.target.classList.contains('grab') || (S.tool === 'link' && id))) {
     act = { ...base, kind: 'join', from: id, sticky: false }; return
   }
+  if (region && !S.edit) { act = { ...pan, region }; return }
+  if (region && !S.tool) { act = { ...base, kind: 'region', id: region }; return }
   if (id) {
     act = { ...base, kind: 'node', id, was: S.sel.kind === 'dev' && S.sel.ids.has(id), add: e.shiftKey || e.ctrlKey }
     if (!act.was || act.add) pickSel('dev', [id], act.add)
@@ -425,6 +451,11 @@ root.addEventListener('pointermove', e => {
       if (first) { begin(); act.list = [...S.sel.ids].map(dev).filter(d => d?.pos[S.map]).map(d => [d, ...d.pos[S.map]]) }
       for (const [d, x, y] of act.list) { d.pos[S.map] = [snap(x + ox), snap(y + oy)]; placeNode(d) }
       rewire(act.list.map(v => v[0].id)); break
+    case 'region': {
+      const m = mapOf(act.id)
+      if (first) { begin(); act.at = [...m.at] }
+      m.at = [snap(act.at[0] + ox), snap(act.at[1] + oy)]; placeRegion(m); break
+    }
     case 'zmove': {
       const z = S.cfg.zones.find(z => z.id === act.id)
       if (first) { begin(); act.z = { ...z }; act.list = inZone(z).map(d => [d, ...d.pos[S.map]]) }
@@ -462,10 +493,11 @@ root.addEventListener('pointerup', e => {
   act = null
   root.classList.remove('pan'); go.replaceChildren()
   switch (a.kind) {
-    case 'pan': if (a.moved) keepCams(); else if (a.zone) pickSel('zone', [a.zone]); else pickSel('', []); break
+    case 'pan': if (a.moved) keepCams(); else if (a.region) S.on.openMap?.(a.region); else if (a.zone) pickSel('zone', [a.zone]); else pickSel('', []); break
     case 'place': { const t = S.tool.slice(4); if (!e.shiftKey) setTool(''); addAt(t, ...p); break }
     case 'node': if (a.moved && S.edit) commit({ keepPanel: true }); else if (a.was && !a.add && S.sel.ids.size > 1) pickSel('dev', [a.id]); break
     case 'zmove': case 'size': if (a.moved) commit({ keepPanel: true }); break
+    case 'region': if (a.moved) commit({ keepPanel: true }); else S.on.openMap?.(a.id); break
     case 'zone': {
       setTool('')
       if (!a.q) break

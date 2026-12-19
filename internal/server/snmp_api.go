@@ -44,6 +44,10 @@ func (s *Server) snmpRoutes(mux *http.ServeMux) {
 		send(w, map[string]any{"name": h.Name, "descr": h.Descr, "uptime": h.Uptime, "cpu": h.CPU, "mem": h.Mem, "ifs": len(h.Ifs), "up": up})
 	})
 	mux.HandleFunc("GET /api/snmp/live", func(w http.ResponseWriter, r *http.Request) { send(w, s.p.Live()) })
+	// What each device says about itself over SNMP, for asset details.
+	mux.HandleFunc("GET /api/snmp/hardware", func(w http.ResponseWriter, r *http.Request) {
+		send(w, s.p.Hardware())
+	})
 	mux.HandleFunc("GET /api/snmp/dev", func(w http.ResponseWriter, r *http.Request) {
 		v, ok := s.p.Device(r.URL.Query().Get("id"))
 		if !ok {
