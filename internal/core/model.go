@@ -30,6 +30,11 @@ type Settings struct {
 	Popups   bool `json:"popups"`
 	// SNMP polls run on their own clock, every SnmpEvery seconds.
 	SnmpEvery int `json:"snmpEvery"`
+	// ISP links: a burst of WanPings pings every WanEvery seconds.
+	WanEvery int `json:"wanEvery"`
+	WanPings int `json:"wanPings"`
+	// Certificates, licenses and dates warn this many days ahead.
+	WarnDays int `json:"warnDays"`
 }
 
 type Map struct {
@@ -63,8 +68,50 @@ type Device struct {
 	Paused   bool                  `json:"paused"`
 	Maint    Maint                 `json:"maint"`
 	Notes    string                `json:"notes"`
-	Snmp     string                `json:"snmp"` // SNMP profile id; the secrets are in snmp.json
-	Pos      map[string][2]float64 `json:"pos"`  // map id -> x,y
+	Snmp     string                `json:"snmp"`  // SNMP profile id; the secrets are in snmp.json
+	Pos      map[string][2]float64 `json:"pos"`   // map id -> x,y
+	Wans     []Wan                 `json:"wans"`  // ISP links checked from here
+	Dates    []Due                 `json:"dates"` // renewals to warn about, typed in by hand
+}
+
+// Wan is one ISP link of a device: an address on the far side of the link,
+// such as the provider's gateway or the link's public IP. Fanar sends it a
+// burst of pings each round and keeps latency, jitter and loss.
+type Wan struct {
+	ID   string `json:"id"`
+	Name string `json:"name"` // WAN1, Vodafone ADSL
+	Addr string `json:"addr"`
+	Loss int    `json:"loss"` // percent lost that counts as poor, 0 = 5
+	Ms   int    `json:"ms"`   // average latency that counts as poor, 0 = 150
+}
+
+// Due is a date to renew something, such as a support contract or a
+// domain, that Fanar can't read from the device.
+type Due struct {
+	ID   string `json:"id"`
+	What string `json:"what"`
+	On   string `json:"on"` // YYYY-MM-DD
+}
+
+// Defaults for a Wan whose limits are 0.
+const (
+	WanLoss = 5
+	WanMs   = 150
+)
+
+// LossLimit and MsLimit are the limits in use for w.
+func (w Wan) LossLimit() int {
+	if w.Loss == 0 {
+		return WanLoss
+	}
+	return w.Loss
+}
+
+func (w Wan) MsLimit() int {
+	if w.Ms == 0 {
+		return WanMs
+	}
+	return w.Ms
 }
 
 // Link joins A to B. When Dep is true, A is upstream of B: if every
@@ -92,7 +139,7 @@ type Zone struct {
 func DefaultConfig() *Config {
 	return &Config{
 		Rev:      1,
-		Settings: Settings{Interval: 30, Timeout: 1500, Fails: 3, SlowMs: 200, Sound: true, Popups: true, SnmpEvery: 60},
+		Settings: Settings{Interval: 30, Timeout: 1500, Fails: 3, SlowMs: 200, Sound: true, Popups: true, SnmpEvery: 60, WanEvery: 60, WanPings: 5, WarnDays: 30},
 		Maps:     []Map{{ID: "main", Name: "Network"}},
 		Devices:  []Device{}, Links: []Link{}, Zones: []Zone{},
 	}
@@ -108,6 +155,9 @@ func (c *Config) Clean() error {
 	s.Fails = clampInt(s.Fails, 1, 10, 3)
 	s.SlowMs = clampInt(s.SlowMs, 1, 10000, 200)
 	s.SnmpEvery = clampInt(s.SnmpEvery, 30, 600, 60)
+	s.WanEvery = clampInt(s.WanEvery, 30, 600, 60)
+	s.WanPings = clampInt(s.WanPings, 3, 20, 5)
+	s.WarnDays = clampInt(s.WarnDays, 1, 180, 30)
 
 	now := time.Now()
 	if len(c.Maps) == 0 {
@@ -180,6 +230,9 @@ func (c *Config) Clean() error {
 			pos[c.Maps[0].ID] = [2]float64{0, 0}
 		}
 		d.Pos = pos
+		if err := d.cleanExtras(); err != nil {
+			return fmt.Errorf("%s: %w", pick(d.Name != "", d.Name, "device "+Itoa(i+1)), err)
+		}
 	}
 
 	links := []Link{}
@@ -213,6 +266,65 @@ func (c *Config) Clean() error {
 	return nil
 }
 
+// cleanExtras checks the ISP links and the renewal dates of one device.
+func (d *Device) cleanExtras() error {
+	if len(d.Wans) > 8 {
+		return errors.New("a device can have up to 8 ISP links")
+	}
+	wans, ids := []Wan{}, map[string]bool{}
+	for _, w := range d.Wans {
+		if !idRe.MatchString(w.ID) || ids[w.ID] {
+			return errors.New("an ISP link has a bad or repeated id")
+		}
+		ids[w.ID] = true
+		w.Name, w.Addr = Cut(w.Name, 40), Cut(w.Addr, 253)
+		if w.Addr == "" {
+			continue // not finished in the window yet
+		}
+		if strings.ContainsAny(w.Addr, " \t\r\n/\\\"'<>|&;") {
+			return fmt.Errorf("the ISP link %q needs an IP address or a host name to ping", w.Name)
+		}
+		if w.Name == "" {
+			w.Name = "WAN" + Itoa(len(wans)+1)
+		}
+		if w.Loss != 0 {
+			w.Loss = clampInt(w.Loss, 1, 100, 0)
+		}
+		if w.Ms != 0 {
+			w.Ms = clampInt(w.Ms, 1, 10000, 0)
+		}
+		wans = append(wans, w)
+	}
+	d.Wans = wans
+	if len(d.Dates) > 20 {
+		return errors.New("a device can have up to 20 renewal dates")
+	}
+	dates, ids := []Due{}, map[string]bool{}
+	for _, x := range d.Dates {
+		if !idRe.MatchString(x.ID) || ids[x.ID] {
+			return errors.New("a renewal date has a bad or repeated id")
+		}
+		ids[x.ID] = true
+		x.What, x.On = Cut(x.What, 80), strings.TrimSpace(x.On)
+		if _, err := time.Parse("2006-01-02", x.On); err != nil {
+			return fmt.Errorf("the date for %q must look like 2027-03-31", x.What)
+		}
+		if x.What == "" {
+			x.What = "Renewal"
+		}
+		dates = append(dates, x)
+	}
+	d.Dates = dates
+	return nil
+}
+
+func pick[T any](c bool, a, b T) T {
+	if c {
+		return a
+	}
+	return b
+}
+
 // tidy turns off maintenance that has already ended.
 func (m Maint) tidy(now time.Time) Maint {
 	if !m.On || (m.Until != 0 && now.Unix() >= m.Until) || m.Until < 0 {
@@ -234,7 +346,7 @@ func IsPrivate(addr string) bool {
 
 type Event struct {
 	T      int64  `json:"t"`    // unix seconds
-	Kind   string `json:"kind"` // dev, blind, sight, start, stop, sleep, flap, steady, maint, stilldown
+	Kind   string `json:"kind"` // dev, blind, sight, start, stop, sleep, flap, steady, maint, stilldown, wan, expiry
 	Dev    string `json:"dev,omitempty"`
 	Name   string `json:"name,omitempty"`
 	From   string `json:"from,omitempty"`
@@ -244,4 +356,5 @@ type Event struct {
 	Map    string `json:"map,omitempty"` // maint: the map it is for
 	Until  int64  `json:"until,omitempty"`
 	Maint  bool   `json:"maint,omitempty"` // happened during maintenance, so no alert
+	What   string `json:"what,omitempty"`  // wan: the link's name; expiry: what runs out
 }

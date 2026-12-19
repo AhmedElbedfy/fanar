@@ -518,3 +518,30 @@ table.audit tr.bad td:nth-child(3){color:var(--down);font-weight:500}
 .ck.soon{opacity:.6}
 .card .scroll{overflow-x:auto}
 @media (max-width:560px){.addppl .two{grid-template-columns:1fr}table.ppl td.acts{min-width:180px}}
+
+/* ---------- 1.6.0: ports, ISP links, renewals ---------- */
+.face{display:grid;grid-template-columns:repeat(var(--cols),minmax(22px,1fr));gap:4px;margin-top:8px;padding:8px;border-radius:9px;background:var(--paper2);border:1px solid var(--line);overflow-x:auto}
+.port{position:relative;display:grid;justify-items:center;gap:2px;padding:3px 0 2px;border-radius:5px;border:1px solid transparent;min-width:22px}
+.port .jack{width:18px;height:13px;border-radius:2px 2px 4px 4px;background:var(--off);opacity:.35;clip-path:polygon(0 0,100% 0,100% 70%,75% 70%,75% 100%,25% 100%,25% 70%,0 70%)}
+.port .pn{font-size:10px;line-height:1;color:var(--ink2);font-variant-numeric:tabular-nums}
+.port.p-up .jack{background:var(--up);opacity:1}
+.port.p-err .jack,.port.p-flap .jack{background:var(--warnfill);opacity:1}
+.port.p-err .pn{color:var(--warn);font-weight:700}
+.port.p-down .jack{background:none;opacity:1;outline:1.5px solid var(--off);outline-offset:-1.5px}
+.port.p-off .jack{background:repeating-linear-gradient(45deg,var(--off) 0 2px,transparent 2px 4px);opacity:.8}
+.port:hover,.port:focus-visible{border-color:var(--line);background:var(--paper)}
+.port.sel{border-color:var(--chart);background:var(--paper)}
+.portinfo{margin-top:6px;padding:8px 10px;border-radius:8px;background:var(--paper2)}
+.scroll.wide{max-height:62vh}
+.scroll.wide table{min-width:820px}
+.plot rect.lossbar{fill:var(--down);opacity:.7}
+.legend i.loss{height:9px;width:4px;background:var(--down);opacity:.7}
+.li.wan{cursor:pointer}
+.li.sel{background:var(--paper2)}
+.li.s-warn b{color:var(--warn)}
+.wanrow{border:1px solid var(--line);border-radius:9px;padding:6px 10px 4px;margin:8px 0}
+.now.renew{margin-top:14px}
+.now.renew .rh{justify-content:space-between;flex-wrap:wrap}
+.now.renew .row{display:flex;gap:8px;align-items:center}
+.lis{margin-top:6px}
+details summary{cursor:pointer}

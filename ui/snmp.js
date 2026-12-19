@@ -2,6 +2,7 @@
 // and drawing the map from what Fanar finds.
 import { S, h, svg, icon, $, btn, ib, dot, dev, title, many, toast, api, dialog, change, when, clock, span, now, kindName, doUndo, pct } from './util.js'
 import { addFound } from './map.js'
+import { faceplate, portSummary, portsDialog } from './ports.js'
 
 // ---------- Numbers ----------
 
@@ -46,14 +47,14 @@ export const rateTip = r => `${r.from}: ${bps(r.down)} down, ${bps(r.up)} up${r.
 
 // ---------- The device panel ----------
 
-let gRange = '1h', gWhat = 'cpu', gFor = '', last = null, showAll = false
+let gRange = '1h', gWhat = 'cpu', gFor = '', last = null, showAll = false, port = ''
 
 export async function snmpPanel(d, soft) {
   const box = $('#p-snmp')
   if (!box) return
   if (!d.snmp) { box.hidden = true; return }
   box.hidden = false
-  if (gFor !== d.id) { gFor = d.id; gWhat = 'cpu'; showAll = false; last = null }
+  if (gFor !== d.id) { gFor = d.id; gWhat = 'cpu'; showAll = false; last = null; port = '' }
   if (soft && last && last.id === d.id && now() - last.got < 10) return
   let v
   try { v = await api('GET', `snmp/dev?id=${d.id}`) } catch (e) {
@@ -67,18 +68,14 @@ export async function snmpPanel(d, soft) {
   if (!x.t) return box.replaceChildren(head, h('p', { class: 'dim' }, 'Fanar is asking it for the first time.'))
   const asked = h('p', { class: 'dim small' }, `Last asked ${clock(x.t, true)}`, v.busy ? ', asking now.' : `, next in about ${Math.max(0, Math.round(v.next - v.now))} s.`)
   const err = x.error ? h('p', { class: 'snmperr' }, x.error) : ''
-  const ifs = x.ifs || [], live = ifs.filter(f => f.up), rest = ifs.filter(f => !f.up)
+  const ifs = x.ifs || [], live = ifs.filter(f => f.up)
   const trio = x.ok ? h('div', { class: 'trio' }, [['Up for', x.uptime ? span(x.uptime) : ''], ['CPU', x.cpu >= 0 ? Math.round(x.cpu) + '%' : ''], ['Memory', x.mem >= 0 ? Math.round(x.mem) + '%' : '']].map(([t, val]) => h('div', {}, h('b', {}, val || '—'), h('span', {}, t, val ? '' : ': not shared')))) : ''
-  const row = f => h('tr', { class: (f.hist ? 'go' : '') + (gWhat === f.name ? ' sel' : ''), tabindex: f.hist ? '0' : null, title: f.hist ? 'Show its graph' : f.up ? 'Graphs are kept for up to 64 ports that are up' : '',
-    onclick: f.hist ? () => { gWhat = f.name; snmpPanel(d) } : null, onkeydown: f.hist ? e => { if (e.key === 'Enter') { gWhat = f.name; snmpPanel(d) } } : null },
-  h('td', {}, h('span', { class: 'st' }, dot(f.up ? 'up' : f.off ? 'paused' : 'down'), h('span', { dir: 'auto' }, f.name)), f.alias ? h('div', { class: 'dim small', dir: 'auto' }, f.alias) : ''),
-  h('td', { class: 'n dim' }, speed(f.speed)), h('td', { class: 'n' }, f.up ? bps(f.in) : ''), h('td', { class: 'n' }, f.up ? bps(f.out) : ''))
-  const table = ifs.length ? h('div', { class: 'ifs' }, h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, 'Port'), h('th', { class: 'n' }, 'Speed'), h('th', { class: 'n' }, 'In'), h('th', { class: 'n' }, 'Out'))),
-    h('tbody', {}, (showAll ? [...live, ...rest] : live).slice(0, 256).map(row))),
-  rest.length ? h('button', { class: 'lk small', type: 'button', onclick: () => { showAll = !showAll; snmpPanel(d) } }, showAll ? 'Hide ports that are down' : `Show ${many(rest.length, 'port')} that ${rest.length === 1 ? 'is' : 'are'} down or turned off`) : '') : ''
+  const pick = name => { port = port === name ? '' : name; const f = ifs.find(f => f.name === name); if (f?.hist && port) gWhat = name; snmpPanel(d) }
   const graph = h('div', { id: 'p-sgraph' })
-  box.replaceChildren(head, err, trio, asked, graph, ifs.length ? h('h3', { style: 'margin-top:14px' }, `Ports (${live.length} up)`) : '', table,
-    x.ok && !live.some(f => f.in >= 0) && live.length ? h('p', { class: 'dim small' }, 'Traffic shows after the second poll, because it is the change between two readings.') : '')
+  box.replaceChildren(head, err, trio, asked, graph,
+    ifs.length ? h('div', { class: 'rh', style: 'margin-top:14px' }, h('h3', {}, `Ports (${live.length} up)`), h('span', { class: 'row' }, h('button', { class: 'lk small', type: 'button', onclick: () => { showAll = !showAll; snmpPanel(d) } }, showAll ? 'Hide virtual ports' : 'Show virtual ports'), btn('All ports', () => portsDialog(d, ifs)))) : '',
+    ifs.length ? faceplate(ifs, port, pick, showAll) : '', ifs.length ? portSummary(ifs, port) : '',
+    x.ok && !live.some(f => f.in >= 0) && live.length ? h('p', { class: 'dim small' }, 'Traffic and errors show after the second poll, because they are the change between two readings.') : '')
   drawGraph(d, x)
 }
 
@@ -99,7 +96,9 @@ async function drawGraph(d, x) {
 }
 
 // A small line graph of two series. Series: [name, value of a point, class, format].
-function lines(pts, series, o) {
+// o: len and step in seconds, pct for a 0-100 scale, max for a port speed,
+// fmt for the axis numbers, bars for a strip of shares (0-1) under the graph.
+export function lines(pts, series, o) {
   const W = 286, H = 118, L = 44, B = 16, T = 8, t1 = now(), t0 = t1 - o.len
   pts = pts.filter(p => p[0] >= t0 - o.step)
   series = series.filter(s => pts.some(p => s[1](p) >= 0))
@@ -109,8 +108,9 @@ function lines(pts, series, o) {
   const x = t => L + (W - L) * Math.max(0, (t - t0) / o.len), y = v => T + (H - T - B) * (1 - Math.min(v, nice) / nice), base = H - B
   const s = svg('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': series.map(s => s[0]).join(' and ') + ' over time' })
   const fmt = series[0][3]
-  for (const v of [0, nice / 2, nice]) s.append(svg('path', { class: 'ax', d: `M${L} ${y(v)}H${W}` }), svg('text', { x: L - 6, y: y(v) + 3.5, 'text-anchor': 'end' }, o.pct ? v + '%' : tiny(v)))
-  s.append(svg('text', { x: L, y: H - 2 }, clock(t0)), svg('text', { x: (L + W) / 2, y: H - 2, 'text-anchor': 'middle' }, clock((t0 + t1) / 2)), svg('text', { x: W, y: H - 2, 'text-anchor': 'end' }, 'now'))
+  const axis = o.fmt || (v => o.pct ? v + '%' : tiny(v)), at = t => o.len > 86400 ? new Date(t * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : clock(t)
+  for (const v of [0, nice / 2, nice]) s.append(svg('path', { class: 'ax', d: `M${L} ${y(v)}H${W}` }), svg('text', { x: L - 6, y: y(v) + 3.5, 'text-anchor': 'end' }, axis(v)))
+  s.append(svg('text', { x: L, y: H - 2 }, at(t0)), svg('text', { x: (L + W) / 2, y: H - 2, 'text-anchor': 'middle' }, at((t0 + t1) / 2)), svg('text', { x: W, y: H - 2, 'text-anchor': 'end' }, 'now'))
   for (const [, val, cls] of series) {
     let d = '', prev = null
     for (const p of pts) {
@@ -130,14 +130,20 @@ function lines(pts, series, o) {
     const p = pts.reduce((m, q) => Math.abs(q[0] - t) < Math.abs(m[0] - t) ? q : m), px = x(p[0])
     cur.setAttribute('d', `M${px} ${T}V${base}`); cur.setAttribute('visibility', 'visible')
     tip.hidden = false
-    tip.replaceChildren(...series.map(([n, val, , f]) => h('div', {}, h('b', {}, val(p) >= 0 ? f(val(p)) : '—'), ' ', n.toLowerCase())), h('div', {}, o.len > 3600 ? `${when(p[0])}, 5-minute average` : clock(p[0], true)))
+    tip.replaceChildren(...series.map(([n, val, , f]) => h('div', {}, h('b', {}, val(p) >= 0 ? f(val(p)) : '—'), ' ', n.toLowerCase())), ...(o.extra ? [o.extra(p)] : []), h('div', {}, o.len > 3600 ? `${when(p[0])}, ${o.avgWord || '5-minute average'}` : clock(p[0], true)))
     const fx = (px / W) * b.width, w = tip.offsetWidth
     tip.style.left = Math.max(0, Math.min(b.width - w, fx + (fx > b.width / 2 ? -w - 10 : 10))) + 'px'
   })
-  return h('div', {}, wrap, h('div', { class: 'legend' }, series.map(([n, , cls]) => h('span', {}, h('i', { class: cls }), n)),
+  if (o.bars) {
+    for (const p of pts) {
+      const v = o.bars(p)
+      if (v > 0) s.append(svg('rect', { class: 'lossbar', x: (x(p[0]) - 1).toFixed(1), y: (base - Math.max(2, 14 * Math.min(1, v))).toFixed(1), width: 2.4, height: Math.max(2, 14 * Math.min(1, v)).toFixed(1) }))
+    }
+  }
+  return h('div', {}, wrap, h('div', { class: 'legend' }, series.map(([n, , cls]) => h('span', {}, h('i', { class: cls }), n)), o.bars ? h('span', {}, h('i', { class: 'loss' }), o.barName || 'Lost') : '',
     o.max && !o.pct ? h('span', { style: 'margin-left:auto' }, `port speed ${speed(o.max)}`) : ''))
-  function niceTop(v) { let m = 1; while (m * 10 < v) m *= 10; return [1, 2, 5, 10].map(k => k * m).find(k => k >= v) }
 }
+function niceTop(v) { let m = 1; while (m * 10 < v) m *= 10; return [1, 2, 5, 10].map(k => k * m).find(k => k >= v) }
 
 // ---------- Choosing a profile for a device ----------
 

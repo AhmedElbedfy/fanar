@@ -19,7 +19,9 @@ import (
 	"fanar/internal/audit"
 	"fanar/internal/auth"
 	"fanar/internal/core"
+	"fanar/internal/expiry"
 	"fanar/internal/https"
+	"fanar/internal/isp"
 	"fanar/internal/monitor"
 	"fanar/internal/snmp"
 )
@@ -56,7 +58,7 @@ func newOffice(t *testing.T) *office {
 	p := snmp.NewPoller(filepath.Join(dir, "snmp.json"), filepath.Join(dir, "snmp-history.bin"))
 	e := monitor.NewEngine(st)
 	e.SetConfig(core.DefaultConfig(), time.Now())
-	s := NewServer(Options{Engine: e, Dir: dir, Alerts: n, SNMP: p, Server: true, Auth: a, Audit: l, Net: https.Default()})
+	s := NewServer(Options{Engine: e, Dir: dir, Alerts: n, SNMP: p, ISP: isp.New("", nil), Expiry: expiry.New(filepath.Join(dir, "expiry.json")), Server: true, Auth: a, Audit: l, Net: https.Default()})
 	return &office{t: t, h: s.Handler(), a: a, log: l, dir: dir, alert: n}
 }
 

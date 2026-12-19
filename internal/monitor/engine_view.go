@@ -39,6 +39,47 @@ func (e *Engine) Restore(evs []core.Event) {
 	e.mu.Unlock()
 }
 
+// Report logs an event from another feature, such as an ISP link that got
+// worse or a license about to run out, with the device events. It also
+// alerts, unless alert is false or the device is in maintenance.
+func (e *Engine) Report(ev core.Event, alert bool) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	now := time.Now()
+	if ev.T == 0 {
+		ev.T = now.Unix()
+	}
+	if r := e.devs[ev.Dev]; r != nil {
+		if ev.Name == "" {
+			ev.Name = r.d.Name
+		}
+		if e.inMaint(r.d, now) {
+			ev.Maint, alert = true, false
+		}
+	}
+	e.log(ev)
+	if alert {
+		e.alerts = append(e.alerts, ev)
+	}
+}
+
+// Quiet reports whether an alert about this device would only repeat what
+// is known: the device is down or unreachable, or this PC sees nothing.
+func (e *Engine) Quiet(id string) bool {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	r := e.devs[id]
+	return e.blind || (r != nil && (r.status == stDown || r.status == stUnreach))
+}
+
+// InMaint reports whether a device is in planned maintenance now.
+func (e *Engine) InMaint(id string) bool {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	r := e.devs[id]
+	return r != nil && e.inMaint(r.d, time.Now())
+}
+
 // Note logs an app event such as "start" or "stop".
 func (e *Engine) Note(kind string) {
 	e.mu.Lock()

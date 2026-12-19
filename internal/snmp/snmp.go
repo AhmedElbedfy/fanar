@@ -48,6 +48,16 @@ const (
 	oidIfHCOut     = ".1.3.6.1.2.1.31.1.1.1.10"
 	oidIfHighSpeed = ".1.3.6.1.2.1.31.1.1.1.15"
 	oidIfAlias     = ".1.3.6.1.2.1.31.1.1.1.18"
+	oidIfLastChg   = ".1.3.6.1.2.1.2.2.1.9"  // sysUpTime when the port last went up or down
+	oidIfInDisc    = ".1.3.6.1.2.1.2.2.1.13" // packets dropped coming in
+	oidIfInErr     = ".1.3.6.1.2.1.2.2.1.14" // bad packets coming in (CRC, runts)
+	oidIfOutDisc   = ".1.3.6.1.2.1.2.2.1.19"
+	oidIfOutErr    = ".1.3.6.1.2.1.2.2.1.20"
+
+	// FortiGate contracts (FORTINET-FORTIGATE-MIB fgLicContractTable): what is
+	// licensed, and when it expires, as text like "Sun Feb 10 21:00:00 2030".
+	oidFgLicDesc = ".1.3.6.1.4.1.12356.101.4.6.3.1.2.1.1"
+	oidFgLicExp  = ".1.3.6.1.4.1.12356.101.4.6.3.1.2.1.2"
 
 	oidHrCPU        = ".1.3.6.1.2.1.25.3.3.1.2"        // HOST-RESOURCES: load of each processor
 	oidFgCPU        = ".1.3.6.1.4.1.12356.101.4.1.3.0" // FortiGate fgSysCpuUsage
@@ -477,15 +487,22 @@ func Column(a Asker, root string) (map[int]any, error) {
 // ---------- One poll ----------
 
 type Health struct {
-	T      int64   `json:"t"`
-	OK     bool    `json:"ok"`
-	Error  string  `json:"error,omitempty"`
-	Name   string  `json:"name,omitempty"`
-	Descr  string  `json:"descr,omitempty"`
-	Uptime int64   `json:"uptime"` // seconds since the device started its SNMP agent
-	CPU    float64 `json:"cpu"`    // percent, -1 = the device does not say
-	Mem    float64 `json:"mem"`
-	Ifs    []IfNow `json:"ifs"`
+	T      int64     `json:"t"`
+	OK     bool      `json:"ok"`
+	Error  string    `json:"error,omitempty"`
+	Name   string    `json:"name,omitempty"`
+	Descr  string    `json:"descr,omitempty"`
+	Uptime int64     `json:"uptime"` // seconds since the device started its SNMP agent
+	CPU    float64   `json:"cpu"`    // percent, -1 = the device does not say
+	Mem    float64   `json:"mem"`
+	Ifs    []IfNow   `json:"ifs"`
+	Lics   []License `json:"lics,omitempty"` // FortiGate contracts
+}
+
+// License is one contract a device reports, such as FortiGuard web filter.
+type License struct {
+	Name    string `json:"name"`
+	Expires int64  `json:"expires"` // unix seconds, 0 = it gave no date
 }
 
 type IfNow struct {
@@ -498,6 +515,11 @@ type IfNow struct {
 	In    float64 `json:"in"`            // bit/s, -1 = not known yet
 	Out   float64 `json:"out"`
 	Hist  bool    `json:"hist,omitempty"` // has a graph
+
+	Err     float64 `json:"err"`               // errors in and out per minute, -1 = not known yet
+	Disc    float64 `json:"disc"`              // dropped packets per minute, -1 = not known yet
+	Flaps   int     `json:"flaps,omitempty"`   // times it went up or down in the last 24 hours, as Fanar saw
+	Changed int64   `json:"changed,omitempty"` // when it last went up or down, unix seconds, 0 = not known
 }
 
 type ifMeta struct {
@@ -518,6 +540,10 @@ type pollState struct {
 	prevAt   time.Time
 	prevUp   int64
 	cpuSince int
+	errs     map[int][4]uint64 // in errors, out errors, in drops, out drops
+	oper     map[int]bool      // up at the last poll
+	flips    map[int][]int64   // when it went up or down, within 24 hours
+	lics     []License
 }
 
 func (st *pollState) reset() { *st = pollState{} }
@@ -595,6 +621,11 @@ func poll(a Asker, st *pollState, now time.Time) (Health, error) {
 	if err != nil {
 		return h, err
 	}
+	errIn, _ := Column(a, oidIfInErr)
+	errOut, _ := Column(a, oidIfOutErr)
+	discIn, _ := Column(a, oidIfInDisc)
+	discOut, _ := Column(a, oidIfOutDisc)
+	lastChg, _ := Column(a, oidIfLastChg)
 	in, _ := Column(a, oidIfHCIn)
 	var out map[int]any
 	if len(in) > 0 {
@@ -609,6 +640,11 @@ func poll(a Asker, st *pollState, now time.Time) (Health, error) {
 	// Rates come from the change since the last poll.
 	dt := now.Sub(st.prevAt).Seconds()
 	cur := map[int]ctr{}
+	curErr := map[int][4]uint64{}
+	if st.oper == nil || rebooted {
+		st.oper, st.flips = map[int]bool{}, map[int][]int64{}
+	}
+	dayAgo := now.Unix() - 86400
 	idx := make([]int, 0, len(st.meta))
 	for ix := range st.meta {
 		idx = append(idx, ix)
@@ -619,9 +655,35 @@ func poll(a Asker, st *pollState, now time.Time) (Health, error) {
 			break
 		}
 		m := st.meta[ix]
-		f := IfNow{Idx: ix, Name: m.name, Alias: m.alias, Speed: m.speed, Off: m.off, In: -1, Out: -1}
+		f := IfNow{Idx: ix, Name: m.name, Alias: m.alias, Speed: m.speed, Off: m.off, In: -1, Out: -1, Err: -1, Disc: -1}
 		if v, ok := Num(oper[ix]); ok {
 			f.Up = v == 1
+		}
+		if was, seen := st.oper[ix]; seen && was != f.Up {
+			st.flips[ix] = append(st.flips[ix], now.Unix())
+		}
+		st.oper[ix] = f.Up
+		fl := st.flips[ix][:0]
+		for _, t := range st.flips[ix] {
+			if t > dayAgo {
+				fl = append(fl, t)
+			}
+		}
+		st.flips[ix], f.Flaps = fl, len(fl)
+		if lc, ok := u64(lastChg[ix]); ok && lc > 0 && ticks >= lc {
+			f.Changed = now.Unix() - int64((ticks-lc)/100)
+		}
+		e1, ok1 := u64(errIn[ix])
+		e2, ok2 := u64(errOut[ix])
+		e3, ok3 := u64(discIn[ix])
+		e4, ok4 := u64(discOut[ix])
+		if ok1 || ok2 || ok3 || ok4 {
+			now4 := [4]uint64{e1, e2, e3, e4}
+			curErr[ix] = now4
+			if p, ok := st.errs[ix]; ok && dt >= 1 && !rebooted {
+				f.Err = perMinute(p[0]+p[1], now4[0]+now4[1], dt)
+				f.Disc = perMinute(p[2]+p[3], now4[2]+now4[3], dt)
+			}
 		}
 		i, ok1 := u64(in[ix])
 		o, ok2 := u64(out[ix])
@@ -633,9 +695,13 @@ func poll(a Asker, st *pollState, now time.Time) (Health, error) {
 		}
 		h.Ifs = append(h.Ifs, f)
 	}
-	st.prev, st.prevAt, st.prevUp = cur, now, h.Uptime
+	st.prev, st.prevAt, st.prevUp, st.errs = cur, now, h.Uptime, curErr
 
 	h.CPU, h.Mem = health(a, st.vendor)
+	if st.vendor == "fortinet" && (st.lics == nil || st.polls%metaEvery == 0) {
+		st.lics = licenses(a)
+	}
+	h.Lics = st.lics
 	st.polls++
 	return h, nil
 }
@@ -658,6 +724,54 @@ func rate(old, new uint64, dt float64, hc bool, speed uint64) float64 {
 		return -1
 	}
 	return math.Round(r)
+}
+
+// perMinute is how much a 32-bit error counter grew per minute. A lower
+// reading means the counter was reset, which gives -1.
+func perMinute(old, new uint64, dt float64) float64 {
+	if new < old {
+		return -1
+	}
+	return math.Round(float64(new-old)*600/dt) / 10
+}
+
+// licenses reads a FortiGate's contracts and their expiry dates. A device
+// that shares none gives an empty list.
+func licenses(a Asker) []License {
+	out := []License{}
+	desc, err := Column(a, oidFgLicDesc)
+	if err != nil {
+		return out
+	}
+	exp, _ := Column(a, oidFgLicExp)
+	idx := make([]int, 0, len(desc))
+	for ix := range desc {
+		idx = append(idx, ix)
+	}
+	sort.Ints(idx)
+	for _, ix := range idx {
+		if len(out) >= 40 {
+			break
+		}
+		n := core.CutRunes(Text(desc[ix]), 80)
+		if n == "" {
+			continue
+		}
+		out = append(out, License{Name: n, Expires: ExpiryTime(Text(exp[ix]))})
+	}
+	return out
+}
+
+// ExpiryTime reads a FortiGate expiry such as "Sun Feb 10 21:00:00 2030".
+// It gives 0 for text it can't read, such as an empty value.
+func ExpiryTime(s string) int64 {
+	s = strings.Join(strings.Fields(s), " ")
+	for _, f := range []string{"Mon Jan 2 15:04:05 2006", "2006-01-02 15:04:05", "2006-01-02", "Jan 2 2006"} {
+		if t, err := time.ParseInLocation(f, s, time.Local); err == nil {
+			return t.Unix()
+		}
+	}
+	return 0
 }
 
 // health reads CPU and memory where the device shares them.
@@ -983,10 +1097,10 @@ func (p *Poller) store(r *snmpRun, h Health, now time.Time) {
 		// Keep showing the interfaces from the last good poll, without rates.
 		h.Ifs = nil
 		for _, f := range r.now.Ifs {
-			f.In, f.Out = -1, -1
+			f.In, f.Out, f.Err, f.Disc = -1, -1, -1, -1
 			h.Ifs = append(h.Ifs, f)
 		}
-		h.Name, h.Descr = r.now.Name, r.now.Descr
+		h.Name, h.Descr, h.Lics = r.now.Name, r.now.Descr, r.now.Lics
 		r.now = h
 		return
 	}
@@ -1161,6 +1275,19 @@ func (p *Poller) Device(id string) (map[string]any, bool) {
 		h.Ifs = []IfNow{}
 	}
 	return map[string]any{"health": h, "profile": prof.Name, "every": int(p.every.Seconds()), "busy": r.busy, "next": r.next.Unix(), "now": time.Now().Unix()}, true
+}
+
+// Licenses gives the contracts each device reported at its last good poll.
+func (p *Poller) Licenses() map[string][]License {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	out := map[string][]License{}
+	for id, r := range p.runs {
+		if len(r.now.Lics) > 0 {
+			out[id] = append([]License(nil), r.now.Lics...)
+		}
+	}
+	return out
 }
 
 // Points gives a graph: "cpu" for CPU and memory, or an interface name.

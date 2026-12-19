@@ -2,6 +2,16 @@
 
 One entry per version. Newest first.
 
+## 1.6.0 (2026-12-19)
+
+Monitoring: switch ports, ISP links and renewals.
+
+- **Ports:** the SNMP part of the device panel draws the ports like the front of a switch, with up, down, turned off and errors in colour. Fanar now also reads each port's errors and dropped packets per minute, counts the times it went up or down in 24 hours, and shows when it last changed. **All ports** opens a table that sorts.
+- **ISP links:** each device can have up to 8 links. Fanar sends a burst of pings to each one every round and keeps loss, latency and jitter for 31 days. A link that stays poor or stops answering sends an alert, unless the device itself is down. A new **ISP links** page lists every link, and the device panel has a graph for each.
+- **Renewals:** Fanar reads TLS certificates from devices once a day, FortiGate licenses over SNMP, and renewal dates typed in Edit, and alerts 30 days ahead (you choose), 7 days ahead and when something has expired. The Alerts page lists what runs out soon.
+- Settings: round length and pings per round for ISP links, and the days to warn before a renewal. Only admins change them, like the other settings.
+- New files in the data folder: `isp-history.bin` and `expiry.json`. Nothing in them is secret.
+
 ## 1.5.0 (2026-12-19)
 
 Server mode: one Fanar on a Windows Server for a team, on the office network only.

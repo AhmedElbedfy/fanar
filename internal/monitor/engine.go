@@ -865,7 +865,7 @@ func (e *Engine) flush(now time.Time) {
 }
 
 func alertText(evs []core.Event) (title, text string, bad bool) {
-	var down, up, flap []string
+	var down, up, flap, wanBad, wanOK, due []string
 	after := false // a device is still down when its maintenance ended
 	for _, v := range evs {
 		switch {
@@ -873,6 +873,12 @@ func alertText(evs []core.Event) (title, text string, bad bool) {
 			return "No device answers", "This PC may be off the work network. Fanar is not recording outages until something answers.", true
 		case v.Kind == "sight":
 			title, text = "Devices answer again", "Fanar is recording again."
+		case v.Kind == "wan" && v.To == "ok":
+			wanOK = append(wanOK, v.Name+" "+v.What)
+		case v.Kind == "wan":
+			wanBad = append(wanBad, v.Name+" "+v.What+": "+v.Reason)
+		case v.Kind == "expiry":
+			due = append(due, v.Name+": "+v.What+" "+v.Reason)
 		case v.Kind == "flap":
 			flap = append(flap, v.Name)
 		case v.Kind == "steady" && v.To == stDown:
@@ -893,6 +899,12 @@ func alertText(evs []core.Event) (title, text string, bad bool) {
 			return strings.Join(a[:5], ", ") + " and " + core.Itoa(len(a)-5) + " more"
 		}
 		return strings.Join(a, ", ")
+	}
+	lines := func(a []string) string {
+		if len(a) > 8 {
+			return strings.Join(a[:8], "\n") + "\nand " + core.Itoa(len(a)-8) + " more"
+		}
+		return strings.Join(a, "\n")
 	}
 	switch {
 	case len(down) == 1:
@@ -924,7 +936,28 @@ func alertText(evs []core.Event) (title, text string, bad bool) {
 			text = strings.TrimSpace(text + "\nGoing down and up: " + list(flap))
 		}
 	}
-	return title, text, len(down) > 0 || len(flap) > 0
+	if len(wanBad) > 0 {
+		if title == "" {
+			title, text = pick(len(wanBad) == 1, "ISP link in trouble", core.Itoa(len(wanBad))+" ISP links in trouble"), lines(wanBad)
+		} else {
+			text = strings.TrimSpace(text + "\nISP links: " + list(wanBad))
+		}
+	}
+	if len(wanOK) > 0 {
+		if title == "" {
+			title, text = pick(len(wanOK) == 1, "ISP link good again", core.Itoa(len(wanOK))+" ISP links good again"), list(wanOK)
+		} else {
+			text = strings.TrimSpace(text + "\nISP links good again: " + list(wanOK))
+		}
+	}
+	if len(due) > 0 {
+		if title == "" {
+			title, text = pick(len(due) == 1, "Renewal coming up", core.Itoa(len(due))+" renewals coming up"), lines(due)
+		} else {
+			text = strings.TrimSpace(text + "\nRenewals: " + list(due))
+		}
+	}
+	return title, text, len(down) > 0 || len(flap) > 0 || len(wanBad) > 0 || len(due) > 0
 }
 
 func (e *Engine) count() Tally {

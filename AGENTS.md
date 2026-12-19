@@ -24,6 +24,8 @@ Then give back whole files or exact edits, the new `Stamp:` line for each folder
 | `internal/alerts` | Telegram and Discord, and their keys | core, secrets |
 | `internal/snmp` | SNMP profiles and secrets, polling, traffic, graphs | core, secrets |
 | `internal/discovery` | Scan a subnet, and Draw the map for me (LLDP, CDP) | core, checks, snmp |
+| `internal/isp` | ISP links: bursts of pings, loss, latency, jitter, states, history | core |
+| `internal/expiry` | Certificates, FortiGate licenses and typed dates that run out, and their alerts | core, checks, snmp |
 | `internal/server` | The window's HTTP API, its guard, sign-in routes and roles | features, ui |
 | `internal/auth` | Server mode accounts, sessions, lockout, two-step login | core, secrets |
 | `internal/audit` | Server mode audit log and syslog | core |
@@ -106,7 +108,7 @@ What Fanar protects, and from whom:
 | Alert keys and SNMP secrets | Leaked through the map file, a backup, a screenshot of the window, an error message or git | Own 0600 files, masked in the window, scrubbed from errors, made-up keys in tests, gitleaks in CI |
 | The API on 127.0.0.1 | A web page in the same browser posting to it (CSRF), DNS rebinding | Host and Origin checks, `Sec-Fetch-Site`, JSON-only writes, CSP with `frame-ancestors 'none'` |
 | The window | Device names, notes and SNMP text carrying script | Elements built with `h()`, no `innerHTML` with outside text, CSP `default-src 'self'` |
-| Devices on the network | Fanar used to change them, or to scan without asking | SNMP read-only, no sign-in to devices, scans only on a subnet the person types, /20 at most |
+| Devices on the network | Fanar used to change them, or to scan without asking | SNMP read-only, no sign-in to devices, scans only on a subnet the person types, /20 at most. ISP link pings and certificate reads go only to addresses already in the map; a certificate read opens TLS, reads the certificate and closes, sending nothing |
 | The data folder | A crash or full disk corrupting the map | Atomic writes, daily backups, refuse to start on a map it can't read |
 | The release download | A swapped `fanar.exe` | SHA-256 file with each release, checked by `install.ps1`; built by GitHub Actions |
 | Libraries and Go | Known vulnerabilities | govulncheck in CI, builds with the newest Go |

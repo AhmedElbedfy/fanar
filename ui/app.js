@@ -6,6 +6,8 @@ import { addDevice, howItWorks } from './add.js'
 import { snmpSettings, snmpLive, snmpPanel, discover } from './snmp.js'
 import { rates } from './map.js'
 import { session, signIn, firstSteps, accountCards, signOut } from './account.js'
+import { ispView } from './isp.js'
+import { expiryCard } from './expiry.js'
 
 // ---------- Theme, sound, window title ----------
 
@@ -49,7 +51,7 @@ function lamps(click = true) {
   return ORDER.filter(s => t[s] || s === 'up' || s === 'down').map(s => h(click ? 'button' : 'span', { class: `lamp s-${s}${t[s] ? '' : ' zero'}`, type: click ? 'button' : null, title: click ? `${STATUS[s][0]}: ${MEANS[s]}\nClick to list them.` : null, onclick: click ? () => { S.filter = S.filter === s && S.view === 'list' ? '' : s; view('list') } : null }, h('span', { class: 'dot' }), h('b', {}, t[s]), h('span', { class: 'w' }, STATUS[s][0].toLowerCase())))
 }
 
-const NAV = [['map', 'Map', 'map', 'The network as you drew it'], ['list', 'Devices', 'list', 'Every device, with latency and uptime'], ['log', 'Alerts', 'bell', 'What needs attention now, and everything that changed'], ['settings', 'Settings', 'gear', 'Checks, alerts, colours and backups']]
+const NAV = [['map', 'Map', 'map', 'The network as you drew it'], ['list', 'Devices', 'list', 'Every device, with latency and uptime'], ['isp', 'ISP links', 'wan', 'Loss, latency and jitter of every WAN link'], ['log', 'Alerts', 'bell', 'What needs attention now, renewals, and everything that changed'], ['settings', 'Settings', 'gear', 'Checks, alerts, colours and backups']]
 function nav() {
   const t = tally(), n = t.down + t.warn
   $('#nav').replaceChildren(...NAV.map(([v, name, ic, tip]) => h('button', { type: 'button', title: tip, 'aria-current': S.view === v ? 'page' : null, onclick: () => { if (v !== 'list') S.filter = ''; view(v) } },
@@ -101,7 +103,7 @@ function all() { bar(); tools(); banner(); if (S.view === 'map') draw(); else ta
 
 // ---------- List and log ----------
 
-let sort = ['status', 1], outages = false, allEvents = null
+let sort = ['status', 1], outages = false, allEvents = null, renew = null, renewAt = 0
 const natural = (a, b) => String(a).localeCompare(String(b), 'en', { numeric: true })
 
 const matches = q => d => !q || [d.name, d.addr, kindName(d.type), d.notes].some(t => t.toLowerCase().includes(q))
@@ -110,7 +112,7 @@ function found() {
   return S.cfg.devices.filter(d => (!S.filter || stat(d) === S.filter) && matches(q)(d))
 }
 
-function table() { S.view === 'list' ? listView() : S.view === 'settings' ? settingsPage() : logView() }
+function table() { S.view === 'list' ? listView() : S.view === 'settings' ? settingsPage() : S.view === 'isp' ? ispView($('#table')) : logView() }
 
 function listView() {
   const el = $('#table'), keep = el.scrollTop, st = id => S.stats[id] || {}
@@ -150,7 +152,9 @@ async function logView() {
     const [s, what, why] = say(e), x = !e.n && dev(e.dev)
     rows.push(h('tr', { class: x ? 'go' : '', onclick: x ? () => pickSel('dev', [x.id]) : null }, h('td', { class: 'dim' }, clock(e.t, true)), h('td', {}, h('span', { class: 'st' }, dot(s), h('span', { dir: 'auto' }, what))), h('td', { class: 'dim' }, x ? x.addr : ''), h('td', { class: 'w' }, why)))
   }
-  el.replaceChildren(attention(), h('div', { class: 'tb' }, h('h2', {}, 'Everything that changed'), h('div', { class: 'seg' }, [[false, 'Everything'], [true, 'Outages only']].map(([v, t]) => h('button', { type: 'button', 'aria-pressed': String(outages === v), onclick: () => { outages = v; logView() } }, t))), h('span', { class: 'sp' }),
+  if (!renew || renewAt < now() - 60) { renew = await expiryCard(); renewAt = now() }
+  if (S.view !== 'log') return
+  el.replaceChildren(attention(), renew, h('div', { class: 'tb' }, h('h2', {}, 'Everything that changed'), h('div', { class: 'seg' }, [[false, 'Everything'], [true, 'Outages only']].map(([v, t]) => h('button', { type: 'button', 'aria-pressed': String(outages === v), onclick: () => { outages = v; logView() } }, t))), h('span', { class: 'sp' }),
     allEvents.length ? btn('Export CSV', () => download(`fanar-log-${stamp()}.csv`, csv([['Time', 'Device', 'Address', 'From', 'To', 'Reason', 'Seconds in previous state'], ...allEvents.filter(e => !outages || e.to === 'down' || e.from === 'down').map(e => { const d = dev(e.dev); return e.kind === 'dev' ? [iso(e.t), d ? title(d) : e.name, d?.addr || '', STATUS[e.from]?.[0] || '', STATUS[e.to]?.[0] || '', e.reason || '', e.dur || ''] : [iso(e.t), say(e)[1], '', '', '', say(e)[2], e.dur || ''] })]))) : ''),
     rows.length ? h('table', {}, h('tbody', {}, rows)) : h('div', { class: 'none' }, q || outages ? 'Nothing matches.' : 'Nothing has happened yet. Every change of state is listed here.'))
   el.scrollTop = keep
@@ -306,7 +310,10 @@ function settingsPage() {
       h('div', { class: 'two' }, num('Check every (seconds)', 'interval', 5, 3600, 'A device can have its own value.'), num('Down after (missed checks)', 'fails', 1, 10, 'After one miss, Fanar checks again every 3 seconds to be sure.'),
         num('Wait for an answer (ms)', 'timeout', 200, 10000, 'Raise it for satellite or 4G links.'), num('Slow above (ms)', 'slowMs', 1, 10000, 'Three slow checks in a row show a warning.'))),
     card('Alerts', 'When a device goes down or comes back. A device that keeps going down and up alerts once, then waits until it is steady. Devices in maintenance send no alerts.',
-      server ? '' : ck('Show a Windows notification', 'popups'), ck('Play a sound in this window', 'sound'), ...remoteAlerts()),
+      server ? '' : ck('Show a Windows notification', 'popups'), ck('Play a sound in this window', 'sound'),
+      h('div', { class: 'two', style: 'margin-top:8px' }, num('Warn before renewals (days)', 'warnDays', 1, 180, 'Certificates, licenses and dates. Again 7 days ahead, and when expired.')), ...remoteAlerts()),
+    card('ISP links', `Each round, Fanar sends ${s.wanPings} pings, one after another, to the far side of every ISP link, and keeps loss, latency and jitter. A link is poor after three poor rounds in a row.`,
+      h('div', { class: 'two' }, num('Round every (seconds)', 'wanEvery', 30, 600, 'Each link can have its own limits, in Edit.'), num('Pings each round', 'wanPings', 3, 20, 'More pings show loss more precisely.'))),
     card('SNMP graphs', `Fanar asks each device that has an SNMP profile for its port traffic, uptime, CPU and memory, every ${s.snmpEvery} seconds. It only reads, and never changes anything on a device.`,
       ...snmpSettings(num)),
     appearance,
@@ -413,7 +420,7 @@ function listen() {
       allEvents?.push(...p.events)
       // A device that keeps going down and up chimes once, when it starts.
       const quiet = e => e.maint || (e.kind === 'dev' && S.live.get(e.dev)?.flap)
-      if (p.events.some(e => (e.to === 'down' && !quiet(e)) || e.kind === 'stilldown' || e.kind === 'blind' || e.kind === 'flap' || (e.kind === 'steady' && e.to === 'down'))) chime(true)
+      if (p.events.some(e => (e.to === 'down' && !quiet(e)) || e.kind === 'stilldown' || e.kind === 'blind' || e.kind === 'flap' || (e.kind === 'steady' && e.to === 'down') || (e.kind === 'wan' && e.to === 'poor' && !e.maint))) chime(true)
       else if (p.events.some(e => (e.from === 'down' && !quiet(e)) || e.kind === 'sight' || (e.kind === 'steady' && e.to !== 'down'))) chime(false)
     }
     const moved = was !== S.blind || ids.some(i => i.moved) || !!p.events
@@ -422,6 +429,7 @@ function listen() {
     if (moved) { bar(); wallBar(); banner() }
     if (S.view === 'list' && !$('#table').matches(':focus-within')) listSoon()
     if (S.view === 'log' && p.events) logView()
+    if (S.view === 'isp' && p.events?.some(e => e.kind === 'wan')) table()
     if (moved) panelLive(); else if (S.sel.kind === 'dev') panelLive(ids.map(i => i.id))
   }
 }
@@ -446,7 +454,7 @@ let hitList = [], hitAt = 0
 function hideHits() { hits.hidden = true; q.setAttribute('aria-expanded', 'false') }
 function showHits() {
   const text = q.value.trim().toLowerCase()
-  if (!text || S.view === 'list' || S.view === 'log' || !S.cfg) return hideHits()
+  if (!text || S.view === 'list' || S.view === 'log' || S.view === 'isp' || !S.cfg) return hideHits()
   const all = S.cfg.devices.filter(matches(text)).sort((a, b) => STATUS[stat(a)][1] - STATUS[stat(b)][1] || natural(title(a), title(b)))
   hitList = all.slice(0, 8); hitAt = Math.max(0, Math.min(hitAt, hitList.length - 1))
   hits.replaceChildren(...(hitList.length ? hitList.map((d, i) => h('button', { type: 'button', role: 'option', class: 'hit s-' + stat(d), 'aria-selected': String(i === hitAt), onpointerdown: e => e.preventDefault(), onclick: () => openHit(d) },
@@ -458,7 +466,7 @@ function openHit(d) {
   hideHits(); q.value = ''; q.blur()
   if (Object.keys(d.pos).length) { view('map'); goTo(d.id) } else pickSel('dev', [d.id])
 }
-q.addEventListener('input', () => { hitAt = 0; if (S.view === 'list' || S.view === 'log') table(); else showHits() })
+q.addEventListener('input', () => { hitAt = 0; if (S.view === 'list' || S.view === 'log' || S.view === 'isp') table(); else showHits() })
 q.addEventListener('focus', showHits)
 q.addEventListener('blur', () => setTimeout(hideHits, 120))
 q.addEventListener('keydown', e => {
@@ -526,5 +534,5 @@ try {
   $('#banner').textContent = S.mode === 'server' ? 'Fanar on the server did not answer. Reload this page in a minute.' : 'Fanar did not answer. Close this window and start fanar.exe again.'
 }
 new ResizeObserver(() => { if (S.view === 'map' && S.cfg) camera() }).observe($('#stage'))
-setInterval(() => { if (!S.cfg) return; if (S.view === 'map') paint(); wallBar(); if (!S.edit && !$('#panel').matches(':hover')) panelLive() }, 15000)
+setInterval(() => { if (!S.cfg) return; if (S.view === 'map') paint(); if (S.view === 'isp' && !$('#table').matches(':focus-within')) table(); wallBar(); if (!S.edit && !$('#panel').matches(':hover')) panelLive() }, 15000)
 setInterval(stats, 60000)
