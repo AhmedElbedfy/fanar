@@ -114,7 +114,7 @@ func cleanMail(m MailConf) (MailConf, error) {
 	}
 	if m.Auth == "oauth" {
 		if m.Tenant != "" && !tenantRe.MatchString(m.Tenant) {
-			return m, errors.New("The tenant is its id or its domain, like contoso.onmicrosoft.com.")
+			return m, errors.New("The tenant is its id or its domain, like yourcompany.onmicrosoft.com.")
 		}
 		if m.ClientID != "" && !guidRe.MatchString(m.ClientID) {
 			return m, errors.New("The application (client) id looks like 00000000-0000-0000-0000-000000000000.")

@@ -1,6 +1,6 @@
 # alerts
 
-Stamp: 1.7.0
+Stamp: 1.7.0 (2026-12-19)
 
 Sends alerts to Telegram, Discord and email, and keeps the bot token, webhook and email password or secret safe.
 

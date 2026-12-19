@@ -260,7 +260,7 @@ func TestEmailWithAppTokenOverTLS(t *testing.T) {
 
 	n := newTestNotifier(t)
 	err := n.Change(AlertChange{Email: &mailChange{MailConf: MailConf{On: true, Host: "127.0.0.1", Port: s.port(), Security: "tls", Auth: "oauth",
-		Tenant: "contoso.onmicrosoft.com", ClientID: fakeClientID, Secret: fakeAppSecret, From: "fanar@example.com", To: []string{"noc@example.com"}, Reports: []string{"boss@example.com"}}}})
+		Tenant: "example.onmicrosoft.com", ClientID: fakeClientID, Secret: fakeAppSecret, From: "fanar@example.com", To: []string{"noc@example.com"}, Reports: []string{"boss@example.com"}}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -287,7 +287,7 @@ func TestEmailWithAppTokenOverTLS(t *testing.T) {
 
 	// A wrong secret: Microsoft's reason, not the secret.
 	n.Change(AlertChange{Email: &mailChange{MailConf: MailConf{On: true, Host: "127.0.0.1", Port: s.port(), Security: "tls", Auth: "oauth",
-		Tenant: "contoso.onmicrosoft.com", ClientID: fakeClientID, Secret: "TEST-wrong-secret-0000", From: "fanar@example.com", To: []string{"noc@example.com"}}}})
+		Tenant: "example.onmicrosoft.com", ClientID: fakeClientID, Secret: "TEST-not-a-real-wrong-secret", From: "fanar@example.com", To: []string{"noc@example.com"}}}})
 	err = n.Test("email")
 	if err == nil || !strings.Contains(err.Error(), "AADSTS7000215") || strings.Contains(err.Error(), "wrong-secret") || strings.Contains(err.Error(), "Trace") {
 		t.Errorf("wrong secret: %v", err)
@@ -302,7 +302,7 @@ func TestEmailChecksInput(t *testing.T) {
 		{Host: "smtp.example.com", From: "x@example.com", To: []string{"a@b.c\r\nBcc: z@y.x"}},                          // injection
 		{Host: "smtp.example.com", Security: "none", Auth: "password", User: "u", Password: "p", From: "x@example.com"}, // password in clear
 		{Host: "smtp.example.com", Auth: "oauth", ClientID: "not-a-guid", From: "x@example.com"},
-		{On: true, Host: "smtp.example.com", Auth: "oauth", Tenant: "contoso.com", ClientID: fakeClientID, From: "x@example.com", To: []string{"a@example.com"}}, // no secret
+		{On: true, Host: "smtp.example.com", Auth: "oauth", Tenant: "example.com", ClientID: fakeClientID, From: "x@example.com", To: []string{"a@example.com"}}, // no secret
 	} {
 		if err := n.Change(AlertChange{Email: &mailChange{MailConf: m}}); err == nil {
 			t.Errorf("accepted %+v", m)
