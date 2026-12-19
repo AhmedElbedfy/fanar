@@ -18,6 +18,7 @@ import (
 	"fanar/internal/expiry"
 	"fanar/internal/forward"
 	"fanar/internal/https"
+	"fanar/internal/incident"
 	"fanar/internal/isp"
 	"fanar/internal/monitor"
 	"fanar/internal/report"
@@ -45,6 +46,7 @@ type Server struct {
 	week   *report.Weekly
 	bak    *backup.Manager
 	bakErr string
+	inc    *incident.Store
 }
 
 // The two modes. PC mode is one person on this PC with no sign-in. Server
@@ -66,6 +68,7 @@ type Options struct {
 	Expiry    *expiry.Watch      // certificates, licenses and renewal dates
 	Backup    *backup.Manager    // configuration backups; nil when off
 	BackupErr string             // why Backup is nil
+	Incidents *incident.Store    // notes on outages
 	Forward   *forward.Forwarder // the Wazuh link
 	Report    report.Source      // what the uptime report reads
 	Weekly    *report.Weekly     // sends the report
@@ -78,7 +81,7 @@ type Options struct {
 }
 
 func NewServer(o Options) *Server {
-	s := &Server{e: o.Engine, host: o.Host, dir: o.Dir, quit: o.Quit, n: o.Alerts, p: o.SNMP, wan: o.ISP, exp: o.Expiry, fwd: o.Forward, rep: o.Report, week: o.Weekly, bak: o.Backup, bakErr: o.BackupErr, mode: PC}
+	s := &Server{e: o.Engine, host: o.Host, dir: o.Dir, quit: o.Quit, n: o.Alerts, p: o.SNMP, wan: o.ISP, exp: o.Expiry, fwd: o.Forward, rep: o.Report, week: o.Weekly, bak: o.Backup, bakErr: o.BackupErr, inc: o.Incidents, mode: PC}
 	if o.Server {
 		s.mode, s.auth, s.audit, s.net = Remote, o.Auth, o.Audit, o.Net
 	}
@@ -137,6 +140,7 @@ func (s *Server) Handler() http.Handler {
 	s.alertRoutes(mux)
 	s.backdropRoutes(mux)
 	s.backupRoutes(mux)
+	s.incidentRoutes(mux)
 	mux.HandleFunc("POST /api/quit", func(w http.ResponseWriter, r *http.Request) {
 		if s.mode == Remote { // the service is stopped from Windows, not the window
 			fail(w, 403, "Fanar runs as a Windows service here. Stop it from Services on the server.")

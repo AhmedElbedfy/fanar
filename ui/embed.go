@@ -6,5 +6,5 @@ import "embed"
 
 // Files is the window, served at /.
 //
-//go:embed index.html style.css icon.svg *.js fonts
+//go:embed index.html style.css icon.svg manifest.json *.js fonts
 var Files embed.FS

@@ -3,6 +3,7 @@
 // Acknowledge button for an outage.
 import { S, h, $, btn, dev, many, toast, api, change, when, span, dialog, pct, pickSel } from './util.js'
 
+const CAUSE = { power: 'Power', isp: 'ISP link', hardware: 'Hardware', config: 'Configuration change', planned: 'Planned work', other: 'Other' }
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 const p2 = n => String(n).padStart(2, '0')
 const hour = n => `${p2(n)}:00`
@@ -54,6 +55,7 @@ export async function reportDialog(days = repDays) {
     h('div', { class: 'tiles' }, tile(upText(r.up), 'uptime'), tile(String(r.outages), r.outages === 1 ? 'outage' : 'outages'), tile(r.downSec ? span(r.downSec) : 'none', 'time down'), tile(String(r.devices), 'devices checked')),
     r.areas?.length ? [h('h4', { class: 'rh' }, 'By area'), h('table', { class: 'rt' }, h('tbody', {}, r.areas.map(a => h('tr', {}, h('td', { dir: 'auto' }, a.name, h('span', { class: 'dim' }, ` · ${many(a.devices, 'device')}`)), h('td', { class: 'w' }, bar(a.up)), h('td', { class: 'n' }, upText(a.up)), h('td', { class: 'n dim' }, a.outages ? many(a.outages, 'outage') : '')))))] : '',
     r.worst?.length ? [h('h4', { class: 'rh' }, 'Down the longest'), h('table', { class: 'rt' }, h('tbody', {}, r.worst.map(w => h('tr', { class: dev(w.id) ? 'go' : '', onclick: dev(w.id) ? () => { $('#dlg').close(); pickSel('dev', [w.id]) } : null }, h('td', { dir: 'auto' }, w.name, w.stillOut ? h('span', { class: 'bad' }, ' · still down') : ''), h('td', { class: 'n' }, span(w.downSec)), h('td', { class: 'n dim' }, many(w.outages, 'outage')), h('td', { class: 'n' }, upText(w.up))))))] : h('p', { class: 'dim', style: 'margin-top:12px' }, 'No device was down in this period.'),
+    r.notes?.length ? [h('h4', { class: 'rh' }, 'Notes on outages'), h('table', { class: 'rt' }, h('tbody', {}, r.notes.map(n => h('tr', {}, h('td', { class: 'dim' }, new Date(n.start * 1000).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })), h('td', { dir: 'auto' }, n.device), h('td', {}, CAUSE[n.cause] || ''), h('td', { class: 'w', dir: 'auto' }, n.text)))))] : '',
     r.links?.length ? [h('h4', { class: 'rh' }, 'ISP links'), h('table', { class: 'rt' }, h('tbody', {}, r.links.map(l => h('tr', {}, h('td', { dir: 'auto' }, `${l.device} ${l.name}`), h('td', { class: 'n' }, upText(l.up)), h('td', { class: 'n dim' }, l.loss >= 0 ? `${l.loss.toFixed(1)}% loss` : '')))))] : '',
   ]
   const send = admin ? btn('Send it now', async () => {

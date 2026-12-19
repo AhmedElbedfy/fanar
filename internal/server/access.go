@@ -31,35 +31,38 @@ var routes = map[string]string{
 	"POST /api/login":  public,
 	"POST /api/setup":  public,
 
-	"POST /api/logout":          anyone,
-	"POST /api/me/password":     anyone,
-	"POST /api/me/totp/start":   anyone,
-	"POST /api/me/totp/confirm": anyone,
-	"POST /api/me/totp/off":     anyone,
-	"PUT /api/config":           operator, // the map and maintenance; settings stay with admins (see putConfig)
-	"GET /api/state":            anyone,
-	"GET /api/stream":           anyone,
-	"GET /api/stats":            anyone,
-	"GET /api/history":          anyone,
-	"GET /api/events":           anyone,
-	"GET /api/snmp/live":        anyone,
-	"GET /api/snmp/dev":         anyone,
-	"GET /api/snmp/hardware":    anyone,
-	"GET /api/snmp/points":      anyone,
-	"POST /api/check":           anyone,
-	"GET /api/scan":             anyone,
-	"GET /api/discover":         anyone,
-	"GET /api/security/policy":  anyone,
-	"GET /api/isp":              anyone,
-	"GET /api/isp/points":       anyone,
-	"POST /api/isp/check":       anyone, // like Check now: runs a round sooner
-	"GET /api/expiry":           anyone,
-	"POST /api/expiry/check":    anyone,   // reads the certificates again
-	"POST /api/ack":             operator, // "I have seen this outage": stops its escalation
-	"POST /api/backdrop":        operator, // a picture under a map, part of drawing it
-	"GET /api/backdrop":         anyone,
-	"GET /api/report":           anyone,
-	"GET /api/report.pdf":       anyone,
+	"POST /api/logout":           anyone,
+	"POST /api/me/password":      anyone,
+	"POST /api/me/totp/start":    anyone,
+	"POST /api/me/totp/confirm":  anyone,
+	"POST /api/me/totp/off":      anyone,
+	"PUT /api/config":            operator, // the map and maintenance; settings stay with admins (see putConfig)
+	"GET /api/state":             anyone,
+	"GET /api/stream":            anyone,
+	"GET /api/stats":             anyone,
+	"GET /api/history":           anyone,
+	"GET /api/events":            anyone,
+	"GET /api/snmp/live":         anyone,
+	"GET /api/snmp/dev":          anyone,
+	"GET /api/snmp/hardware":     anyone,
+	"GET /api/snmp/points":       anyone,
+	"POST /api/check":            anyone,
+	"GET /api/scan":              anyone,
+	"GET /api/discover":          anyone,
+	"GET /api/security/policy":   anyone,
+	"GET /api/isp":               anyone,
+	"GET /api/isp/points":        anyone,
+	"POST /api/isp/check":        anyone, // like Check now: runs a round sooner
+	"GET /api/expiry":            anyone,
+	"POST /api/expiry/check":     anyone,   // reads the certificates again
+	"POST /api/ack":              operator, // "I have seen this outage": stops its escalation
+	"POST /api/backdrop":         operator, // a picture under a map, part of drawing it
+	"GET /api/incidents":         anyone,
+	"POST /api/incidents":        operator, // a note on an outage
+	"POST /api/incidents/remove": operator, // only the writer or an admin (checked in the handler)
+	"GET /api/backdrop":          anyone,
+	"GET /api/report":            anyone,
+	"GET /api/report.pdf":        anyone,
 }
 
 // These still work for an account that must first change its password or

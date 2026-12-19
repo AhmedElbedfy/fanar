@@ -7,6 +7,7 @@ import { expiryPanel, datesForm } from './expiry.js'
 import { ackRow } from './alerts.js'
 import { assetPanel, assetForm } from './assets.js'
 import { backupPanel, backupForm } from './backup.js'
+import { noteRow, outagePanel } from './incidents.js'
 
 const el = $('#panel')
 let range = '24h', hist = null, histFor = ''
@@ -19,7 +20,7 @@ export function panel() {
   if (S.edit && kind === 'dev' && dev(id)) return el.replaceChildren(...form(dev(id)))
   if (S.edit && kind === 'link') { const l = S.cfg.links.find(l => l.id === id); if (l) return el.replaceChildren(...linkForm(l)) }
   if (S.edit && kind === 'zone') { const z = S.cfg.zones.find(z => z.id === id); if (z) return el.replaceChildren(...zoneForm(z)) }
-  if (kind === 'dev' && dev(id)) { histFor = ''; hist = null; recentFor = ''; el.replaceChildren(h('div', { id: 'p-live' }), h('div', { id: 'p-how', class: 'sec' }), h('div', { id: 'p-recent', class: 'sec' }), h('div', { id: 'p-chart', class: 'sec' }), h('div', { id: 'p-isp', class: 'sec', hidden: true }), h('div', { id: 'p-snmp', class: 'sec', hidden: true }), h('div', { id: 'p-exp', class: 'sec', hidden: true }), h('div', { id: 'p-asset', class: 'sec', hidden: true }), h('div', { id: 'p-bak', class: 'sec', hidden: true }), h('div', { id: 'p-rest' })); details(); chart(); ispPanel(dev(id)); snmpPanel(dev(id)); expiryPanel(dev(id)); assetPanel(dev(id)); backupPanel(dev(id)); return }
+  if (kind === 'dev' && dev(id)) { histFor = ''; hist = null; recentFor = ''; el.replaceChildren(h('div', { id: 'p-live' }), h('div', { id: 'p-how', class: 'sec' }), h('div', { id: 'p-recent', class: 'sec' }), h('div', { id: 'p-chart', class: 'sec' }), h('div', { id: 'p-isp', class: 'sec', hidden: true }), h('div', { id: 'p-snmp', class: 'sec', hidden: true }), h('div', { id: 'p-exp', class: 'sec', hidden: true }), h('div', { id: 'p-asset', class: 'sec', hidden: true }), h('div', { id: 'p-bak', class: 'sec', hidden: true }), h('div', { id: 'p-out', class: 'sec', hidden: true }), h('div', { id: 'p-rest' })); details(); chart(); ispPanel(dev(id)); snmpPanel(dev(id)); expiryPanel(dev(id)); assetPanel(dev(id)); backupPanel(dev(id)); outagePanel(dev(id)); return }
   if (S.edit) return el.replaceChildren(...mapForm())
   el.replaceChildren(...overview())
 }
@@ -172,7 +173,7 @@ function details() {
   box.replaceChildren(h('div', { class: 'sec' },
     h('div', { class: 'head' }, h('div', {}, h('h2', { dir: 'auto' }, title(d)), h('p', { class: 'dim' }, kindName(d.type), d.addr ? [', ', h('button', { class: 'lk', type: 'button', title: 'Copy', onclick: () => navigator.clipboard.writeText(d.addr).then(() => toast('Copied ' + d.addr)) }, d.addr)] : '')), h('span', { class: 'x' }, ib('x', 'Close', () => pickSel('', [])))),
     stateLine(d),
-    h('p', { class: 'why' }, explain(d)), ackRow(d),
+    h('p', { class: 'why' }, explain(d)), ackRow(d), noteRow(d, () => details()),
     h('div', { class: 'row', style: 'margin-top:13px' }, btn('Edit', () => S.on.edit(true), '', 'pencil'),
       monitored(d) && !d.paused && btn('Check now', () => api('POST', 'check', { ids: [d.id] }).then(() => toast('Checking ' + title(d)))),
       web && h('a', { class: 'btn', href: web, target: '_blank', rel: 'noreferrer' }, 'Open page')),

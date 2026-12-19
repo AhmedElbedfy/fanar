@@ -1,6 +1,7 @@
 package report
 
 import (
+	"strings"
 	"time"
 
 	"fanar/internal/core"
@@ -116,6 +117,20 @@ func PDF(r Report) []byte {
 			cell(wc[3], PctText(w.Up), true, colour(w.Up))
 			cell(wc[4], core.Itoa(w.Outages), false, ink)
 			cell(wc[5], SpanText(w.Longest), false, ink)
+			y += 15
+		}
+		y += 14
+	}
+
+	if len(r.Notes) > 0 {
+		nc := []col{{"When", left, 70, false}, {"Device", 120, 120, false}, {"Cause", 245, 85, false}, {"Note", 335, 218, false}}
+		head("Notes on outages", nc)
+		for _, n := range r.Notes[:min(40, len(r.Notes))] {
+			need(16)
+			cell(nc[0], time.Unix(n.Start, 0).Format("2 Jan 15:04"), false, ink2)
+			cell(nc[1], n.Device, true, ink)
+			cell(nc[2], CauseWords[n.Cause], false, ink)
+			cell(nc[3], strings.ReplaceAll(n.Text, "\n", " "), false, ink)
 			y += 15
 		}
 		y += 14

@@ -2,6 +2,14 @@
 
 One entry per version. Newest first.
 
+## 1.9.0 (2026-12-19)
+
+The phone view and notes on outages.
+
+- **Phone view:** on a narrow screen Fanar opens on Alerts, the map has a map list at the top with maps inside maps indented, two fingers pinch to zoom and move, the device panel and dialogs slide up from the bottom, the Devices table keeps the main columns, and buttons are larger on touch screens. Fanar can be added to the home screen.
+- **Notes on outages:** write what happened and what was done on any outage, and pick a cause. Shown on the Alerts page, in the device panel under Outages and notes, in a list of the last 30 days with Export CSV, and in the uptime report and its PDF. Operators and admins write; the writer or an admin deletes; both go to the audit log.
+- New file in the data folder: `incidents.json`.
+
 ## 1.8.0 (2026-12-19)
 
 Maps inside maps, asset details and nightly configuration backups.

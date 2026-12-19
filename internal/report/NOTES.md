@@ -1,6 +1,6 @@
 # report
 
-Stamp: 1.7.0
+Stamp: 1.9.0
 
 The uptime report: totals for a period from the engine's daily history, the text for Telegram and Discord, a PDF, and the weekly schedule.
 
@@ -24,6 +24,7 @@ The uptime report: totals for a period from the engine's daily history, the text
 - Uptime comes from the engine's daily totals: answered checks out of all checks, without time in maintenance.
 - Outages come from the event log: each `dev` event to down until the next one from down. Maintenance events don't count. A device still down at the end is marked `StillOut`.
 - Areas are the zone each device sits in (`Config.AreaOf`).
+- `Source.Notes` (may be nil) gives notes on outages; outages that started in the period are listed in `Report.Notes`, in the text and in the PDF.
 
 ## How to change it
 
