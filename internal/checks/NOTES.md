@@ -1,6 +1,6 @@
 # checks
 
-Stamp: 1.5.0
+Stamp: 1.6.0
 
 One round of checks on one device: ping, TCP connects and a web page, all at the same time. It reports what answered and how fast. It does not decide up or down; `monitor` does.
 
@@ -9,13 +9,15 @@ One round of checks on one device: ping, TCP connects and a web page, all at the
 | File | Job |
 |---|---|
 | `probe.go` | `Probe(device, timeout) []Part`, the TCP and web checks, and short error words (`no answer`, `refused`) |
+| `cert.go` | `TLSCert`: opens TLS, reads the certificate's names and end date, closes. Used by `expiry` |
 | `icmp_windows.go` | Ping through Windows' IcmpSendEcho, no admin rights needed |
 | `icmp_other.go` | Ping on Linux and macOS with a raw socket (needs root or CAP_NET_RAW) |
 
 ## Interface
 
 - `Probe(d core.Device, timeout) []Part`, where `Part` is one check's result.
-- `Ping4(ip, timeout)`, also used by `discovery` to scan a subnet.
+- `Ping4(ip, timeout)`, also used by `discovery` to scan a subnet; `PingAddr(addr, timeout)` resolves a name first, for `isp`.
+- `TLSCert(host, port, sni, timeout)` for `expiry`.
 
 ## How to change it
 

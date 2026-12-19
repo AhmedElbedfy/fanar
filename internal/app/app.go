@@ -14,7 +14,10 @@ import (
 	"time"
 
 	"fanar/internal/alerts"
+	"fanar/internal/checks"
 	"fanar/internal/core"
+	"fanar/internal/expiry"
+	"fanar/internal/isp"
 	"fanar/internal/monitor"
 	"fanar/internal/server"
 	"fanar/internal/service"
@@ -65,6 +68,8 @@ type parts struct {
 	e     *monitor.Engine
 	n     *alerts.Notifier
 	p     *snmp.Poller
+	wan   *isp.Checker
+	exp   *expiry.Watch
 	stop  chan struct{}
 	once  sync.Once
 }
@@ -87,9 +92,17 @@ func start(st *core.Store, dir string) (*parts, string) {
 	f.e.Note("start")
 	f.p = snmp.NewPoller(st.Path("snmp.json"), st.Path("snmp-history.bin"))
 	f.p.Sync(cfg)
+	f.wan = isp.New(st.Path("isp-history.bin"), checks.PingAddr)
+	f.wan.Report, f.wan.Quiet = f.e.Report, f.e.Quiet
+	f.wan.Sync(cfg)
+	f.exp = expiry.New(st.Path("expiry.json"))
+	f.exp.Report, f.exp.Licenses = f.e.Report, f.p.Licenses
+	f.exp.Sync(cfg)
 	go f.e.Loop(f.stop)
 	go f.n.Run(f.stop)
 	go f.p.Loop(f.stop)
+	go f.wan.Loop(f.stop)
+	go f.exp.Loop(f.stop)
 	return f, ""
 }
 
@@ -100,6 +113,7 @@ func (f *parts) shutdown() {
 		f.e.Note("stop")
 		f.e.SaveHistory()
 		f.p.SaveHistory()
+		f.wan.SaveHistory()
 		f.store.Close()
 	})
 }
@@ -122,7 +136,7 @@ func runPC(port int, data string, hidden bool) {
 		tray.Fatal(msg)
 	}
 	url := "http://" + host + "/"
-	s := server.NewServer(server.Options{Engine: f.e, Host: host, Dir: dir, Quit: tray.Quit, Alerts: f.n, SNMP: f.p})
+	s := server.NewServer(server.Options{Engine: f.e, Host: host, Dir: dir, Quit: tray.Quit, Alerts: f.n, SNMP: f.p, ISP: f.wan, Expiry: f.exp})
 	srv := &http.Server{Handler: s.Handler(), ReadHeaderTimeout: 5 * time.Second}
 	go srv.Serve(ln)
 	if !hidden {

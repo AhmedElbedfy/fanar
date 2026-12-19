@@ -1,6 +1,6 @@
 # server
 
-Stamp: 1.5.0 (2026-12-19)
+Stamp: 1.6.0
 
 The HTTP side: serves `ui/` and the JSON API the window uses, in either mode.
 
@@ -10,12 +10,14 @@ The HTTP side: serves `ui/` and the JSON API the window uses, in either mode.
 |---|---|
 | `api.go` | `NewServer(Options)`, routes, the guard, state, live stream (SSE), history, saving the map, subnet scan |
 | `snmp_api.go` | Routes for SNMP profiles, graphs and Draw the map for me |
+| `monitor_api.go` | Routes for ISP links (`/api/isp...`) and renewals (`/api/expiry...`) |
 | `access.go` | Server mode: who may call each route (`routes`), sessions, CSRF, roles, audit of changes |
 | `account.go` | Server mode: sign-in, first admin, your password and two-step login, people, security, audit log |
 
 ## Interface
 
-- `NewServer(Options{Engine, Host, Dir, Quit, Alerts, SNMP})` for PC mode.
+- `NewServer(Options{Engine, Host, Dir, Quit, Alerts, SNMP, ISP, Expiry})` for PC mode. `ISP` and `Expiry` may be nil in tests.
+- `putConfig` passes a saved map to the SNMP poller, the ISP checker and the expiry watch.
 - Add `Server: true, Auth, Audit, Net` for server mode. Then `Handler()`.
 
 ## The guard (keep it)

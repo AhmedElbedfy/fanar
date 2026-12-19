@@ -89,6 +89,16 @@ func resolve4(addr string, timeout time.Duration) (net.IP, error) {
 	return ips[0].To4(), nil
 }
 
+// PingAddr pings an IPv4 address or a host name once and returns the time
+// it took in ms. The ISP link checks use it.
+func PingAddr(addr string, timeout time.Duration) (float64, error) {
+	ip, err := resolve4(addr, timeout)
+	if err != nil {
+		return 0, err
+	}
+	return Ping4(ip, timeout)
+}
+
 func pingPart(addr string, timeout time.Duration) Part {
 	p := Part{Kind: "ping", Name: "Ping"}
 	ip, err := resolve4(addr, timeout)

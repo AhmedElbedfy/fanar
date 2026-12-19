@@ -2,6 +2,8 @@
 import { S, h, svg, icon, ICON, KINDS, $, ib, btn, dot, stat, dev, title, tally, ms, pct, span, now, when, clock, many, uid, change, pickSel, one, ups, loops, kindName, monitored, toast, api, STATUS, MEANS, portName, pref, mapDevs, maintActive, mapInMaint, maintEnd, untilText, MAINT_FOR, startMaint } from './util.js'
 import { reveal, flash, tidy, join, draw } from './map.js'
 import { snmpPanel, snmpPick, discover, profName } from './snmp.js'
+import { ispPanel, ispForm } from './isp.js'
+import { expiryPanel, datesForm } from './expiry.js'
 
 const el = $('#panel')
 let range = '24h', hist = null, histFor = ''
@@ -14,7 +16,7 @@ export function panel() {
   if (S.edit && kind === 'dev' && dev(id)) return el.replaceChildren(...form(dev(id)))
   if (S.edit && kind === 'link') { const l = S.cfg.links.find(l => l.id === id); if (l) return el.replaceChildren(...linkForm(l)) }
   if (S.edit && kind === 'zone') { const z = S.cfg.zones.find(z => z.id === id); if (z) return el.replaceChildren(...zoneForm(z)) }
-  if (kind === 'dev' && dev(id)) { histFor = ''; hist = null; recentFor = ''; el.replaceChildren(h('div', { id: 'p-live' }), h('div', { id: 'p-how', class: 'sec' }), h('div', { id: 'p-recent', class: 'sec' }), h('div', { id: 'p-chart', class: 'sec' }), h('div', { id: 'p-snmp', class: 'sec', hidden: true }), h('div', { id: 'p-rest' })); details(); chart(); snmpPanel(dev(id)); return }
+  if (kind === 'dev' && dev(id)) { histFor = ''; hist = null; recentFor = ''; el.replaceChildren(h('div', { id: 'p-live' }), h('div', { id: 'p-how', class: 'sec' }), h('div', { id: 'p-recent', class: 'sec' }), h('div', { id: 'p-chart', class: 'sec' }), h('div', { id: 'p-isp', class: 'sec', hidden: true }), h('div', { id: 'p-snmp', class: 'sec', hidden: true }), h('div', { id: 'p-exp', class: 'sec', hidden: true }), h('div', { id: 'p-rest' })); details(); chart(); ispPanel(dev(id)); snmpPanel(dev(id)); expiryPanel(dev(id)); return }
   if (S.edit) return el.replaceChildren(...mapForm())
   el.replaceChildren(...overview())
 }
@@ -22,7 +24,7 @@ export function panel() {
 // Called when states change. Forms are left alone so typing is never lost.
 export function panelLive(ids) {
   if (S.edit) { const s = $('#p-state'); if (s && one()) s.replaceChildren(stateLine(dev(one()))); return }
-  if (S.sel.kind === 'dev' && one() && dev(one())) { if (!ids || ids.includes(one())) { details(); chart(true); snmpPanel(dev(one()), true) } return }
+  if (S.sel.kind === 'dev' && one() && dev(one())) { if (!ids || ids.includes(one())) { details(); chart(true); ispPanel(dev(one()), true); snmpPanel(dev(one()), true) } return }
   el.replaceChildren(...overview())
 }
 
@@ -127,6 +129,12 @@ export function say(e) {
   }
   const name = e.n ? many(e.n, 'device') : (dev(e.dev) && title(dev(e.dev))) || e.name || 'Deleted device'
   if (e.kind === 'stilldown') return ['down', name, 'Still down after maintenance ended']
+  if (e.kind === 'wan') {
+    const r = e.to === 'ok' ? ['up', `${name} ${e.what}`, 'ISP link good again'] : [e.to === 'down' ? 'down' : 'warn', `${name} ${e.what}`, (e.to === 'down' ? 'ISP link not answering' : 'ISP link poor') + (e.reason ? ': ' + e.reason : '')]
+    if (e.maint) r[2] += ' (maintenance, no alert)'
+    return r
+  }
+  if (e.kind === 'expiry') return [e.until && e.until <= e.t ? 'down' : 'warn', `${name}: ${e.what}`, e.reason[0].toUpperCase() + e.reason.slice(1) + (e.maint ? ' (maintenance, no alert)' : '')]
   const r = said(e, name)
   if (e.maint) r[2] += ' (maintenance, no alert)'
   return r
@@ -340,6 +348,8 @@ function form(d) {
     h('label', { class: 'ck', style: 'margin-top:10px;align-items:flex-start' }, h('input', { type: 'checkbox', checked: d.strict, style: 'margin-top:2px', onchange: e => set('strict', e.target.checked) }), h('span', {}, 'Count it as down when any check fails', h('span', { class: 'help', style: 'margin-top:1px' }, 'For a server whose service matters more than its ping. Normally a failed port or web check only shows a warning.'))),
     h('label', { class: 'ck', style: 'margin-top:6px' }, h('input', { type: 'checkbox', checked: d.paused, onchange: e => set('paused', e.target.checked) }), 'Pause, and stop checking it')),
   h('div', { class: 'sec' }, h('h3', {}, 'SNMP graphs'), snmpPick(d.snmp, v => set('snmp', v), 'Ask it over SNMP with')),
+  ispForm(d, field, quiet),
+  datesForm(d, field, quiet),
   h('div', { class: 'sec' }, h('h3', {}, 'Maintenance'), maintRow(d, true)),
   h('div', { class: 'sec' }, h('h3', {}, 'Connected to'),
     h('div', { class: links.length > 7 ? 'many' : '' }, links.length ? links.map(l => { const o = dev(l.a === d.id ? l.b : l.a); return h('div', { class: 'conn' }, h('button', { class: 'lk', type: 'button', dir: 'auto', title: 'Edit this connection', onclick: () => pickSel('link', [l.id]) }, title(o)), h('span', { class: 'r' }, !l.dep ? 'same level' : l.b === d.id ? 'upstream' : 'behind it'), ib('x', 'Remove this connection', () => change(c => { c.links = c.links.filter(x => x !== l) }))) }) : h('p', { class: 'dim' }, 'Nothing yet. If its upstream device goes down, this one shows as unreachable instead of raising its own alert.')),

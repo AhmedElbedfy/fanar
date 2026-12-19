@@ -1,6 +1,6 @@
 # core
 
-Stamp: 1.5.0
+Stamp: 1.6.0
 
 The shared base. Every other folder may import it; it imports none of them.
 
@@ -8,7 +8,7 @@ The shared base. Every other folder may import it; it imports none of them.
 
 | File | Job |
 |---|---|
-| `model.go` | `Config` (settings, maps, devices, cables, zones), `Event`, maintenance windows, `Config.Clean` (repairs or rejects what the window sends), `IsPrivate` |
+| `model.go` | `Config` (settings, maps, devices, cables, zones), a device's ISP links (`Wan`) and renewal dates (`Due`), `Event`, maintenance windows, `Config.Clean` (repairs or rejects what the window sends), `IsPrivate` |
 | `store.go` | `Store`: the data folder. `fanar.json` with a daily backup in `backup/` (14 kept), and `events.jsonl` |
 | `util.go` | `WriteAtomic` (write to .tmp, fsync, rename, retry for Windows antivirus), `Cut`, `CutRunes`, `Span`, `Itoa`, `Scrub`, `Tail4` |
 | `version.go` | `Version`, the one place the app version lives |
@@ -26,6 +26,8 @@ The shared base. Every other folder may import it; it imports none of them.
 - Bump `Version` here together with `res/fanar.rc`, `res/fanar.manifest`, README and CHANGELOG.
 
 ## Gotchas
+
+- An ISP link with no address yet is dropped by `Clean`, not refused, because the window saves while you type.
 
 - `Clean` runs on every save from the window and on every load. It is the server-side validation, so keep it strict.
 - `sample_test.go` loads `examples/fanar.sample.json` and fails if it uses any address outside the documentation ranges.

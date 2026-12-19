@@ -1,6 +1,6 @@
 # ui
 
-Stamp: 1.5.0 (2026-12-19)
+Stamp: 1.6.0
 
 The window: plain HTML, CSS and JavaScript modules with no build step and no outside requests. `embed.go` puts them inside `fanar.exe`.
 
@@ -13,7 +13,10 @@ The window: plain HTML, CSS and JavaScript modules with no build step and no out
 | `map.js` | Drawing and editing the map: devices, cables, zones, zoom, tidy |
 | `panel.js` | The device panel: state, checks, graphs, maintenance |
 | `add.js` | The add-device guide and How Fanar works |
-| `snmp.js` | SNMP profiles, graphs, traffic on cables, Draw the map for me |
+| `snmp.js` | SNMP profiles, graphs (`lines`, also used by isp.js), traffic on cables, Draw the map for me |
+| `ports.js` | The ports like the front of a switch, and the All ports table |
+| `isp.js` | ISP links: the device panel part, the Edit part, and the ISP links page |
+| `expiry.js` | Renewals: the Alerts page card, the device panel part, and the dates in Edit |
 | `util.js` | Shared state `S`, the `h()` element helper, API calls (with the CSRF token in server mode), status words, undo |
 | `account.js` | Server mode: sign-in, first admin, first steps, your account, people, security, audit log |
 | `style.css` | All styles, light and dark |

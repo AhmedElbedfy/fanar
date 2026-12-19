@@ -2,7 +2,7 @@
 
 A small network monitor for one PC. Draw the network, see what is up and what is down.
 
-Version 1.5.0. What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
+Version 1.6.0. What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
 
 ![The map with the main firewall down, using made-up test data](docs/preview.png)
 
@@ -101,6 +101,8 @@ Fanar only reads (GET, GETNEXT and GETBULK). It never sends SET, so it cannot ch
 |---|---|
 | Name, model, uptime | The system group every device has |
 | Ports: name, description, speed, up or down, traffic | The interface tables (IF-MIB), with 64-bit counters where the device has them |
+| Ports: errors, dropped packets, when each last went up or down | The same tables: `ifInErrors`, `ifOutErrors`, `ifInDiscards`, `ifOutDiscards`, `ifLastChange` |
+| FortiGate licenses and their expiry dates | FORTINET-FORTIGATE-MIB `fgLicContractTable` |
 | CPU and memory | FortiGate (FORTINET-FORTIGATE-MIB), Cisco (CISCO-PROCESS-MIB, CISCO-MEMORY-POOL-MIB), or the standard HOST-RESOURCES-MIB for CPU |
 
 Traffic is the change in a port's byte counters between two polls, so it shows after the second poll. When a counter goes back, for example after a restart, Fanar shows no number rather than a wrong one.
@@ -168,9 +170,37 @@ Traffic is the change in a port's byte counters between two polls, so it shows a
 
 **Where it shows**
 
-- The device panel has an **SNMP** part: up for, CPU and memory, a graph of CPU and memory, and each port that is up with its speed and traffic in and out. Click a port for its graph. Ports that are down or turned off are folded away.
+- The device panel has an **SNMP** part: up for, CPU and memory, a graph of CPU and memory, and the **ports** drawn like the front of a switch: green is up, an outline is down, stripes are turned off, and amber is up with errors or up after going down and up 3 times or more today. Hover a port for its traffic, errors and last change, click it for its details and graph, and press **All ports** for a table of every port that sorts by errors, drops, use or changes. Virtual ports (VLANs, loopbacks, tunnels) are hidden until you ask.
 - A cable on the map that knows its ports (see [Draw the map for me](#draw-the-map-for-me), or type them in the cable's **Edit**) shows its traffic: ↓ towards the lower device, ↑ back. It turns amber above 70% of the port's speed.
 - History: every poll for 2 hours, and 5-minute averages for 24 hours, for up to 64 ports that are up on each device.
+
+## ISP links
+
+Give a branch device its ISP links in **Edit**, under **ISP links**: a name such as WAN1 and an address on the far side of the link, such as the provider's gateway or the link's public IP. Each round, every 60 seconds by default, Fanar sends 5 pings to each link, one after another, and keeps:
+
+| Number | What it is |
+|---|---|
+| Lost | The share of the pings with no answer |
+| Average | The average time of the pings that answered |
+| Jitter | How much the time changes from one answer to the next |
+
+A link is **poor** after three rounds in a row that lose more than 5% or average more than 150 ms, and **not answering** after three rounds with no answer at all. Each link can have its own limits. It is **good** again after two good rounds. Each change is in the log and sends one alert, except during maintenance, or when the device itself is down (that alert already says it).
+
+**ISP links** in the menu lists every link with its state, latency, loss and jitter now and over 24 hours. Click one for its graph in the device panel: 24 hours of every round, or 7 or 30 days of averages, with lost pings as red bars. Rounds are kept for 24 hours and 15-minute totals for 31 days, in `isp-history.bin`. Settings has the round length (30 to 600 s) and the pings in each round (3 to 20).
+
+Fanar sends the pings from where it runs, so a link's numbers are the path from this PC or server to that address.
+
+## Renewals: certificates, licenses and dates
+
+Fanar warns before something runs out:
+
+| What | How Fanar knows |
+|---|---|
+| TLS certificates | Once a day it opens a TLS connection to each device's web page (if it starts with `https://`) and to its TCP checks on HTTPS ports (443, 8443, 10443 and other TLS ports), reads the certificate's end date, and closes the connection. It sends nothing else and does not judge whether the certificate is trusted. |
+| FortiGate licenses | Read over SNMP with the device's profile (`fgLicContractTable`): FortiCare, firmware, web filter, IPS and the rest. |
+| Anything else | Dates you type in **Edit**, under **Renewal dates**, such as a support contract, a warranty or a domain. |
+
+You get one alert 30 days ahead (1 to 180 in **Settings**), one 7 days ahead and one when it has expired. A new date, as after a renewal, starts again. Which alerts were sent is kept in `expiry.json`, so a restart sends nothing twice. **Alerts** lists everything that runs out within the warning days, with the rest folded away, and **Read certificates again** reads them now. The device panel shows that device's own.
 
 ## Draw the map for me
 
@@ -233,6 +263,8 @@ Everything is in the `data` folder beside `fanar.exe`:
 | `alerts.json` | Telegram bot token and Discord webhook, only if you add them |
 | `snmp.json` | SNMP profiles: communities and SNMPv3 users and passwords, only if you add them |
 | `snmp-history.bin` | SNMP graphs: every poll for 2 hours, 5-minute averages for 24 hours |
+| `isp-history.bin` | ISP links: every round for 24 hours, 15-minute totals for 31 days |
+| `expiry.json` | Which renewal alerts were already sent |
 | `events.jsonl` | The log |
 | `history.bin` | Latency and uptime: every check for 2 hours, 5-minute averages for 8 days, daily totals for 400 days |
 | `backup\` | The map as it was, for the last 14 days it changed |
@@ -364,6 +396,8 @@ Each feature has its own folder with its own tests and a short `NOTES.md`. [AGEN
 | `internal/alerts` | Telegram and Discord alerts, and keeping their keys out of the window |
 | `internal/snmp` | SNMP profiles and their secrets, polling, traffic and the short history |
 | `internal/discovery` | Scan a subnet, and Draw the map for me: ping, then LLDP and CDP over SNMP |
+| `internal/isp` | ISP links: bursts of pings, loss, latency and jitter, states and their history |
+| `internal/expiry` | Renewals: certificates read over TLS, FortiGate licenses from SNMP, dates typed in, and their alerts |
 | `internal/server` | The window's API and its guard in both modes, sign-in routes, and live updates |
 | `internal/auth` | Server mode accounts: roles, Argon2id, lockout, sessions, two-step login |
 | `internal/audit` | Server mode audit log and syslog |
@@ -371,7 +405,7 @@ Each feature has its own folder with its own tests and a short `NOTES.md`. [AGEN
 | `internal/service` | The Windows service: install, uninstall, run |
 | `internal/secrets` | Seals keys with Windows DPAPI |
 | `internal/tray` | Tray icon, menu and notifications on Windows |
-| `ui/` | The window: `app.js` (top bar, sections, settings), `map.js`, `panel.js` (device panel), `add.js` (add-device guide and How Fanar works), `snmp.js` (SNMP profiles, graphs, traffic on cables, Draw the map for me), `util.js` |
+| `ui/` | The window: `app.js` (top bar, sections, settings), `map.js`, `panel.js` (device panel), `add.js` (add-device guide and How Fanar works), `snmp.js` (SNMP profiles, graphs, traffic on cables, Draw the map for me), `ports.js` (the ports like the front of a switch), `isp.js` (ISP links), `expiry.js` (renewals), `util.js` |
 | `tools/notescheck` | Checks that each folder's `NOTES.md` was stamped after its last code change |
 | `res/` | Icons and Windows version info. `rsrc_windows_amd64.syso` is built from `fanar.rc` |
 | `examples/` | The sample map |
@@ -383,8 +417,8 @@ Each feature has its own folder with its own tests and a short `NOTES.md`. [AGEN
 Set `Version` in `internal/core/version.go` (and in `res/fanar.rc` and `res/fanar.manifest`, then rebuild `rsrc_windows_amd64.syso`), commit, then push a matching tag:
 
 ```bash
-git tag v1.5.0
-git push origin v1.5.0
+git tag v1.6.0
+git push origin v1.6.0
 ```
 
 To rebuild `rsrc_windows_amd64.syso` with LLVM on any system:

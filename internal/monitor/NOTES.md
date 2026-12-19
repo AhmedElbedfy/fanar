@@ -1,6 +1,6 @@
 # monitor
 
-Stamp: 1.5.0 (2026-12-19)
+Stamp: 1.6.0
 
 The engine. It decides when each device is checked, what state it is in, and when to alert.
 
@@ -14,7 +14,7 @@ The engine. It decides when each device is checked, what state it is in, and whe
 
 ## Interface
 
-`NewEngine`, `SetConfig`, `Settings`, `Loop`, `CheckNow`, `OnRemote`, `Watch` (tray), `Restore`, `Note`, `MarshalState`, `Events`, `Subscribe`, `AllStats`, `History`, `ApplyConfig`, `SaveHistory`, `LoadHistory`.
+`NewEngine`, `SetConfig`, `Settings`, `Loop`, `CheckNow`, `OnRemote`, `Report` (events and alerts from `isp` and `expiry`), `Quiet`, `InMaint`, `Watch` (tray), `Restore`, `Note`, `MarshalState`, `Events`, `Subscribe`, `AllStats`, `History`, `ApplyConfig`, `SaveHistory`, `LoadHistory`.
 
 ## The rules, in short
 
@@ -23,6 +23,7 @@ The engine. It decides when each device is checked, what state it is in, and whe
 - When nothing private answers, this PC is off the network ("blind"), so nothing is called down.
 - Down 3 times in 30 minutes is flapping: one alert, then quiet until it is steady for 15 minutes.
 - Maintenance keeps checking and logging but sends no alerts and counts no downtime.
+- `Report` takes `wan` and `expiry` events from other features: logged like any event, alerted with the device alerts (one message for what arrives together), never during the device's maintenance. `alertText` words them.
 
 ## How to change it
 

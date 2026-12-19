@@ -49,6 +49,11 @@ var routes = map[string]string{
 	"GET /api/scan":             anyone,
 	"GET /api/discover":         anyone,
 	"GET /api/security/policy":  anyone,
+	"GET /api/isp":              anyone,
+	"GET /api/isp/points":       anyone,
+	"POST /api/isp/check":       anyone, // like Check now: runs a round sooner
+	"GET /api/expiry":           anyone,
+	"POST /api/expiry/check":    anyone, // reads the certificates again
 }
 
 // These still work for an account that must first change its password or
@@ -131,7 +136,7 @@ func (s *Server) authz(next http.Handler) http.Handler {
 		if signed {
 			r = r.WithContext(context.WithValue(r.Context(), ctxKey{}, me))
 		}
-		if r.Method == "GET" || r.Method == "HEAD" || need == public || key == "POST /api/check" || strings.HasPrefix(key, "POST /api/me/") || key == "POST /api/logout" {
+		if r.Method == "GET" || r.Method == "HEAD" || need == public || key == "POST /api/check" || key == "POST /api/isp/check" || key == "POST /api/expiry/check" || strings.HasPrefix(key, "POST /api/me/") || key == "POST /api/logout" {
 			next.ServeHTTP(w, r) // these log themselves, or change nothing
 			return
 		}

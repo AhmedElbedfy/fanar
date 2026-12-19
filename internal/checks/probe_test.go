@@ -4,6 +4,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strconv"
 	"strings"
 	"testing"
@@ -164,3 +165,21 @@ func TestNetErrWords(t *testing.T) {
 type errString string
 
 func (e errString) Error() string { return string(e) }
+
+func TestTLSCert(t *testing.T) {
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
+	defer srv.Close()
+	u, _ := url.Parse(srv.URL)
+	host, port, _ := net.SplitHostPort(u.Host)
+	p, _ := strconv.Atoi(port)
+	c, err := TLSCert(host, p, "", 2*time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.NotAfter < time.Now().Unix() || c.Subject == "" && c.Issuer == "" {
+		t.Errorf("%+v", c)
+	}
+	if _, err := TLSCert(host, closedPort(t), "", time.Second); err == nil {
+		t.Error("a closed port gave a certificate")
+	}
+}
