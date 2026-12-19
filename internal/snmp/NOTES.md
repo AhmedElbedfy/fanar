@@ -1,6 +1,6 @@
 # snmp
 
-Stamp: 1.4.0
+Stamp: 1.5.0
 
 Read-only SNMP: uptime, CPU, memory, interfaces and traffic, polled every `SnmpEvery` seconds for devices that name a profile.
 
@@ -24,5 +24,5 @@ Read-only SNMP: uptime, CPU, memory, interfaces and traffic, polled every `SnmpE
 ## Gotchas
 
 - Never send SET. Fanar only reads.
-- Secrets live only in `snmp.json` (0600). The map names a profile by id. The window gets them masked.
+- Secrets live only in `snmp.json` (0600), sealed with DPAPI on Windows (`sealed`, `opened`). The map names a profile by id. The window gets them masked, and `SnmpView.Public` hides even the last characters from users who are not admins.
 - Counters wrap and devices reboot; `rate` handles both. Keep the tests for them passing.

@@ -1,7 +1,6 @@
 package checks
 
 import (
-	"fanar/internal/core"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -9,6 +8,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"fanar/internal/core"
 )
 
 // These run the real TCP and web checks against servers on this machine.

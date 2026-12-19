@@ -3,29 +3,44 @@ package server
 import (
 	"encoding/json"
 	"errors"
-	"fanar/internal/alerts"
-	"fanar/internal/core"
-	"fanar/internal/discovery"
-	"fanar/internal/monitor"
-	"fanar/internal/snmp"
-	"fanar/ui"
 	"fmt"
 	"net"
 	"net/http"
 	"strings"
 	"time"
+
+	"fanar/internal/alerts"
+	"fanar/internal/audit"
+	"fanar/internal/auth"
+	"fanar/internal/core"
+	"fanar/internal/discovery"
+	"fanar/internal/https"
+	"fanar/internal/monitor"
+	"fanar/internal/snmp"
+	"fanar/ui"
 )
 
 type Server struct {
-	e    *monitor.Engine
-	host string // 127.0.0.1:port
-	dir  string
-	quit func()
-	scan discovery.Scan
-	n    *alerts.Notifier
-	p    *snmp.Poller
-	disc discovery.Discovery
+	e     *monitor.Engine
+	host  string // 127.0.0.1:port in PC mode
+	dir   string
+	quit  func()
+	scan  discovery.Scan
+	n     *alerts.Notifier
+	p     *snmp.Poller
+	disc  discovery.Discovery
+	mode  string
+	auth  *auth.Auth
+	audit *audit.Log
+	net   https.Config
 }
+
+// The two modes. PC mode is one person on this PC with no sign-in. Server
+// mode is HTTPS on the office network, with accounts.
+const (
+	PC     = "pc"
+	Remote = "server"
+)
 
 // Options are what the server needs from the rest of the app.
 type Options struct {
@@ -35,10 +50,20 @@ type Options struct {
 	Quit   func() // stops the app
 	Alerts *alerts.Notifier
 	SNMP   *snmp.Poller
+
+	// Server mode only.
+	Server bool         // true for server mode
+	Auth   *auth.Auth   // accounts and sessions
+	Audit  *audit.Log   // who did what
+	Net    https.Config // allowed networks and host names
 }
 
 func NewServer(o Options) *Server {
-	return &Server{e: o.Engine, host: o.Host, dir: o.Dir, quit: o.Quit, n: o.Alerts, p: o.SNMP}
+	s := &Server{e: o.Engine, host: o.Host, dir: o.Dir, quit: o.Quit, n: o.Alerts, p: o.SNMP, mode: PC}
+	if o.Server {
+		s.mode, s.auth, s.audit, s.net = Remote, o.Auth, o.Audit, o.Net
+	}
+	return s
 }
 
 func (s *Server) Handler() http.Handler {
@@ -46,8 +71,13 @@ func (s *Server) Handler() http.Handler {
 	files := http.FileServerFS(ui.Files)
 	mux.Handle("GET /", files)
 	mux.HandleFunc("GET /api/ping", func(w http.ResponseWriter, r *http.Request) {
+		if s.mode == Remote { // no version for strangers on the network
+			send(w, map[string]string{"app": "fanar"})
+			return
+		}
 		send(w, map[string]string{"app": "fanar", "version": core.Version})
 	})
+	s.accountRoutes(mux)
 	mux.HandleFunc("GET /api/state", s.state)
 	mux.HandleFunc("GET /api/stream", s.stream)
 	mux.HandleFunc("GET /api/stats", s.stats)
@@ -85,22 +115,51 @@ func (s *Server) Handler() http.Handler {
 	})
 	s.snmpRoutes(mux)
 	mux.HandleFunc("POST /api/quit", func(w http.ResponseWriter, r *http.Request) {
+		if s.mode == Remote { // the service is stopped from Windows, not the window
+			fail(w, 403, "Fanar runs as a Windows service here. Stop it from Services on the server.")
+			return
+		}
 		send(w, "ok")
 		go func() { time.Sleep(200 * time.Millisecond); s.quit() }()
 	})
+	if s.mode == Remote {
+		return s.guard(s.authz(mux))
+	}
 	return s.guard(mux)
 }
 
-// guard keeps the app to this PC's own window. The listener is already bound
-// to 127.0.0.1; this stops web pages in the same browser from reaching it.
+// guard keeps strangers out before anything else runs. In PC mode only this
+// PC's own window gets in: the listener is bound to 127.0.0.1, and the checks
+// here stop other web pages in the same browser. In server mode only the
+// office networks in server.json get in, over HTTPS.
 func (s *Server) guard(next http.Handler) http.Handler {
 	_, port, _ := net.SplitHostPort(s.host)
+	scheme := "http://"
+	if s.mode == Remote {
+		scheme = "https://"
+	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Host != s.host && r.Host != "localhost:"+port {
-			http.Error(w, "wrong host", http.StatusForbidden)
-			return
+		ip := clientIP(r)
+		if s.mode == PC {
+			if !ip.IsLoopback() {
+				http.Error(w, "Fanar in PC mode answers this PC only", http.StatusForbidden)
+				return
+			}
+			if r.Host != s.host && r.Host != "localhost:"+port {
+				http.Error(w, "wrong host", http.StatusForbidden)
+				return
+			}
+		} else {
+			if !ip.IsValid() || !s.net.Allowed(ip) {
+				http.Error(w, "Fanar answers the office network only", http.StatusForbidden)
+				return
+			}
+			if !s.hostAllowed(r.Host) {
+				http.Error(w, "wrong host", http.StatusForbidden)
+				return
+			}
 		}
-		if o := r.Header.Get("Origin"); o != "" && o != "http://"+r.Host {
+		if o := r.Header.Get("Origin"); o != "" && o != scheme+r.Host {
 			http.Error(w, "wrong origin", http.StatusForbidden)
 			return
 		}
@@ -119,6 +178,10 @@ func (s *Server) guard(next http.Handler) http.Handler {
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("Referrer-Policy", "no-referrer")
 		h.Set("Cache-Control", "no-store")
+		if s.mode == Remote {
+			h.Set("Strict-Transport-Security", "max-age=31536000")
+			h.Set("X-Frame-Options", "DENY")
+		}
 		next.ServeHTTP(w, r)
 	})
 }
@@ -135,7 +198,10 @@ func fail(w http.ResponseWriter, code int, msg string) {
 }
 
 func (s *Server) state(w http.ResponseWriter, r *http.Request) {
-	extra := map[string]any{"version": core.Version, "dir": s.dir, "now": time.Now().Unix(), "nets": discovery.LocalNets(), "alerts": s.n.View(), "snmp": s.p.View()}
+	extra := map[string]any{"version": core.Version, "dir": s.dir, "now": time.Now().Unix(), "nets": discovery.LocalNets(), "alerts": s.n.View(), "snmp": s.p.View(), "mode": s.mode}
+	if me, ok := meOf(r); ok && me.Role != auth.Admin { // users see no key endings and no paths
+		extra["alerts"], extra["snmp"], extra["dir"] = nil, s.p.View().Public(), ""
+	}
 	w.Header().Set("Content-Type", "application/json")
 	w.Write(s.e.MarshalState(extra))
 }

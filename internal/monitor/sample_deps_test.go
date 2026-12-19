@@ -2,11 +2,12 @@ package monitor
 
 import (
 	"encoding/json"
-	"fanar/internal/core"
 	"os"
 	"path/filepath"
 	"testing"
 	"time"
+
+	"fanar/internal/core"
 )
 
 // The sample map must also behave as drawn.

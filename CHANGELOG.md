@@ -2,6 +2,19 @@
 
 One entry per version. Newest first.
 
+## 1.5.0 (2026-12-19)
+
+Server mode: one Fanar on a Windows Server for a team, on the office network only.
+
+- `fanar service install` adds a Windows service that starts on boot and runs as LocalService, with a locked-down data folder and a firewall rule for the local subnet. Also `uninstall`, `start`, `stop` and `status`.
+- HTTPS with TLS 1.2 or newer, using your certificate or one Fanar makes. Only the networks in `server.json` may connect.
+- Fanar's own accounts with admin and user roles, Argon2id passwords, lockout after 5 wrong tries, per-address limits, and sessions with CSRF tokens and idle and absolute timeouts.
+- Optional two-step login with an authenticator app, which an admin can require and reset. Active Directory shows as coming later.
+- An audit log of sign-ins, failures, locks, account changes and settings changes, in the window, in `audit.jsonl` and optionally to syslog.
+- Keys (Telegram, Discord, SNMP, two-step login) are sealed with Windows DPAPI on Windows, in both modes. Older files still load.
+- PC mode works as before, and now also refuses any connection that isn't from this PC.
+- Needs Go 1.26 to build. Adds `golang.org/x/crypto` and `golang.org/x/sys`.
+
 ## 1.4.0 (2026-12-18)
 
 No change in what Fanar does. The code is reorganised so that people and AI helpers can work on one feature at a time.

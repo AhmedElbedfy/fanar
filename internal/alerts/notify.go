@@ -5,8 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fanar/internal/core"
-	"fanar/internal/secrets"
 	"fmt"
 	"io"
 	"net/http"
@@ -17,6 +15,9 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"fanar/internal/core"
+	"fanar/internal/secrets"
 )
 
 // Alerts to Telegram and Discord.

@@ -3,7 +3,6 @@ package snmp
 import (
 	"encoding/json"
 	"errors"
-	"fanar/internal/core"
 	"math"
 	"os"
 	"path/filepath"
@@ -12,6 +11,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"fanar/internal/core"
 )
 
 func ifByName(h Health, name string) IfNow {

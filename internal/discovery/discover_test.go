@@ -2,12 +2,13 @@ package discovery
 
 import (
 	"errors"
-	"fanar/internal/snmp"
 	"net"
 	"strings"
 	"sync"
 	"testing"
 	"time"
+
+	"fanar/internal/snmp"
 )
 
 // A small branch: a FortiGate, a Cisco switch behind it, and on the switch a

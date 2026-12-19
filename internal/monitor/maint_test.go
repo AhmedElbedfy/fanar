@@ -1,11 +1,12 @@
 package monitor
 
 import (
-	"fanar/internal/checks"
-	"fanar/internal/core"
 	"strings"
 	"testing"
 	"time"
+
+	"fanar/internal/checks"
+	"fanar/internal/core"
 )
 
 func devByID(c *core.Config, id string) *core.Device {

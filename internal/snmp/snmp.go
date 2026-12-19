@@ -6,8 +6,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"fanar/internal/core"
-	"fanar/internal/secrets"
 	"fmt"
 	"math"
 	"os"
@@ -16,6 +14,9 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"fanar/internal/core"
+	"fanar/internal/secrets"
 
 	"github.com/gosnmp/gosnmp"
 )
@@ -1220,4 +1221,15 @@ func (p *Poller) loadHistory() {
 			p.saved[id] = h
 		}
 	}
+}
+
+// Public drops the last characters of saved secrets, for people who are not
+// admins.
+func (v SnmpView) Public() SnmpView {
+	out := SnmpView{Profiles: make([]ProfileView, len(v.Profiles))}
+	for i, p := range v.Profiles {
+		p.CommunityEnd = ""
+		out.Profiles[i] = p
+	}
+	return out
 }

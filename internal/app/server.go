@@ -1,0 +1,250 @@
+package app
+
+import (
+	"crypto/rand"
+	"crypto/tls"
+	"encoding/base32"
+	"errors"
+	"flag"
+	"fmt"
+	"log"
+	"net"
+	"net/http"
+	"os"
+	"os/signal"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"syscall"
+	"time"
+
+	"fanar/internal/audit"
+	"fanar/internal/auth"
+	"fanar/internal/core"
+	"fanar/internal/https"
+	"fanar/internal/server"
+	"fanar/internal/service"
+)
+
+// runServer runs server mode: HTTPS on the office network, with accounts.
+// As a Windows service, Windows starts and stops it; otherwise Ctrl+C stops
+// it.
+func runServer(data string) {
+	if data == "" {
+		data = service.DefaultData()
+	}
+	run := func(stop <-chan struct{}) error { return serve(data, stop) }
+	if service.IsService() {
+		if err := service.Run(run); err != nil {
+			log.Fatal(err)
+		}
+		return
+	}
+	stop := make(chan struct{})
+	sig := make(chan os.Signal, 1)
+	signal.Notify(sig, syscall.SIGINT, syscall.SIGTERM)
+	go func() { <-sig; close(stop) }()
+	if err := run(stop); err != nil {
+		fmt.Fprintln(os.Stderr, "Fanar stopped:", err)
+		os.Exit(1)
+	}
+}
+
+// serve starts everything for server mode and returns when stop closes.
+func serve(data string, stop <-chan struct{}) error {
+	st, err := core.OpenStore(data)
+	if err != nil {
+		return fmt.Errorf("Fanar cannot write its data folder %s: %w", data, err)
+	}
+	logf, _ := os.OpenFile(filepath.Join(data, "fanar.log"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
+	say := func(format string, a ...any) {
+		line := time.Now().Format("2006-01-02 15:04:05 ") + fmt.Sprintf(format, a...) + "\n"
+		fmt.Print(line)
+		if logf != nil {
+			logf.WriteString(line)
+		}
+	}
+	conf, err := https.Load(st.Path("server.json"))
+	if err != nil {
+		return err
+	}
+	tlsConf, fingerprint, err := conf.TLS(data)
+	if err != nil {
+		return err
+	}
+	a, err := auth.Open(st.Path("users.json"))
+	if err != nil {
+		return err
+	}
+	al, err := audit.Open(st.Path("audit.jsonl"), conf.Syslog)
+	if err != nil {
+		return err
+	}
+	defer al.Close()
+
+	f, msg := start(st, data)
+	if f == nil {
+		return errors.New(msg)
+	}
+	defer f.shutdown()
+
+	codeFile := st.Path("setup-code.txt")
+	if a.NeedsSetup() {
+		code := setupCode()
+		a.SetSetupCode(code)
+		text := "Fanar has no accounts yet. Open Fanar in a browser and enter this setup code to create the first admin:\n\n    " + code + "\n\nThis file is deleted once the admin exists. The code changes each time Fanar starts.\n"
+		core.WriteAtomic(codeFile, []byte(text))
+		say("No accounts yet. The setup code for the first admin is in %s", codeFile)
+		al.Add(audit.Entry{Action: "setup-code", OK: true, Detail: "written to setup-code.txt"})
+		go func() { // delete the code once it has been used
+			for {
+				select {
+				case <-stop:
+					return
+				case <-time.After(5 * time.Second):
+					if !a.NeedsSetup() {
+						os.Remove(codeFile)
+						return
+					}
+				}
+			}
+		}()
+	} else {
+		os.Remove(codeFile)
+	}
+
+	s := server.NewServer(server.Options{Engine: f.e, Dir: data, Alerts: f.n, SNMP: f.p, Server: true, Auth: a, Audit: al, Net: conf})
+	ln, err := net.Listen("tcp", conf.Addr)
+	if err != nil {
+		return fmt.Errorf("Fanar could not listen on %s: %w. Change addr in %s", conf.Addr, err, st.Path("server.json"))
+	}
+	srv := &http.Server{
+		Handler:           s.Handler(),
+		TLSConfig:         tlsConf,
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       30 * time.Second,
+		IdleTimeout:       2 * time.Minute,
+		MaxHeaderBytes:    32 << 10,
+		ErrorLog:          log.New(discard{}, "", 0), // TLS errors from scanners are noise
+	}
+	go srv.Serve(tls.NewListener(ln, tlsConf))
+	say("Fanar %s server mode on https://%s (certificate SHA-256 %s)", core.Version, displayAddr(conf.Addr), fingerprint)
+	al.Add(audit.Entry{Action: "start", OK: true, Detail: "version " + core.Version})
+	<-stop
+	srv.Close()
+	al.Add(audit.Entry{Action: "stop", OK: true})
+	say("Fanar stopped")
+	return nil
+}
+
+type discard struct{}
+
+func (discard) Write(p []byte) (int, error) { return len(p), nil }
+
+// setupCode is 12 random letters and digits in three groups, easy to type.
+func setupCode() string {
+	b := make([]byte, 8)
+	rand.Read(b)
+	s := base32.StdEncoding.WithPadding(base32.NoPadding).EncodeToString(b)[:12]
+	return s[:4] + "-" + s[4:8] + "-" + s[8:]
+}
+
+func displayAddr(addr string) string {
+	host, port, _ := net.SplitHostPort(addr)
+	if host == "" || host == "0.0.0.0" || host == "::" {
+		host, _ = os.Hostname()
+	}
+	return net.JoinHostPort(host, port)
+}
+
+// serviceCmd handles "fanar service ...".
+func serviceCmd(args []string) int {
+	if len(args) == 0 {
+		fmt.Println("Use: fanar service install [-data DIR] | uninstall | start | stop | status")
+		return 2
+	}
+	fs := flag.NewFlagSet("service", flag.ContinueOnError)
+	data := fs.String("data", "", "data folder (default: ProgramData\\Fanar)")
+	fs.Parse(args[1:])
+	var err error
+	switch args[0] {
+	case "install":
+		exe, _ := os.Executable()
+		dir := *data
+		if dir == "" {
+			dir = service.DefaultData()
+		}
+		port := 8443
+		if c, e := https.Load(filepath.Join(dir, "server.json")); e == nil {
+			if _, p, e := net.SplitHostPort(c.Addr); e == nil {
+				port, _ = strconv.Atoi(p)
+			}
+		}
+		var done service.Installed
+		if done, err = service.Install(service.Options{Exe: exe, Data: dir, Port: port}); err == nil {
+			fmt.Printf("Fanar is installed as a Windows service and running.\n\n  Program:  %s\n  Data:     %s\n  Address:  https://%s:%d/\n\n", done.Exe, done.Data, hostname(), port)
+			fmt.Printf("Open the address in a browser. Your browser warns about the certificate the first time,\nbecause Fanar made it itself. The setup code for the first admin is in:\n\n  %s\n\n", filepath.Join(done.Data, "setup-code.txt"))
+			fmt.Println("Settings such as the port, the allowed networks or your own certificate are in server.json in the data folder. Restart the service after changing it.")
+		}
+	case "uninstall":
+		if err = service.Uninstall(); err == nil {
+			fmt.Println("The Fanar service is removed. Its data folder is kept.")
+		}
+	case "start":
+		err = service.Start()
+	case "stop":
+		err = service.Stop()
+	case "status":
+		var s string
+		if s, err = service.Status(); err == nil {
+			fmt.Println("Fanar service:", s)
+		}
+	default:
+		fmt.Println("Use: fanar service install | uninstall | start | stop | status")
+		return 2
+	}
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "Fanar:", err)
+		return 1
+	}
+	return 0
+}
+
+// userCmd handles "fanar user reset NAME [-totp]", for an admin at the
+// server who has lost their password or phone.
+func userCmd(args []string) int {
+	if len(args) < 2 || args[0] != "reset" {
+		fmt.Println("Use: fanar user reset NAME [-totp] [-data DIR]")
+		return 2
+	}
+	fs := flag.NewFlagSet("user", flag.ContinueOnError)
+	data := fs.String("data", "", "data folder (default: ProgramData\\Fanar)")
+	totp := fs.Bool("totp", false, "also remove two-step login, for a lost phone")
+	fs.Parse(args[2:])
+	dir := *data
+	if dir == "" {
+		dir = service.DefaultData()
+	}
+	a, err := auth.Open(filepath.Join(dir, "users.json"))
+	if err == nil {
+		var pw string
+		if pw, err = a.ResetByName(args[1], *totp); err == nil {
+			if al, e := audit.Open(filepath.Join(dir, "audit.jsonl"), ""); e == nil {
+				al.Add(audit.Entry{User: "server console", Action: "user-change", OK: true, Detail: args[1] + ": password reset" + map[bool]string{true: ", two-step login removed"}[*totp]})
+				al.Close()
+			}
+			fmt.Printf("New temporary password for %s:\n\n    %s\n\nThey must choose their own password when they sign in.\n", args[1], pw)
+			return 0
+		}
+	}
+	fmt.Fprintln(os.Stderr, "Fanar:", strings.TrimSuffix(err.Error(), "."))
+	return 1
+}
+
+func hostname() string {
+	h, _ := os.Hostname()
+	if h == "" {
+		return "this-server"
+	}
+	return h
+}

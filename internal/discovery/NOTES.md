@@ -1,6 +1,6 @@
 # discovery
 
-Stamp: 1.4.0
+Stamp: 1.5.0
 
 Finds devices, only when the user starts it, only on the subnet the user types (at most a /20).
 

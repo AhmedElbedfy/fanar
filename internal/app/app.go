@@ -2,12 +2,6 @@ package app
 
 import (
 	"encoding/json"
-	"fanar/internal/alerts"
-	"fanar/internal/core"
-	"fanar/internal/monitor"
-	"fanar/internal/server"
-	"fanar/internal/snmp"
-	"fanar/internal/tray"
 	"flag"
 	"fmt"
 	"net"
@@ -18,72 +12,124 @@ import (
 	"runtime/debug"
 	"sync"
 	"time"
+
+	"fanar/internal/alerts"
+	"fanar/internal/core"
+	"fanar/internal/monitor"
+	"fanar/internal/server"
+	"fanar/internal/service"
+	"fanar/internal/snmp"
+	"fanar/internal/tray"
 )
 
-// Run starts Fanar and returns when the person quits. Call it from the main
+// Run starts Fanar and returns when it stops. Call it from the main
 // goroutine, locked to the main thread, because the tray needs it.
+//
+//	fanar                          PC mode: this PC only, tray icon, no sign-in
+//	fanar -server [-data DIR]      server mode in the foreground
+//	fanar service install|uninstall|start|stop|status
+//	fanar user reset NAME [-totp]  new temporary password for an account
 func Run() {
-	port := flag.Int("port", 8470, "local port")
+	if len(os.Args) > 1 {
+		switch os.Args[1] {
+		case "service", "user", "-server", "--server":
+			console()
+		}
+		switch os.Args[1] {
+		case "service":
+			os.Exit(serviceCmd(os.Args[2:]))
+		case "user":
+			os.Exit(userCmd(os.Args[2:]))
+		}
+	}
+	port := flag.Int("port", 8470, "local port (PC mode)")
 	data := flag.String("data", "", "data folder")
-	hidden := flag.Bool("hidden", false, "start in the tray without opening the window")
+	hidden := flag.Bool("hidden", false, "start in the tray without opening the window (PC mode)")
+	remote := flag.Bool("server", false, "server mode: HTTPS on the office network, with accounts")
 	flag.Parse()
 
 	debug.SetGCPercent(50)
 	debug.SetMemoryLimit(96 << 20)
 
-	ln, host, running := listen(*port)
+	if *remote || service.IsService() {
+		runServer(*data)
+		return
+	}
+	runPC(*port, *data, *hidden)
+}
+
+// parts are the features every mode runs.
+type parts struct {
+	store *core.Store
+	dir   string
+	e     *monitor.Engine
+	n     *alerts.Notifier
+	p     *snmp.Poller
+	stop  chan struct{}
+	once  sync.Once
+}
+
+// start opens the data folder and starts checking. It returns a plain
+// message for the person when it can't.
+func start(st *core.Store, dir string) (*parts, string) {
+	cfg, err := st.LoadConfig()
+	if err != nil {
+		return nil, "The saved map could not be read, so Fanar stopped without changing it.\n\nFile: " + st.Path("fanar.json") +
+			"\nProblem: " + err.Error() + "\n\nTo go back to an earlier day, replace it with a copy from the backup folder."
+	}
+	f := &parts{store: st, dir: dir, stop: make(chan struct{})}
+	f.n = alerts.NewNotifier(st.Path("alerts.json"))
+	f.e = monitor.NewEngine(st)
+	f.e.OnRemote(f.n.Alert)
+	f.e.Restore(st.LoadEvents(5000))
+	f.e.SetConfig(cfg, time.Now())
+	f.e.LoadHistory()
+	f.e.Note("start")
+	f.p = snmp.NewPoller(st.Path("snmp.json"), st.Path("snmp-history.bin"))
+	f.p.Sync(cfg)
+	go f.e.Loop(f.stop)
+	go f.n.Run(f.stop)
+	go f.p.Loop(f.stop)
+	return f, ""
+}
+
+// shutdown stops the checks and saves history. It is safe to call twice.
+func (f *parts) shutdown() {
+	f.once.Do(func() {
+		close(f.stop)
+		f.e.Note("stop")
+		f.e.SaveHistory()
+		f.p.SaveHistory()
+		f.store.Close()
+	})
+}
+
+func runPC(port int, data string, hidden bool) {
+	ln, host, running := listen(port)
 	if running {
 		tray.OpenWindow("http://" + host + "/")
 		return
 	}
 	if ln == nil {
-		tray.Fatal("Fanar could not open a local port near " + core.Itoa(*port) + ". Start it with -port and another number.")
+		tray.Fatal("Fanar could not open a local port near " + core.Itoa(port) + ". Start it with -port and another number.")
 	}
-
-	store, dir, err := openData(*data)
+	st, dir, err := openData(data)
 	if err != nil {
 		tray.Fatal("Fanar cannot write its data folder.\n\n" + err.Error())
 	}
-	cfg, err := store.LoadConfig()
-	if err != nil {
-		tray.Fatal("The saved map could not be read, so Fanar stopped without changing it.\n\nFile: " + store.Path("fanar.json") +
-			"\nProblem: " + err.Error() + "\n\nTo go back to an earlier day, replace it with a copy from the backup folder.")
+	f, msg := start(st, dir)
+	if f == nil {
+		tray.Fatal(msg)
 	}
-
-	n := alerts.NewNotifier(store.Path("alerts.json"))
-	e := monitor.NewEngine(store)
-	e.OnRemote(n.Alert)
-	e.Restore(store.LoadEvents(5000))
-	e.SetConfig(cfg, time.Now())
-	e.LoadHistory()
-	e.Note("start")
-	p := snmp.NewPoller(store.Path("snmp.json"), store.Path("snmp-history.bin"))
-	p.Sync(cfg)
-
-	stop := make(chan struct{})
-	var once sync.Once
-	shutdown := func() {
-		once.Do(func() {
-			close(stop)
-			e.Note("stop")
-			e.SaveHistory()
-			p.SaveHistory()
-			store.Close()
-		})
-	}
-
 	url := "http://" + host + "/"
-	s := server.NewServer(server.Options{Engine: e, Host: host, Dir: dir, Quit: tray.Quit, Alerts: n, SNMP: p})
+	s := server.NewServer(server.Options{Engine: f.e, Host: host, Dir: dir, Quit: tray.Quit, Alerts: f.n, SNMP: f.p})
 	srv := &http.Server{Handler: s.Handler(), ReadHeaderTimeout: 5 * time.Second}
 	go srv.Serve(ln)
-	go e.Loop(stop)
-	go n.Run(stop)
-	go p.Loop(stop)
-	if !*hidden {
+	if !hidden {
 		go tray.OpenWindow(url)
 	}
-	tray.Run(e, url, shutdown) // returns when the person quits
-	shutdown()
+	tray.Run(f.e, url, f.shutdown) // returns when the person quits
+	f.shutdown()
 }
 
 // listen takes the first free port. If Fanar already runs there, it says so.

@@ -2,9 +2,10 @@ package server
 
 import (
 	"encoding/json"
+	"net/http"
+
 	"fanar/internal/discovery"
 	"fanar/internal/snmp"
-	"net/http"
 )
 
 // The window's questions about SNMP and discovery.

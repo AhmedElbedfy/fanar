@@ -6,6 +6,7 @@ export const S = {
   map: '', view: 'map', edit: false, tool: '', wall: false, filter: '',
   sel: { kind: '', ids: new Set() }, // kind: dev, link, zone
   on: { cfg() {}, sel() {}, live() {} }, // filled in by app.js
+  mode: 'pc', me: null, csrf: '', // server mode: who is signed in, and the CSRF token for changes
 }
 
 export const ICON = {
@@ -28,6 +29,7 @@ export const ICON = {
   undo: 'M8.500 5 4.500 9l4 4M5 9h9a5.500 5.500 0 0 1 0 11h-4', redo: 'M15.500 5l4 4-4 4M19 9h-9a5.500 5.500 0 0 0 0 11h4',
   sun: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2.500v2M12 19.500v2M2.500 12h2M19.500 12h2M5.300 5.300l1.400 1.400M17.300 17.300l1.400 1.400M5.300 18.700l1.400-1.400M17.300 6.700l1.400-1.400',
   moon: 'M19.500 14A8 8 0 0 1 10 4.500a8 8 0 1 0 9.500 9.500z',
+  user: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.500 20a7.500 7.500 0 0 1 15 0',
   gear: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4.800v4.400M9 14.800v4.400',
   search: 'M10.500 4.500a6 6 0 1 0 0 12 6 6 0 0 0 0-12zM15 15l5 5', screen: 'M3.500 5h17v12h-17zM9 20.500h6',
   pencil: 'M4.500 19.500l1-4.200L16 4.800l3.200 3.200L8.700 18.500z', link: 'M7 14.500a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5zM17 4.500a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5zM9 15.500l6-7',
@@ -178,10 +180,15 @@ export function loops(a, b) {
 
 // ---------- Talking to the program ----------
 
+// In server mode every change carries the session's CSRF token. A session
+// that ended (401) sends the window back to the sign-in screen.
 export async function api(method, path, body) {
-  const r = await fetch('/api/' + path, { method, headers: method === 'GET' ? {} : { 'Content-Type': 'application/json' }, body: method === 'GET' ? undefined : JSON.stringify(body ?? {}) })
+  const headers = method === 'GET' ? {} : { 'Content-Type': 'application/json' }
+  if (S.csrf && method !== 'GET') headers['X-CSRF-Token'] = S.csrf
+  const r = await fetch('/api/' + path, { method, headers, body: method === 'GET' ? undefined : JSON.stringify(body ?? {}) })
   const v = await r.json().catch(() => null)
-  if (!r.ok) throw Object.assign(new Error(v?.error || 'Fanar did not accept that.'), { code: r.status })
+  if (r.status === 401 && S.mode === 'server' && S.me && !['login', 'setup'].includes(path)) { location.reload(); return new Promise(() => {}) }
+  if (!r.ok) throw Object.assign(new Error(v?.error || 'Fanar did not accept that.'), { code: r.status, body: v })
   return v
 }
 
@@ -241,14 +248,14 @@ async function push() {
     S.cfg.rev = r.rev
   } catch (e) {
     if (e.code === 409) { await S.on.reload(); toast('The map was changed in another window. Showing the latest version.') }
-    else if (e.code === 400) { await S.on.reload(); toast(e.message + (/[.!]$/.test(e.message) ? '' : '.')) }
+    else if (e.code === 400 || e.code === 403) { await S.on.reload(); toast(e.message + (/[.!]$/.test(e.message) ? '' : '.')) }
     else if (e.code) toast(e.message)
     else toast('Not saved. Fanar is not running.')
   }
   busy = false
   if (again) { again = false; push() }
 }
-addEventListener('beforeunload', () => { if (timer) { clearTimeout(timer); fetch('/api/config', { method: 'PUT', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(S.cfg) }) } })
+addEventListener('beforeunload', () => { if (timer) { clearTimeout(timer); fetch('/api/config', { method: 'PUT', keepalive: true, headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': S.csrf || '' }, body: JSON.stringify(S.cfg) }) } })
 
 export function pickSel(kind, ids, add) {
   if (add && S.sel.kind === kind) {

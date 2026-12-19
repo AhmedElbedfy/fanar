@@ -1,6 +1,6 @@
 # checks
 
-Stamp: 1.4.0
+Stamp: 1.5.0
 
 One round of checks on one device: ping, TCP connects and a web page, all at the same time. It reports what answered and how fast. It does not decide up or down; `monitor` does.
 

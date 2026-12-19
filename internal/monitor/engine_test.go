@@ -1,8 +1,6 @@
 package monitor
 
 import (
-	"fanar/internal/checks"
-	"fanar/internal/core"
 	"fmt"
 	"math/rand"
 	"net"
@@ -10,6 +8,9 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"fanar/internal/checks"
+	"fanar/internal/core"
 )
 
 // world is a fake network with its own clock, so days of monitoring run in

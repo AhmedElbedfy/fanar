@@ -1,6 +1,6 @@
 # ui
 
-Stamp: 1.4.0
+Stamp: 1.5.0
 
 The window: plain HTML, CSS and JavaScript modules with no build step and no outside requests. `embed.go` puts them inside `fanar.exe`.
 
@@ -14,7 +14,8 @@ The window: plain HTML, CSS and JavaScript modules with no build step and no out
 | `panel.js` | The device panel: state, checks, graphs, maintenance |
 | `add.js` | The add-device guide and How Fanar works |
 | `snmp.js` | SNMP profiles, graphs, traffic on cables, Draw the map for me |
-| `util.js` | Shared state `S`, the `h()` element helper, API calls, status words, undo |
+| `util.js` | Shared state `S`, the `h()` element helper, API calls (with the CSRF token in server mode), status words, undo |
+| `account.js` | Server mode: sign-in, first admin, first steps, your account, people, security, audit log |
 | `style.css` | All styles, light and dark |
 | `icon.svg`, `fonts/` | The app icon and the two fonts (SIL Open Font License) |
 
@@ -26,6 +27,8 @@ The window: plain HTML, CSS and JavaScript modules with no build step and no out
 - A new file must be listed in the `//go:embed` line in `embed.go`.
 
 ## Gotchas
+
+- In server mode `S.mode` is `server` and `S.me` is the signed-in account. Users (not admins) get no Edit or Add buttons and a short Settings page; the server refuses their changes anyway.
 
 - Device names and notes come from users and from SNMP, so treat them as untrusted text.
 - Check on a phone-width window too.

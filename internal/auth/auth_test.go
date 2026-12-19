@@ -3,12 +3,13 @@ package auth
 import (
 	"encoding/json"
 	"errors"
-	"fanar/internal/secrets"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
+
+	"fanar/internal/secrets"
 )
 
 const pw = "correct horse battery"

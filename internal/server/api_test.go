@@ -2,13 +2,14 @@ package server
 
 import (
 	"encoding/json"
-	"fanar/internal/alerts"
-	"fanar/internal/monitor"
-	"fanar/internal/snmp"
 	"net/http/httptest"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"fanar/internal/alerts"
+	"fanar/internal/monitor"
+	"fanar/internal/snmp"
 )
 
 const testHost = "127.0.0.1:7171"
@@ -29,6 +30,7 @@ func TestSnmpAPI(t *testing.T) {
 	do := func(method, path, body string) *httptest.ResponseRecorder {
 		r := httptest.NewRequest(method, path, strings.NewReader(body))
 		r.Host = testHost
+		r.RemoteAddr = "127.0.0.1:5555"
 		if body != "" {
 			r.Header.Set("Content-Type", "application/json")
 		}
@@ -69,6 +71,7 @@ func TestAlertAPIHidesKeys(t *testing.T) {
 	do := func(method, path, body string) *httptest.ResponseRecorder {
 		r := httptest.NewRequest(method, path, strings.NewReader(body))
 		r.Host = testHost
+		r.RemoteAddr = "127.0.0.1:5555"
 		if body != "" {
 			r.Header.Set("Content-Type", "application/json")
 		}

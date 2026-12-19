@@ -3,9 +3,6 @@ package discovery
 import (
 	"context"
 	"errors"
-	"fanar/internal/checks"
-	"fanar/internal/core"
-	"fanar/internal/snmp"
 	"net"
 	"net/netip"
 	"slices"
@@ -14,6 +11,10 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"fanar/internal/checks"
+	"fanar/internal/core"
+	"fanar/internal/snmp"
 )
 
 // Discovery draws a map from what Fanar finds. It runs only when you start it,

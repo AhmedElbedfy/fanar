@@ -3,9 +3,10 @@ package monitor
 import (
 	"encoding/json"
 	"errors"
-	"fanar/internal/core"
 	"slices"
 	"time"
+
+	"fanar/internal/core"
 )
 
 // What the rest of the app may ask of the engine. Every method here takes

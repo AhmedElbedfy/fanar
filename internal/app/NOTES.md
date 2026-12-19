@@ -1,28 +1,41 @@
 # app
 
-Stamp: 1.4.0
+Stamp: 1.5.0
 
-Start-up and shut-down. The only folder that knows all the others.
+Start-up and shut-down, and the commands. The only folder that knows all the others.
 
 ## Files
 
 | File | Job |
 |---|---|
-| `app.go` | Flags, the port, the data folder, wiring, clean shut-down |
+| `app.go` | `Run`: the commands, flags, the features every mode runs (`start`, `shutdown`), and PC mode |
+| `server.go` | Server mode (`serve`), the setup code for the first admin, `fanar service ...` and `fanar user reset` |
+| `console_windows.go` | Lets the commands print in the terminal, since `fanar.exe` is a window app |
 
-## What it does
+## Commands
 
-1. Flags: `-port` (default 8470, tries the next 9), `-data` (data folder), `-hidden` (start in the tray).
-2. If Fanar already runs on that port, it opens the window and exits.
-3. Data folder: `data` beside `fanar.exe`, else `%LOCALAPPDATA%\Fanar`.
-4. Loads the map, events and history, starts the engine, alerts, SNMP poller and server, then the tray.
-5. On quit: logs "stop", saves history, closes files.
+```
+fanar                               PC mode: this PC only, tray icon, no sign-in
+fanar -server [-data DIR]           server mode in the foreground (any system)
+fanar service install [-data DIR]   Windows: install and start the service (admin terminal)
+fanar service uninstall|start|stop|status
+fanar user reset NAME [-totp]       new temporary password; -totp also removes two-step login
+```
+
+In PowerShell, add `| Out-Host` so it waits for the command and shows its output.
+
+## What server mode does at start
+
+1. Data folder: `-data`, or `%ProgramData%\Fanar` (`service.DefaultData`).
+2. Reads `server.json` (writes the default the first time), makes or loads the certificate, opens `users.json` and `audit.jsonl`.
+3. With no accounts, writes a one-time setup code to `setup-code.txt` and deletes it once the first admin exists.
+4. Listens with TLS on `addr`, then runs until Windows (or Ctrl+C) stops it. Progress goes to `fanar.log`.
 
 ## How to change it
 
-- A new feature: build it in its own folder, then create it here and pass it to `server.NewServer` through `Options`.
-- Keep this file to wiring. Logic belongs in a feature folder.
+- A new feature: build it in its own folder, then create it in `start` and pass it to `server.NewServer` through `Options`.
+- Keep these files to wiring. Logic belongs in a feature folder.
 
 ## Gotchas
 
-- The listener binds to 127.0.0.1 only. The window must never be reachable from another PC in this mode.
+- PC mode binds to 127.0.0.1 only. Never make the PC-mode window reachable from another PC; that is what server mode is for.
