@@ -20,8 +20,9 @@ const cookieName = "__Host-fanar"
 // Who may call each route in server mode. A route not listed here is for
 // admins only, so a new route is closed until someone opens it on purpose.
 const (
-	public = "public" // anyone on the allowed networks
-	anyone = "signed" // any signed-in account
+	public   = "public"      // anyone on the allowed networks
+	anyone   = auth.Viewer   // any signed-in account
+	operator = auth.Operator // operators and admins
 )
 
 var routes = map[string]string{
@@ -35,6 +36,7 @@ var routes = map[string]string{
 	"POST /api/me/totp/start":   anyone,
 	"POST /api/me/totp/confirm": anyone,
 	"POST /api/me/totp/off":     anyone,
+	"PUT /api/config":           operator, // the map and maintenance; settings stay with admins (see putConfig)
 	"GET /api/state":            anyone,
 	"GET /api/stream":           anyone,
 	"GET /api/stats":            anyone,
@@ -116,9 +118,13 @@ func (s *Server) authz(next http.Handler) http.Handler {
 				fail(w, 403, "Finish setting up your account first.")
 				return
 			}
-			if need == auth.Admin && me.Role != auth.Admin {
-				s.audit.Add(audit.Entry{User: me.Name, IP: clientIP(r).String(), Action: "denied", Detail: key})
-				fail(w, 403, "Only an admin can change this.")
+			if auth.Rank(me.Role) < auth.Rank(need) {
+				s.audit.Add(audit.Entry{User: me.Name, IP: clientIP(r).String(), Action: "denied", Detail: key + " as " + me.Role})
+				msg := "Only an admin can change this."
+				if need == operator {
+					msg = "Only an operator or an admin can change the map."
+				}
+				fail(w, 403, msg)
 				return
 			}
 		}
@@ -131,7 +137,7 @@ func (s *Server) authz(next http.Handler) http.Handler {
 		}
 		rec := &status{ResponseWriter: w, code: 200}
 		next.ServeHTTP(rec, r)
-		s.audit.Add(audit.Entry{User: me.Name, IP: clientIP(r).String(), Action: "change", OK: rec.code < 400, Detail: key})
+		s.audit.Add(audit.Entry{User: me.Name, IP: clientIP(r).String(), Action: "change", OK: rec.code < 400, Detail: key + " as " + me.Role})
 	})
 }
 

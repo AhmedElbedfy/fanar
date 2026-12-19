@@ -1,6 +1,6 @@
 # server
 
-Stamp: 1.5.0
+Stamp: 1.5.0 (2026-12-19)
 
 The HTTP side: serves `ui/` and the JSON API the window uses, in either mode.
 
@@ -27,20 +27,21 @@ PC mode:
 Server mode:
 - Only the networks in `server.json` may connect; the Host must be in its `hosts` list when one is set.
 - HTTPS only, HSTS, and `X-Frame-Options: DENY`.
-- Every route not listed in `routes` in `access.go` is admin-only, so a new route is closed until someone opens it on purpose.
+- Every route not listed in `routes` in `access.go` is admin-only, so a new route is closed until someone opens it on purpose. Listed routes name the lowest role: viewer (look, Check now) or operator (`PUT /api/config`, the map and maintenance).
+- `putConfig` refuses a non-admin save that changes `Settings`, so operators edit the map but not the check settings.
 - Changes need the session's `X-CSRF-Token`. The cookie is `__Host-fanar`: HttpOnly, Secure, SameSite=Strict.
 - An account that must change its password or set up two-step login can only do that (`firstSteps`).
-- Every change is written to the audit log with who, from where, and whether it worked. Sign-ins log themselves.
+- Every change is written to the audit log with who, their role, from where, and whether it worked; so are refusals. Sign-ins log themselves.
 - `/api/quit` is refused; the service stops from Windows.
 
 Both modes: writes must be `application/json`, bodies are size-limited, CSP `default-src 'self'` with `frame-ancestors 'none'`, nosniff, no-referrer, no-store.
 
 ## How to change it
 
-- A new route: decode with a size limit, validate, call the feature's method, reply with `send` or `fail` (plain-English message). If users (not only admins) may call it, add it to `routes`. Add a test in `api_test.go` or `remote_test.go`.
+- A new route: decode with a size limit, validate, call the feature's method, reply with `send` or `fail` (plain-English message). If viewers or operators may call it, add it to `routes` with the lowest role allowed. Add a test in `api_test.go` or `remote_test.go`.
 - Keep feature logic in the feature's folder. A handler should be a few lines.
 
 ## Gotchas
 
-- Users see `alerts` as null, `dir` empty and SNMP profiles without key endings in `/api/state`.
+- Non-admins see `alerts` as null, `dir` empty and SNMP profiles without key endings in `/api/state`.
 - Sessions live in memory: restarting Fanar signs everyone out.

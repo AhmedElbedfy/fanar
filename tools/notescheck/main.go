@@ -3,7 +3,10 @@
 //
 // Every folder under internal/, and ui/, must have a NOTES.md with a line
 //
-//	Stamp: 1.4.0
+//	Stamp: 1.5.0 (2026-12-19)
+//
+// The date is optional. It lets a second change within one version move the
+// stamp too.
 //
 // Whoever changes code in the folder reads the notes, fixes what is no longer
 // true, and sets the stamp to the version they are working on. Changing the
@@ -31,7 +34,7 @@ import (
 )
 
 // stampRe is the stamp line. Keep it in step with AGENTS.md.
-var stampRe = regexp.MustCompile(`(?m)^Stamp: (\d+\.\d+\.\d+)\s*$`)
+var stampRe = regexp.MustCompile(`(?m)^Stamp: (\d+\.\d+\.\d+)(?: \(\d{4}-\d{2}-\d{2}\))?\s*$`)
 
 // gitStamp finds changes to the stamp line in git's diffs (POSIX regex).
 const gitStamp = "^Stamp: [0-9]"
@@ -112,7 +115,7 @@ func checkDir(root, dir string) (string, error) {
 		return dir + ": has no NOTES.md", nil
 	}
 	if !stampRe.Match(b) {
-		return notes + `: has no "Stamp: x.y.z" line`, nil
+		return notes + `: has no "Stamp: x.y.z" or "Stamp: x.y.z (YYYY-MM-DD)" line`, nil
 	}
 	code := []string{"--", dir, ":(exclude)" + notes, ":(exclude,glob)" + dir + "/**/*_test.go"}
 

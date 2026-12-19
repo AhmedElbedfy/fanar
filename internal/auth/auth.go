@@ -19,12 +19,32 @@ import (
 	"fanar/internal/secrets"
 )
 
-// Roles. An admin can do everything. A user can look at the maps, the
-// history and the alerts, and ask for a check now, but changes nothing.
+// Roles, from most to least. An admin can do everything. An operator can
+// also edit the map and start or end maintenance. A viewer can look at the
+// maps, the history and the alerts, and ask for a check now.
 const (
-	Admin = "admin"
-	User  = "user"
+	Admin    = "admin"
+	Operator = "operator"
+	Viewer   = "viewer"
 )
+
+// Rank orders the roles, so a check can ask "at least an operator".
+func Rank(role string) int {
+	switch role {
+	case Admin:
+		return 3
+	case Operator:
+		return 2
+	case Viewer:
+		return 1
+	}
+	return 0
+}
+
+// validRole is true for the three roles.
+func validRole(r string) bool { return Rank(r) > 0 }
+
+var errBadRole = errors.New("The role is admin, operator or viewer.")
 
 // Limits. Change them here and in NOTES.md.
 const (
@@ -46,7 +66,7 @@ var (
 	ErrSlowDown   = errors.New("Too many tries from this computer. Wait a minute and try again.")
 	ErrBadSetup   = errors.New("That setup code is not right. It is in setup-code.txt in Fanar's data folder on the server.")
 	ErrSetupDone  = errors.New("Fanar already has an admin. Sign in instead.")
-	ErrLastAdmin  = errors.New("Fanar needs at least one admin, so this one can't be removed or made a user.")
+	ErrLastAdmin  = errors.New("Fanar needs at least one admin, so this one can't be removed or given another role.")
 	ErrNoUser     = errors.New("That user is gone.")
 	ErrBadCode    = errors.New("That code is not right. Check the time on your phone and try the newest code.")
 	ErrWrongOld   = errors.New("Your current password is not right.")
@@ -141,6 +161,11 @@ func (a *Auth) load() error {
 	var f file
 	if err := json.Unmarshal(b, &f); err != nil {
 		return errors.New("users.json could not be read: " + err.Error())
+	}
+	for i := range f.Users {
+		if f.Users[i].Role == "user" { // the name for viewer before roles were split
+			f.Users[i].Role = Viewer
+		}
 	}
 	a.f, a.mtime = f, st.ModTime()
 	return nil
@@ -433,8 +458,8 @@ func (a *Auth) Add(name, role, pw string) error {
 	if !nameRe.MatchString(name) {
 		return errors.New("Use 2 to 40 letters, digits, dots, dashes or underscores for the name.")
 	}
-	if role != Admin && role != User {
-		return errors.New("The role is admin or user.")
+	if !validRole(role) {
+		return errBadRole
 	}
 	if err := checkNewPassword(name, pw); err != nil {
 		return err
@@ -488,14 +513,14 @@ func (a *Auth) Update(id string, ch Change) (string, error) {
 	}
 	var did []string
 	if ch.Role != "" && ch.Role != u.Role {
-		if ch.Role != Admin && ch.Role != User {
-			return "", errors.New("The role is admin or user.")
+		if !validRole(ch.Role) {
+			return "", errBadRole
 		}
 		if u.Role == Admin && a.admins() == 1 {
 			return "", ErrLastAdmin
 		}
+		did = append(did, "role "+u.Role+" to "+ch.Role)
 		u.Role = ch.Role
-		did = append(did, "role "+ch.Role)
 	}
 	if h != "" {
 		u.Hash, u.MustChange = h, true

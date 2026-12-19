@@ -128,7 +128,7 @@ func TestRateLimitPerAddress(t *testing.T) {
 	a, c := newAuth(t)
 	names := []string{"ahmed", "junior", "third", "fourth"} // spread tries, so no account locks
 	for _, n := range names[1:] {
-		a.Add(n, User, pw)
+		a.Add(n, Viewer, pw)
 	}
 	var slow int
 	for i := range 20 {
@@ -223,18 +223,18 @@ func TestLastAdminStays(t *testing.T) {
 	if _, err := a.Delete(uid); err != ErrLastAdmin {
 		t.Errorf("delete: %v", err)
 	}
-	if _, err := a.Update(uid, Change{Role: User}); err != ErrLastAdmin {
+	if _, err := a.Update(uid, Change{Role: Viewer}); err != ErrLastAdmin {
 		t.Errorf("demote: %v", err)
 	}
 	a.Add("second", Admin, pw)
-	if _, err := a.Update(uid, Change{Role: User}); err != nil {
+	if _, err := a.Update(uid, Change{Role: Viewer}); err != nil {
 		t.Errorf("demote with another admin: %v", err)
 	}
 }
 
 func TestDeleteSignsOut(t *testing.T) {
 	a, _ := newAuth(t)
-	a.Add("junior", User, pw)
+	a.Add("junior", Viewer, pw)
 	tok, _, _ := a.Login("junior", pw, "", "192.0.2.1")
 	if _, err := a.Delete(id(t, a, "junior")); err != nil {
 		t.Fatal(err)
@@ -247,14 +247,14 @@ func TestDeleteSignsOut(t *testing.T) {
 func TestPasswordRules(t *testing.T) {
 	a, _ := newAuth(t)
 	for _, bad := range []string{"short", "junior-is-my-password", strings.Repeat("x", 200)} {
-		if err := a.Add("junior", User, bad); err == nil {
+		if err := a.Add("junior", Viewer, bad); err == nil {
 			t.Errorf("accepted %q", bad)
 		}
 	}
-	if err := a.Add("ahmed", User, pw); err != ErrNameTaken {
+	if err := a.Add("ahmed", Viewer, pw); err != ErrNameTaken {
 		t.Errorf("same name: %v", err)
 	}
-	if err := a.Add("bad name!", User, pw); err == nil {
+	if err := a.Add("bad name!", Viewer, pw); err == nil {
 		t.Error("accepted a bad name")
 	}
 }
@@ -343,4 +343,37 @@ func TestChangedOnDiskIsReloaded(t *testing.T) {
 		t.Errorf("the running Fanar did not see the reset: %v", err)
 	}
 	_ = errors.New
+}
+
+func TestRoles(t *testing.T) {
+	a, _ := newAuth(t)
+	if err := a.Add("op", Operator, pw); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.Add("x", "user", pw); err == nil {
+		t.Error("accepted the old role name for a new account")
+	}
+	did, err := a.Update(id(t, a, "op"), Change{Role: Viewer})
+	if err != nil || did != "op: role operator to viewer" {
+		t.Errorf("%q %v", did, err)
+	}
+	if _, err := a.Update(id(t, a, "op"), Change{Role: "root"}); err == nil {
+		t.Error("accepted a made-up role")
+	}
+	if !(Rank(Admin) > Rank(Operator) && Rank(Operator) > Rank(Viewer) && Rank("") == 0) {
+		t.Error("ranks out of order")
+	}
+}
+
+// Accounts saved as "user" before the roles were split load as viewers.
+func TestOldUserRoleLoadsAsViewer(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "users.json")
+	os.WriteFile(p, []byte(`{"users":[{"id":"a1","name":"old","role":"user","hash":"x","created":1}]}`), 0o600)
+	a, err := Open(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if l := a.List(); len(l) != 1 || l[0].Role != Viewer {
+		t.Errorf("got %+v", l)
+	}
 }

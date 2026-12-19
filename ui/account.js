@@ -2,6 +2,14 @@
 // security and the audit log. In PC mode none of this shows.
 import { S, h, icon, btn, api, toast, many } from './util.js'
 
+// What each role can do, in the words the window uses.
+const ROLES = {
+  admin: 'an admin: you can change everything, including accounts, settings and keys',
+  operator: 'an operator: you can edit the map, start and end maintenance, and ask for a check now',
+  viewer: 'a viewer: you can look at everything and ask for a check now',
+}
+const roleOptions = sel => [['admin', 'Admin'], ['operator', 'Operator'], ['viewer', 'Viewer']].map(([v, t]) => h('option', { value: v, selected: v === sel }, t))
+
 const at = t => new Date(t * 1000).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })
 
 const field = (label, attrs, help) => h('label', { class: 'f' }, h('span', {}, label), h('input', { type: 'text', autocomplete: 'off', spellcheck: 'false', ...attrs }), help ? h('span', { class: 'help' }, help) : '')
@@ -126,7 +134,7 @@ export async function signOut() {
 export function accountCards(card) {
   if (S.mode !== 'server' || !S.me) return []
   const me = S.me
-  const mine = card('Your account', `You are signed in as ${me.name}, ${me.role === 'admin' ? 'an admin: you can change everything' : 'a user: you can look at everything and ask for a check now, and an admin makes changes'}.`,
+  const mine = card('Your account', `You are signed in as ${me.name}, ${ROLES[me.role] || me.role}.`,
     h('div', { class: 'row', style: 'margin-top:10px' },
       btn('Change password', () => openIn(mine, passwordForm(() => { toast('Password changed. Your other sessions are signed out.'); S.on.reload() }))),
       me.twoStep ? btn('Turn off two-step login', () => openIn(mine, offForm())) : btn('Set up two-step login', () => openIn(mine, twoStepForm(async () => { toast('Two-step login is on.'); await session(); S.on.reload() }))),
@@ -165,8 +173,7 @@ async function loadPeople(people, sec) {
       h('thead', {}, h('tr', {}, h('th', {}, 'Name'), h('th', {}, 'Role'), h('th', {}, 'Two-step'), h('th', {}, 'Last sign-in'), h('th', {}, ''))),
       h('tbody', {}, v.users.map(u => h('tr', {},
         h('td', { dir: 'auto' }, u.name, u.locked ? h('b', { class: 'tag bad' }, ' locked') : '', u.mustChange ? h('span', { class: 'tag' }, ' temporary password') : ''),
-        h('td', {}, h('select', { 'aria-label': `Role of ${u.name}`, onchange: e => change(u, { role: e.target.value }, `${u.name} is now ${e.target.value === 'admin' ? 'an admin' : 'a user'}.`) },
-          h('option', { value: 'admin', selected: u.role === 'admin' }, 'Admin'), h('option', { value: 'user', selected: u.role === 'user' }, 'User'))),
+        h('td', {}, h('select', { 'aria-label': `Role of ${u.name}`, onchange: e => change(u, { role: e.target.value }, `${u.name} is now ${ROLES[e.target.value].split(':')[0]}.`) }, roleOptions(u.role))),
         h('td', {}, u.twoStep ? 'On' : 'Off'),
         h('td', {}, u.lastLogin ? at(u.lastLogin) : 'Never'),
         h('td', { class: 'acts' },
@@ -182,7 +189,7 @@ async function loadPeople(people, sec) {
       e.preventDefault()
       try { v = await api('POST', 'users', { name: val(form, 'name'), role: val(form, 'role'), password: val(form, 'password') }); toast('Account added. Give them the password; they can change it in Settings.'); draw() } catch (err) { say(form, err.message) }
     } }, h('h4', {}, 'Add a person'),
-    h('div', { class: 'two' }, field('Name', { name: 'name' }), h('label', { class: 'f' }, h('span', {}, 'Role'), h('select', { name: 'role' }, h('option', { value: 'user' }, 'User: looks, and asks for a check now'), h('option', { value: 'admin' }, 'Admin: changes everything')))),
+    h('div', { class: 'two' }, field('Name', { name: 'name' }), h('label', { class: 'f' }, h('span', {}, 'Role'), h('select', { name: 'role' }, h('option', { value: 'viewer' }, 'Viewer: looks, and asks for a check now'), h('option', { value: 'operator' }, 'Operator: also edits the map and maintenance'), h('option', { value: 'admin' }, 'Admin: changes everything')), h('span', { class: 'help' }, 'Start new people as Viewer, and change it here any time.'))),
     field('First password', { name: 'password', type: 'password', autocomplete: 'new-password' }, 'At least 12 characters. Tell it to them in person, not by email.'),
     note(), h('button', { class: 'btn', type: 'submit' }, icon('plus'), 'Add'))
     return form

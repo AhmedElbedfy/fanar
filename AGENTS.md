@@ -57,6 +57,8 @@ Each folder under `internal/`, and `ui/`, has a `NOTES.md`: what it does, its fi
 Stamp: 1.5.0
 ```
 
+A second change within one version adds the date: `Stamp: 1.5.0 (2026-12-19)`.
+
 When you change code in a folder (tests alone don't count):
 
 1. Read its `NOTES.md`.
@@ -117,7 +119,7 @@ What Fanar protects, and from whom:
 | Traffic | Someone on the office network reading or changing it | HTTPS only, TLS 1.2 or newer, HSTS; the certificate fingerprint is printed so people can check the browser warning |
 | Accounts | Guessing passwords, stolen passwords | Argon2id hashes, 12-character minimum, lockout after 5 wrong tries, per-address rate limit, same error for wrong name or password, optional or required two-step login (TOTP, no code twice) |
 | Sessions | Stolen or forged requests | Random 256-bit token stored hashed, `__Host-` cookie HttpOnly, Secure, SameSite=Strict, CSRF token on every change, 30-minute idle and 12-hour absolute timeouts, sign-out everywhere on a password change |
-| Roles | A user changing settings | Default-deny route table; only listed routes are open to users; refusals are audited |
+| Roles | A viewer or operator doing more than their role | Default-deny route table checked on the server for every request; only listed routes are open below admin; operators can't change settings; refusals are audited |
 | Accountability | Not knowing who did what | Audit log of sign-ins, failures, locks, account and settings changes, with optional syslog; no secrets in it |
 | The server | A flaw in Fanar used to take over Windows | The service runs as LocalService (no admin rights); the data folder is readable only by that account, SYSTEM and Administrators |
 | First admin | Someone on the network claiming the empty server | A one-time setup code that only someone at the server can read |

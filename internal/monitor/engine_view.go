@@ -63,6 +63,13 @@ func (e *Engine) MarshalState(extra map[string]any) []byte {
 	return b
 }
 
+// Settings returns the settings in use now.
+func (e *Engine) Settings() core.Settings {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return e.cfg.Settings
+}
+
 // Events returns a copy of the whole event log.
 func (e *Engine) Events() []core.Event {
 	e.mu.Lock()

@@ -168,8 +168,8 @@ func TestServerModeSignInAndRoles(t *testing.T) {
 		t.Errorf("cross-site post: %d", rec.Code)
 	}
 
-	ad.want(200, "POST", "/api/users", `{"name":"junior","role":"user","password":"`+userPW+`"}`)
-	ad.want(400, "POST", "/api/users", `{"name":"junior2","role":"user","password":"short"}`)
+	ad.want(200, "POST", "/api/users", `{"name":"junior","role":"viewer","password":"`+userPW+`"}`)
+	ad.want(400, "POST", "/api/users", `{"name":"junior2","role":"viewer","password":"short"}`)
 	ad.want(200, "PUT", "/api/alerts", `{"telegram":{"on":true,"token":"123456789:TEST-not-a-real-token-xxxxxxxxxxxxx","chat":"5"}}`)
 
 	ju := o.browser()
@@ -213,7 +213,7 @@ func TestServerModeSignInAndRoles(t *testing.T) {
 func TestServerModeFirstStepsAndTwoStep(t *testing.T) {
 	o := newOffice(t)
 	ad := o.admin()
-	ad.want(200, "POST", "/api/users", `{"name":"junior","role":"user","password":"`+userPW+`"}`)
+	ad.want(200, "POST", "/api/users", `{"name":"junior","role":"viewer","password":"`+userPW+`"}`)
 	var id string
 	for _, v := range o.a.List() {
 		if v.Name == "junior" {
@@ -309,5 +309,67 @@ func TestPCModeAnswersThisPCOnly(t *testing.T) {
 	h.ServeHTTP(w, r)
 	if !strings.Contains(w.Body.String(), `"mode":"pc"`) {
 		t.Errorf("session %s", w.Body)
+	}
+}
+
+// An operator edits the map and maintenance; settings and keys stay with
+// admins, and a viewer changes nothing.
+func TestOperatorAndViewer(t *testing.T) {
+	o := newOffice(t)
+	ad := o.admin()
+	ad.want(200, "POST", "/api/users", `{"name":"junior","role":"viewer","password":"`+userPW+`"}`)
+	ju := o.browser()
+	ju.want(200, "POST", "/api/login", `{"name":"junior","password":"`+userPW+`"}`)
+
+	cfg := func(b *browser) map[string]any {
+		w := b.want(200, "GET", "/api/state", "")
+		var v struct{ Config map[string]any }
+		json.Unmarshal(w.Body.Bytes(), &v)
+		return v.Config
+	}
+	put := func(b *browser, c map[string]any) *httptest.ResponseRecorder {
+		body, _ := json.Marshal(c)
+		return b.do("PUT", "/api/config", string(body))
+	}
+	withDevice := func(c map[string]any) map[string]any {
+		c["devices"] = []any{map[string]any{"id": "fw", "name": "Firewall", "addr": "192.0.2.1", "ping": true, "tcp": []int{}, "pos": map[string]any{"main": []float64{0, 0}}}}
+		return c
+	}
+	if w := put(ju, withDevice(cfg(ju))); w.Code != 403 || !strings.Contains(w.Body.String(), "operator") {
+		t.Errorf("viewer edited the map: %d %s", w.Code, w.Body)
+	}
+
+	// The admin makes the junior an operator. Their session carries on.
+	ad.want(200, "PUT", "/api/users/"+userView(o, "junior").ID, `{"role":"operator"}`)
+	if w := put(ju, withDevice(cfg(ju))); w.Code != 200 {
+		t.Fatalf("operator could not edit the map: %d %s", w.Code, w.Body)
+	}
+	c := cfg(ju)
+	c["maps"] = []any{map[string]any{"id": "main", "name": "Network", "maint": map[string]any{"on": true, "until": 0}}}
+	if w := put(ju, c); w.Code != 200 {
+		t.Errorf("operator could not start maintenance: %d %s", w.Code, w.Body)
+	}
+	c = cfg(ju)
+	c["settings"].(map[string]any)["interval"] = 10
+	if w := put(ju, c); w.Code != 403 || !strings.Contains(w.Body.String(), "check settings") {
+		t.Errorf("operator changed the settings: %d %s", w.Code, w.Body)
+	}
+	ju.want(403, "PUT", "/api/alerts", `{"telegram":{"forget":true}}`)
+	ju.want(403, "PUT", "/api/snmp", `{"name":"x","version":"2c","community":"abcdefgh"}`)
+	ju.want(403, "GET", "/api/users", "")
+	ju.want(200, "POST", "/api/check", `{}`)
+	ad.want(200, "PUT", "/api/config", func() string {
+		c := cfg(ad)
+		c["settings"].(map[string]any)["interval"] = 10
+		b, _ := json.Marshal(c)
+		return string(b)
+	}())
+
+	b, _ := os.ReadFile(filepath.Join(o.dir, "audit.jsonl"))
+	log := string(b)
+	for _, want := range []string{"junior: role viewer to operator", "PUT /api/config as operator", "PUT /api/config as viewer", "PUT /api/alerts as operator"} {
+		if !strings.Contains(log, want) {
+			t.Errorf("audit log lacks %q", want)
+		}
 	}
 }

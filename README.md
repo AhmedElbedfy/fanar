@@ -278,7 +278,13 @@ One Fanar on a Windows Server, opened from any browser on the office network, wi
    It copies Fanar to `C:\Program Files\Fanar`, keeps its data in `C:\ProgramData\Fanar` (only administrators and the service can open it), runs it as the low-privilege LocalService account, allows port 8443 from the local subnet in Windows Firewall, and starts it.
 3. Open `C:\ProgramData\Fanar\setup-code.txt` on the server and copy the setup code.
 4. In a browser, open `https://SERVER-NAME:8443/`. The browser warns about the certificate the first time, because Fanar made it itself. Its fingerprint is in `C:\ProgramData\Fanar\fanar.log`, so you can check that the browser shows the same one. Enter the setup code and create the admin account.
-5. In **Settings > People**, add an account for each person: **Admin** changes everything, **User** looks and asks for a check now.
+5. In **Settings > People**, add an account for each person and pick a role. You can change it any time:
+
+   | Role | Can do |
+   |---|---|
+   | **Admin** | Everything: accounts, settings, alerts, SNMP, the map, maintenance |
+   | **Operator** | Edit the map, start and end maintenance, press Check now |
+   | **Viewer** | Look at everything and press Check now |
 
 To move an existing map, use **Settings > Your map > Download the map** in PC mode, then **Load a map file** in server mode. Enter the Telegram, Discord and SNMP keys again there, because Windows seals them to the account that saved them.
 

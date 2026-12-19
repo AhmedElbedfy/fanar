@@ -1,6 +1,6 @@
 # auth
 
-Stamp: 1.5.0
+Stamp: 1.5.0 (2026-12-19)
 
 Fanar's own accounts for server mode. No HTTP here; `internal/server` calls it.
 
@@ -15,6 +15,7 @@ Fanar's own accounts for server mode. No HTTP here; `internal/server` calls it.
 ## Interface
 
 - `Open`, `NeedsSetup`, `SetSetupCode`, `Setup`, `Login`, `Check`, `Logout`, `Locked`
+- `Rank(role)` for "at least this role" checks
 - Admins: `List`, `Add`, `Update(id, Change)`, `Delete`, `Require2FA`, `ResetByName` (for `fanar user reset`)
 - Your account: `ChangePassword`, `TOTPStart`, `TOTPConfirm`, `TOTPOff`
 
@@ -22,7 +23,7 @@ Fanar's own accounts for server mode. No HTTP here; `internal/server` calls it.
 
 | Rule | Value |
 |---|---|
-| Roles | admin (everything), user (look, and check now) |
+| Roles | admin (everything), operator (also the map and maintenance), viewer (look, and check now); `Rank` orders them. Old `"user"` accounts load as viewer |
 | Password | 12 to 128 characters, not your name |
 | Lock | 5 wrong passwords or codes in a row, for 15 minutes |
 | Rate limit | 10 sign-in tries at once per address, then 1 every 6 seconds |

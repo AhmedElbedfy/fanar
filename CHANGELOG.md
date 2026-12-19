@@ -8,7 +8,8 @@ Server mode: one Fanar on a Windows Server for a team, on the office network onl
 
 - `fanar service install` adds a Windows service that starts on boot and runs as LocalService, with a locked-down data folder and a firewall rule for the local subnet. Also `uninstall`, `start`, `stop` and `status`.
 - HTTPS with TLS 1.2 or newer, using your certificate or one Fanar makes. Only the networks in `server.json` may connect.
-- Fanar's own accounts with admin and user roles, Argon2id passwords, lockout after 5 wrong tries, per-address limits, and sessions with CSRF tokens and idle and absolute timeouts.
+- Fanar's own accounts with three roles: admin (everything), operator (also edits the map and maintenance) and viewer (looks, and asks for a check now). New accounts start as viewer, and the admin can change roles any time. Roles are checked on the server for every request, and role changes and operator edits go to the audit log.
+- Argon2id passwords, lockout after 5 wrong tries, per-address limits, and sessions with CSRF tokens and idle and absolute timeouts.
 - Optional two-step login with an authenticator app, which an admin can require and reset. Active Directory shows as coming later.
 - An audit log of sign-ins, failures, locks, account changes and settings changes, in the window, in `audit.jsonl` and optionally to syslog.
 - Keys (Telegram, Discord, SNMP, two-step login) are sealed with Windows DPAPI on Windows, in both modes. Older files still load.

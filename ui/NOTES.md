@@ -1,6 +1,6 @@
 # ui
 
-Stamp: 1.5.0
+Stamp: 1.5.0 (2026-12-19)
 
 The window: plain HTML, CSS and JavaScript modules with no build step and no outside requests. `embed.go` puts them inside `fanar.exe`.
 
@@ -28,7 +28,7 @@ The window: plain HTML, CSS and JavaScript modules with no build step and no out
 
 ## Gotchas
 
-- In server mode `S.mode` is `server` and `S.me` is the signed-in account. Users (not admins) get no Edit or Add buttons and a short Settings page; the server refuses their changes anyway.
+- In server mode `S.mode` is `server` and `S.me` is the signed-in account. Viewers get no Edit or Add buttons; viewers and operators get a short Settings page. The server checks every role anyway, so hiding a button is only for comfort.
 
 - Device names and notes come from users and from SNMP, so treat them as untrusted text.
 - Check on a phone-width window too.

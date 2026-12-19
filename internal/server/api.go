@@ -257,6 +257,10 @@ func (s *Server) putConfig(w http.ResponseWriter, r *http.Request) {
 		fail(w, 400, err.Error())
 		return
 	}
+	if me, ok := meOf(r); ok && me.Role != auth.Admin && c.Settings != s.e.Settings() {
+		fail(w, 403, "Only an admin can change the check settings. Your map changes were not saved; reload and try again.")
+		return
+	}
 	rev, err := s.e.ApplyConfig(&c)
 	if errors.Is(err, monitor.ErrChanged) {
 		fail(w, 409, "The map was changed in another window.")

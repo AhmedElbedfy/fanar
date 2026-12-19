@@ -66,7 +66,7 @@ function bar() {
   $('#lamps').replaceChildren(...lamps())
   nav()
   const night = document.documentElement.dataset.theme === 'night'
-  const looker = S.mode === 'server' && S.me?.role !== 'admin' // a user looks, an admin changes
+  const looker = S.mode === 'server' && S.me?.role === 'viewer' // a viewer looks; operators and admins change the map
   $('#acts').replaceChildren(
     onMap && !looker ? btn(S.edit ? 'Done' : 'Edit map', () => S.on.edit(!S.edit), S.edit ? 'draw' : '', S.edit ? '' : 'pencil') : '',
     looker ? '' : h('button', { class: 'btn main add', type: 'button', title: 'Add a device (N)', onclick: () => S.on.add() }, icon('plus'), h('span', { class: 'w' }, 'Add device')),
@@ -431,7 +431,7 @@ const listSoon = () => { listTimer ||= setTimeout(() => { listTimer = null; if (
 S.on.cfg = (o = {}) => { bar(); tools(); banner(); if (S.view === 'map') draw(); else table(); if (!o.keepPanel) panel() }
 S.on.sel = () => { if (S.view === 'map') paint(); else if (S.view === 'list') listView(); panel() }
 S.on.undo = doUndo
-const looking = () => S.mode === 'server' && S.me?.role !== 'admin' && (toast('Only an admin can change the map.'), true)
+const looking = () => S.mode === 'server' && S.me?.role === 'viewer' && (toast('Only an operator or an admin can change the map.'), true)
 S.on.add = () => { if (looking()) return; if (S.wall) wall(false); addDevice(view) }
 S.on.view = v => view(v)
 S.on.help = howItWorks
