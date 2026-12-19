@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -333,9 +334,9 @@ func TestCiscoPassword(t *testing.T) {
 
 func TestNightOnce(t *testing.T) {
 	m, _ := setup(t)
-	runs := 0
+	var runs atomic.Int32 // the night's backups run side by side
 	m.Fetch = func(string, int, string, Login, string, time.Duration) (string, string, error) {
-		runs++
+		runs.Add(1)
 		return "", "", fmt.Errorf("unreachable")
 	}
 	m.SetLogin(LoginChange{Name: "x", User: "fanar", Password: "Backup-Pass-123"})
@@ -354,8 +355,8 @@ func TestNightOnce(t *testing.T) {
 	m.Night(at.Add(-time.Hour))
 	m.Night(at)
 	m.Night(at.Add(10 * time.Minute))
-	if runs != 2 {
-		t.Errorf("runs: %d", runs)
+	if n := runs.Load(); n != 2 {
+		t.Errorf("runs: %d", n)
 	}
 }
 
