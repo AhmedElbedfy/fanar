@@ -236,7 +236,7 @@ func Open(data []byte, pass string) (*Backup, error) {
 	}
 	plain, err := g.Open(nil, h[33:45], data[headLen:], h)
 	if err != nil {
-		return nil, errors.New("The passphrase is wrong, or the file was changed or damaged.")
+		return nil, ErrWrongPassphrase
 	}
 	zr, err := zip.NewReader(bytes.NewReader(plain), int64(len(plain)))
 	if err != nil || len(zr.File) > maxFiles+1 {
@@ -305,7 +305,12 @@ func (b *Backup) check() error {
 	return nil
 }
 
-// HasAdmin reports whether the backup's accounts include an admin.
+// ErrWrongPassphrase is a passphrase that does not open the file. The
+// server counts these, like wrong passwords.
+var ErrWrongPassphrase = errors.New("The passphrase is wrong, or the file was changed or damaged.")
+
+// HasAdmin reports whether the backup's accounts include a local admin that
+// can sign in (not one from the directory, not turned off).
 func (b *Backup) HasAdmin() bool {
 	var v any
 	if json.Unmarshal(b.files["users.json"], &v) != nil {
@@ -316,7 +321,7 @@ func (b *Backup) HasAdmin() bool {
 	walk = func(x any) {
 		switch t := x.(type) {
 		case map[string]any:
-			if t["role"] == "admin" {
+			if t["role"] == "admin" && t["source"] == nil && t["disabled"] != true {
 				found = true
 			}
 			for _, c := range t {

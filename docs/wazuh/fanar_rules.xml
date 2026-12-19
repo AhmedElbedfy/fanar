@@ -137,4 +137,17 @@
     <description>Fanar audit: $(action) by $(user) from $(srcip): $(detail)</description>
   </rule>
 
+  <rule id="100828" level="10">
+    <if_sid>100820</if_sid>
+    <field name="action">^ip-blocked$|^login-blocked$</field>
+    <description>Fanar audit: an address was blocked after too many wrong sign-in tries: $(srcip)</description>
+    <group>authentication_failures,</group>
+  </rule>
+
+  <rule id="100829" level="8">
+    <if_sid>100820</if_sid>
+    <field name="action">^directory-change$|^lock-policy$|^unblock$</field>
+    <description>Fanar audit: sign-in security changed by $(user) from $(srcip): $(detail)</description>
+  </rule>
+
 </group>

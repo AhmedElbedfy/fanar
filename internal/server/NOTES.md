@@ -1,6 +1,6 @@
 # server
 
-Stamp: 1.10.0
+Stamp: 1.11.0
 
 The HTTP side: serves `ui/` and the JSON API the window uses, in either mode.
 
@@ -14,11 +14,11 @@ The HTTP side: serves `ui/` and the JSON API the window uses, in either mode.
 | `backup_api.go` | Configuration backups (`/api/backup...`), all admin-only; the raw download writes an audit entry |
 | `incident_api.go` | Notes on outages (`/api/incidents...`): anyone reads, operators write, the writer or an admin removes |
 | `status_api.go` | The helpdesk status page's data (`/api/status`): public, server mode only, only when an admin turned it on; names and states only |
-| `snapshot_api.go` | Backup and restore of Fanar (`/api/snapshot/...`), admin-only, audited; restart as a service after a restore |
+| `snapshot_api.go` | Backup and restore of Fanar (`/api/snapshot/...`), admin-only, audited; wrong passphrases count per admin (`auth.Guard`); restart as a service after a restore |
 | `backdrop.go` | Pictures under maps: upload (operator, decoded and encoded again) and serving |
 | `alert_api.go` | Acknowledge (`/api/ack`), the Wazuh link (`/api/forward...`) and the uptime report (`/api/report`, `/api/report.pdf`, `/api/report/send`) |
 | `access.go` | Server mode: who may call each route (`routes`), sessions, CSRF, roles, audit of changes |
-| `account.go` | Server mode: sign-in, first admin, your password and two-step login, people, security, audit log |
+| `account.go` | Server mode: sign-in (local or directory; failures audited with the real reason, locks and address blocks too), first admin, your password and two-step login, people (rename, turn off), security (lock rules, unblock), directory settings and test (`/api/ldap`), audit log |
 
 ## Interface
 

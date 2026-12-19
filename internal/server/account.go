@@ -3,12 +3,15 @@ package server
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
+	"strings"
 	"time"
 
 	"fanar/internal/audit"
 	"fanar/internal/auth"
 	"fanar/internal/core"
+	"fanar/internal/ldap"
 )
 
 // Routes for signing in and managing accounts. In PC mode only
@@ -26,7 +29,11 @@ func (s *Server) accountRoutes(mux *http.ServeMux) {
 		return true
 	}
 	log := func(r *http.Request, user, action string, ok bool, detail string) {
-		s.audit.Add(audit.Entry{User: user, IP: clientIP(r).String(), Action: action, OK: ok, Detail: detail})
+		e := audit.Entry{User: user, IP: clientIP(r).String(), Action: action, OK: ok, Detail: detail}
+		if me, signed := meOf(r); signed {
+			e.UID = me.ID
+		}
+		s.audit.Add(e)
 	}
 
 	mux.HandleFunc("POST /api/setup", func(w http.ResponseWriter, r *http.Request) {
@@ -35,11 +42,11 @@ func (s *Server) accountRoutes(mux *http.ServeMux) {
 			return
 		}
 		if err := s.auth.Setup(q.Code, q.Name, q.Password, clientIP(r).String()); err != nil {
-			log(r, q.Name, "setup", false, "")
+			log(r, core.Cut(q.Name, 60), "setup", false, "")
 			fail(w, 400, err.Error())
 			return
 		}
-		log(r, q.Name, "setup", true, "first admin created")
+		log(r, q.Name, "setup", true, "first admin created: "+q.Name)
 		s.login(w, r, q.Name, q.Password, "")
 	})
 	mux.HandleFunc("POST /api/login", func(w http.ResponseWriter, r *http.Request) {
@@ -115,7 +122,8 @@ func (s *Server) accountRoutes(mux *http.ServeMux) {
 	// Admins only, by the default rule in access.go.
 	users := func(w http.ResponseWriter) {
 		req, _ := s.auth.Require2FA(nil)
-		send(w, map[string]any{"users": s.auth.List(), "require2FA": req, "ldap": map[string]any{"available": false, "note": "Active Directory and LDAP sign-in are coming in a later version."}})
+		lock, _ := s.auth.LockPolicy(nil)
+		send(w, map[string]any{"users": s.auth.List(), "require2FA": req, "lock": lock, "blocks": s.auth.Blocks(), "ldap": s.auth.Directory()})
 	}
 	mux.HandleFunc("GET /api/users", func(w http.ResponseWriter, r *http.Request) { users(w) })
 	mux.HandleFunc("POST /api/users", func(w http.ResponseWriter, r *http.Request) {
@@ -137,6 +145,10 @@ func (s *Server) accountRoutes(mux *http.ServeMux) {
 			return
 		}
 		me, _ := meOf(r)
+		if ch.Disabled != nil && *ch.Disabled && r.PathValue("id") == me.ID {
+			fail(w, 400, "You can't turn off your own account.")
+			return
+		}
 		did, err := s.auth.Update(r.PathValue("id"), ch)
 		if err != nil {
 			fail(w, 400, err.Error())
@@ -159,7 +171,8 @@ func (s *Server) accountRoutes(mux *http.ServeMux) {
 	})
 	mux.HandleFunc("PUT /api/security", func(w http.ResponseWriter, r *http.Request) {
 		var q struct {
-			Require2FA *bool `json:"require2FA"`
+			Require2FA *bool        `json:"require2FA"`
+			Lock       *auth.Policy `json:"lock"`
 		}
 		if !read(w, r, &q) {
 			return
@@ -177,7 +190,64 @@ func (s *Server) accountRoutes(mux *http.ServeMux) {
 		if q.Require2FA != nil {
 			log(r, me.Name, "require-two-step", true, map[bool]string{true: "on", false: "off"}[on])
 		}
+		if q.Lock != nil {
+			p, err := s.auth.LockPolicy(q.Lock)
+			if err != nil {
+				fail(w, 500, "Could not save that.")
+				return
+			}
+			log(r, me.Name, "lock-policy", true, fmt.Sprintf("%d wrong tries lock an account, %d from one address block it, for %d minutes", p.MaxFails, p.IPMaxFails, p.LockMinutes))
+		}
 		users(w)
+	})
+	mux.HandleFunc("POST /api/security/unblock", func(w http.ResponseWriter, r *http.Request) {
+		me, _ := meOf(r)
+		n := s.auth.Unblock()
+		log(r, me.Name, "unblock", true, fmt.Sprintf("%d addresses and names unblocked", n))
+		users(w)
+	})
+	mux.HandleFunc("PUT /api/ldap", func(w http.ResponseWriter, r *http.Request) {
+		var c ldap.Config
+		if json.NewDecoder(http.MaxBytesReader(w, r.Body, 80<<10)).Decode(&c) != nil {
+			fail(w, 400, "Fanar could not read that.")
+			return
+		}
+		me, _ := meOf(r)
+		pwChanged := c.BindPassword != ""
+		if err := s.auth.SetDirectory(c); err != nil {
+			fail(w, 400, err.Error())
+			return
+		}
+		d := s.auth.Directory()
+		detail := map[bool]string{true: "on", false: "off"}[d.On] + ", " + d.Mode + " to " + d.Host
+		if pwChanged {
+			detail += ", read-only account's password changed"
+		}
+		log(r, me.Name, "directory-change", true, detail)
+		users(w)
+	})
+	mux.HandleFunc("POST /api/ldap/test", func(w http.ResponseWriter, r *http.Request) {
+		var q struct{ Name string }
+		if !read(w, r, &q) {
+			return
+		}
+		me, _ := meOf(r)
+		res, err := s.auth.TryDirectory(strings.TrimSpace(q.Name))
+		var down *ldap.DownError
+		switch {
+		case errors.As(err, &down):
+			log(r, me.Name, "directory-test", false, down.Err.Error())
+			send(w, map[string]any{"ok": false, "message": "Fanar could not use the directory: " + down.Err.Error() + "."})
+		case err != nil:
+			log(r, me.Name, "directory-test", true, core.Cut(q.Name, 60)+": "+err.Error())
+			send(w, map[string]any{"ok": true, "message": "The read-only account works. " + core.Cut(q.Name, 60) + ": " + err.Error() + "."})
+		case q.Name == "":
+			log(r, me.Name, "directory-test", true, "read-only account signs in")
+			send(w, map[string]any{"ok": true, "message": "The read-only account signs in over a checked TLS connection."})
+		default:
+			log(r, me.Name, "directory-test", true, res.Name+" would be "+res.Role)
+			send(w, map[string]any{"ok": true, "message": res.Name + " is found and would sign in as " + res.Role + ".", "name": res.Name, "role": res.Role})
+		}
 	})
 	mux.HandleFunc("GET /api/audit", func(w http.ResponseWriter, r *http.Request) { send(w, s.audit.Recent()) })
 }
@@ -185,7 +255,10 @@ func (s *Server) accountRoutes(mux *http.ServeMux) {
 // login checks the name and password, sets the session cookie, and logs it.
 func (s *Server) login(w http.ResponseWriter, r *http.Request, name, pw, code string) {
 	ip := clientIP(r).String()
-	token, sess, err := s.auth.Login(name, pw, code, ip)
+	name = core.Cut(strings.TrimSpace(name), 60)
+	token, _, err := s.auth.Login(name, pw, code, ip)
+	var le *auth.LoginError
+	errors.As(err, &le)
 	switch {
 	case errors.Is(err, auth.ErrNeedCode):
 		w.Header().Set("Content-Type", "application/json")
@@ -196,18 +269,37 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request, name, pw, code st
 		s.audit.Add(audit.Entry{User: name, IP: ip, Action: "login-slowed"})
 		fail(w, 429, err.Error())
 		return
+	case errors.Is(err, auth.ErrBlocked):
+		s.audit.Add(audit.Entry{User: name, IP: ip, Action: "login-blocked", Detail: "this address is blocked after too many wrong tries"})
+		fail(w, 429, err.Error())
+		return
+	case errors.Is(err, auth.ErrDirDown):
+		s.audit.Add(audit.Entry{User: name, IP: ip, Action: "login-failed", Detail: le.Reason})
+		fail(w, 503, err.Error())
+		return
 	case err != nil:
-		s.audit.Add(audit.Entry{User: name, IP: ip, Action: "login-failed"})
-		if s.auth.Locked(name) {
-			s.audit.Add(audit.Entry{User: name, IP: ip, Action: "locked", Detail: "locked for " + auth.LockFor.String()})
+		reason := ""
+		if le != nil {
+			reason = le.Reason
+		}
+		s.audit.Add(audit.Entry{User: name, IP: ip, Action: "login-failed", Detail: reason})
+		p, _ := s.auth.LockPolicy(nil)
+		if le != nil && le.Locked {
+			s.audit.Add(audit.Entry{User: name, IP: ip, Action: "locked", Detail: fmt.Sprintf("locked for %d minutes after %d wrong tries", p.LockMinutes, p.MaxFails)})
+		}
+		if le != nil && le.Blocked {
+			s.audit.Add(audit.Entry{User: name, IP: ip, Action: "ip-blocked", Detail: fmt.Sprintf("address blocked for %d minutes after %d wrong tries", p.LockMinutes, p.IPMaxFails)})
 		}
 		fail(w, 401, err.Error())
 		return
 	}
-	s.audit.Add(audit.Entry{User: name, IP: ip, Action: "login", OK: true})
-	http.SetCookie(w, &http.Cookie{Name: cookieName, Value: token, Path: "/", HttpOnly: true, Secure: true, SameSite: http.SameSiteStrictMode, MaxAge: int(auth.MaxSession / time.Second)})
 	me, _ := s.auth.Check(token)
-	_ = sess
+	detail := ""
+	if me.Source == auth.FromDir {
+		detail = "with the directory, as " + me.Role
+	}
+	s.audit.Add(audit.Entry{User: me.Name, UID: me.ID, IP: ip, Action: "login", OK: true, Detail: detail})
+	http.SetCookie(w, &http.Cookie{Name: cookieName, Value: token, Path: "/", HttpOnly: true, Secure: true, SameSite: http.SameSiteStrictMode, MaxAge: int(auth.MaxSession / time.Second)})
 	send(w, map[string]any{"mode": s.mode, "version": core.Version, "me": me})
 }
 

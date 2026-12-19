@@ -52,7 +52,7 @@ export function signIn(ses) {
       else say(form, err.message)
     }
   } },
-  field('Name', { name: 'name', autocomplete: 'username' }),
+  field('Name', { name: 'name', autocomplete: 'username' }, 'Your Fanar name, or your Windows name if your admin turned on Active Directory sign-in.'),
   field('Password', { name: 'password', type: 'password', autocomplete: 'current-password' }),
   code, note(), h('button', { class: 'btn main', type: 'submit' }, 'Sign in'))
   screen('Sign in to Fanar', 'Fanar on this server watches the office network. Ask an admin for an account.', form)
@@ -68,11 +68,11 @@ function setup() {
     } catch (err) { say(form, err.message) }
   } },
   field('Setup code', { name: 'code', autocomplete: 'off' }, 'It is in setup-code.txt in Fanar\'s data folder on the server.'),
-  field('Your name', { name: 'name', autocomplete: 'username' }, '2 to 40 letters, digits, dots or dashes.'),
+  field('Admin name', { name: 'name', autocomplete: 'username' }, 'Any name you like, such as your own or netadmin: 2 to 40 letters, digits, dots or dashes. You can rename it later.'),
   field('Password', { name: 'password', type: 'password', autocomplete: 'new-password' }, 'At least 12 characters. A few words with spaces is easy to remember.'),
   field('Password again', { name: 'again', type: 'password', autocomplete: 'new-password' }),
   note(), h('button', { class: 'btn main', type: 'submit' }, 'Create the admin account'))
-  screen('Set up Fanar', 'This server has no accounts yet. The first one is the admin.', form)
+  screen('Set up Fanar', 'This server has no accounts yet. The first one is an admin. You can add more admins later in Settings.', form)
 }
 
 // firstSteps is shown when an account must change its password or set up
@@ -172,13 +172,15 @@ async function loadPeople(people, sec) {
     box.replaceChildren(h('div', { class: 'scroll' }, h('table', { class: 'ppl' },
       h('thead', {}, h('tr', {}, h('th', {}, 'Name'), h('th', {}, 'Role'), h('th', {}, 'Two-step'), h('th', {}, 'Last sign-in'), h('th', {}, ''))),
       h('tbody', {}, v.users.map(u => h('tr', {},
-        h('td', { dir: 'auto' }, u.name, u.locked ? h('b', { class: 'tag bad' }, ' locked') : '', u.mustChange ? h('span', { class: 'tag' }, ' temporary password') : ''),
-        h('td', {}, h('select', { 'aria-label': `Role of ${u.name}`, onchange: e => change(u, { role: e.target.value }, `${u.name} is now ${ROLES[e.target.value].split(':')[0]}.`) }, roleOptions(u.role))),
+        h('td', { dir: 'auto' }, u.name, u.id === S.me.id ? h('span', { class: 'tag' }, ' you') : '', u.source === 'ldap' ? h('span', { class: 'tag' }, ' directory') : '', u.disabled ? h('b', { class: 'tag bad' }, ' turned off') : '', u.locked ? h('b', { class: 'tag bad' }, ' locked') : '', u.mustChange ? h('span', { class: 'tag' }, ' temporary password') : ''),
+        h('td', {}, u.source === 'ldap' ? h('span', { title: 'Set by the directory groups' }, ROLES[u.role]?.split(':')[0].replace(/^an? /, '') || u.role) : h('select', { 'aria-label': `Role of ${u.name}`, onchange: e => change(u, { role: e.target.value }, `${u.name} is now ${ROLES[e.target.value].split(':')[0]}.`) }, roleOptions(u.role))),
         h('td', {}, u.twoStep ? 'On' : 'Off'),
         h('td', {}, u.lastLogin ? at(u.lastLogin) : 'Never'),
         h('td', { class: 'acts' },
           u.locked ? btn('Unlock', () => change(u, { unlock: true }, `${u.name} is unlocked.`)) : '',
-          btn('Reset password', () => resetPassword(u, change)),
+          u.source !== 'ldap' ? btn('Rename', () => { const n = prompt(`New name for ${u.name}. They sign in with it from now on; the audit log keeps who they were.`, u.name); if (n && n.trim() !== u.name) change(u, { name: n.trim() }, `${u.name} is now ${n.trim()}.`) }) : '',
+          u.source !== 'ldap' ? btn('Reset password', () => resetPassword(u, change)) : '',
+          u.id !== S.me.id ? (u.disabled ? btn('Turn on', () => change(u, { disabled: false }, `${u.name} can sign in again.`)) : btn('Turn off', () => { if (confirm(`Turn off ${u.name}? They are signed out at once and can't sign in until you turn them on again.`)) change(u, { disabled: true }, `${u.name} is turned off.`) })) : '',
           u.twoStep ? btn('Reset two-step', () => { if (confirm(`Remove two-step login for ${u.name}? Use this when they lost their phone.`)) change(u, { resetTotp: true }, `Two-step login removed for ${u.name}.`) }) : '',
           u.id !== S.me.id ? btn('Remove', async () => { if (!confirm(`Remove ${u.name}? They are signed out at once.`)) return; try { v = await api('DELETE', 'users/' + u.id); draw() } catch (err) { toast(err.message) } }, 'warnout') : '')))))),
     addForm())
@@ -189,7 +191,7 @@ async function loadPeople(people, sec) {
       e.preventDefault()
       try { v = await api('POST', 'users', { name: val(form, 'name'), role: val(form, 'role'), password: val(form, 'password') }); toast('Account added. Give them the password; they can change it in Settings.'); draw() } catch (err) { say(form, err.message) }
     } }, h('h4', {}, 'Add a person'),
-    h('div', { class: 'two' }, field('Name', { name: 'name' }), h('label', { class: 'f' }, h('span', {}, 'Role'), h('select', { name: 'role' }, h('option', { value: 'viewer' }, 'Viewer: looks, and asks for a check now'), h('option', { value: 'operator' }, 'Operator: also edits the map and maintenance'), h('option', { value: 'admin' }, 'Admin: changes everything')), h('span', { class: 'help' }, 'Start new people as Viewer, and change it here any time.'))),
+    h('div', { class: 'two' }, field('Name', { name: 'name' }), h('label', { class: 'f' }, h('span', {}, 'Role'), h('select', { name: 'role' }, h('option', { value: 'viewer' }, 'Viewer: looks, and asks for a check now'), h('option', { value: 'operator' }, 'Operator: also edits the map and maintenance'), h('option', { value: 'admin' }, 'Admin: changes everything')), h('span', { class: 'help' }, 'Start new people as Viewer, and change it here any time. You can have as many admins as you need.'))),
     field('First password', { name: 'password', type: 'password', autocomplete: 'new-password' }, 'At least 12 characters. Tell it to them in person, not by email.'),
     note(), h('button', { class: 'btn', type: 'submit' }, icon('plus'), 'Add'))
     return form
@@ -203,12 +205,76 @@ function resetPassword(u, change) {
 }
 
 function drawSecurity(sec, v, set) {
+  const lk = v.lock || {}
+  const lockForm = h('form', { class: 'lockrules', onsubmit: async e => {
+    e.preventDefault()
+    const n = name => Number(val(lockForm, name))
+    try { set(await api('PUT', 'security', { lock: { maxFails: n('maxFails'), lockMinutes: n('lockMinutes'), ipMaxFails: n('ipMaxFails') } })); toast('Lock rules saved.') } catch (err) { say(lockForm, err.message) }
+  } },
+  h('h4', {}, 'Wrong tries'),
+  h('div', { class: 'three' },
+    field('Lock an account after', { name: 'maxFails', type: 'number', min: 3, max: 10, value: lk.maxFails }, 'Wrong passwords or codes in a row, 3 to 10.'),
+    field('Block an address after', { name: 'ipMaxFails', type: 'number', min: 10, max: 200, value: lk.ipMaxFails }, 'Wrong tries from one computer for any names, 10 to 200.'),
+    field('For this many minutes', { name: 'lockMinutes', type: 'number', min: 5, max: 240, value: lk.lockMinutes }, '5 to 240.')),
+  h('p', { class: 'help' }, 'This covers local passwords, Active Directory passwords, two-step codes and backup passphrases. The server itself (127.0.0.1) is never blocked, and fanar user unlock NAME on the server ends a lock at once.'),
+  note(), h('button', { class: 'btn', type: 'submit' }, 'Save lock rules'))
+  const blocks = v.blocks || []
   sec.querySelector('.secbox').replaceChildren(
     h('label', { class: 'ck' }, h('input', { type: 'checkbox', checked: v.require2FA, onchange: async e => {
       try { set(await api('PUT', 'security', { require2FA: e.target.checked })) } catch (err) { e.target.checked = !e.target.checked; toast(err.message) }
-    } }), h('span', {}, 'Everyone must use two-step login', h('span', { class: 'help', style: 'margin-top:0' }, 'People without it set it up the next time they sign in.'))),
-    h('label', { class: 'ck soon' }, h('input', { type: 'checkbox', disabled: true }), h('span', {}, 'Sign in with Active Directory (LDAP)', h('span', { class: 'help', style: 'margin-top:0' }, v.ldap?.note || 'Coming in a later version.'))),
-    h('p', { class: 'help' }, `Fixed rules: passwords of 12 characters or more, hashed with Argon2id. ${many(5, 'wrong try', 'wrong tries')} lock an account for 15 minutes. A session ends after 30 minutes without use, and after 12 hours in any case.`))
+    } }), h('span', {}, 'Everyone must use two-step login', h('span', { class: 'help', style: 'margin-top:0' }, 'People without it set it up the next time they sign in. It applies to Active Directory accounts too.'))),
+    lockForm,
+    blocks.length ? h('div', { class: 'blocks' }, h('p', {}, h('b', {}, many(blocks.length, 'address is', 'addresses are') + ' blocked now: '), blocks.map(b => `${b.ip} until ${at(b.until)}`).join(', ')),
+      btn('Unblock all', async () => { try { set(await api('POST', 'security/unblock')); toast('Unblocked.') } catch (err) { toast(err.message) } })) : h('p', { class: 'help' }, 'No address is blocked now.'),
+    directoryForm(v.ldap || {}, set),
+    h('p', { class: 'help' }, 'Fixed rules: passwords of 12 characters or more, hashed with Argon2id. A session ends after 30 minutes without use, and after 12 hours in any case.'))
+}
+
+// directoryForm is the Active Directory (LDAP) sign-in settings. The
+// read-only account's password is never sent back to the window.
+function directoryForm(d, set) {
+  const ck = (name, on, label, help) => h('label', { class: 'ck' }, h('input', { type: 'checkbox', name, checked: !!on }), h('span', {}, label, help ? h('span', { class: 'help', style: 'margin-top:0' }, help) : ''))
+  const result = h('p', { class: 'dim', role: 'status', 'aria-live': 'polite' })
+  const form = h('form', { class: 'dirform', onsubmit: async e => {
+    e.preventDefault()
+    say(form, '')
+    const body = {
+      on: form.querySelector('[name=on]').checked, nested: form.querySelector('[name=nested]').checked,
+      host: val(form, 'host'), port: Number(val(form, 'port')) || 0, mode: val(form, 'mode'), ca: val(form, 'ca'),
+      baseDN: val(form, 'baseDN'), bindDN: val(form, 'bindDN'), bindPassword: val(form, 'bindPassword'), userAttr: val(form, 'userAttr'),
+      adminGroup: val(form, 'adminGroup'), operatorGroup: val(form, 'operatorGroup'), viewerGroup: val(form, 'viewerGroup'),
+    }
+    try { set(await api('PUT', 'ldap', body)); toast(body.on ? 'Active Directory sign-in is on.' : 'Directory settings saved.') } catch (err) { say(form, err.message) }
+  } },
+  h('h4', {}, 'Active Directory sign-in'),
+  h('p', { class: 'help' }, 'People sign in with their Windows name and password. Their role comes from the groups below; someone in none of them can\'t sign in. Fanar talks to the directory only over LDAPS or StartTLS, checks its certificate, and only reads. Local accounts keep working, and Fanar always keeps one local admin, so a directory that is down never locks you out.'),
+  ck('on', d.on, 'Let people sign in with Active Directory'),
+  h('div', { class: 'two' },
+    field('Domain controller', { name: 'host', value: d.host || '', placeholder: 'dc1.corp.example.com' }, 'Its name as on its certificate, with no ldaps:// in front.'),
+    h('label', { class: 'f' }, h('span', {}, 'Connection'), h('select', { name: 'mode' }, h('option', { value: 'ldaps', selected: d.mode !== 'starttls' }, 'LDAPS (port 636)'), h('option', { value: 'starttls', selected: d.mode === 'starttls' }, 'StartTLS (port 389)')), h('span', { class: 'help' }, 'Plain LDAP is not offered: passwords would cross the network readable.'))),
+  h('div', { class: 'two' },
+    field('Port', { name: 'port', type: 'number', min: 1, max: 65535, value: d.port || '' }, 'Leave empty for 636 or 389.'),
+    field('Name attribute', { name: 'userAttr', value: d.userAttr || 'sAMAccountName' }, 'sAMAccountName for Active Directory.')),
+  field('Search base', { name: 'baseDN', value: d.baseDN || '', placeholder: 'DC=corp,DC=example,DC=com' }),
+  h('div', { class: 'two' },
+    field('Read-only account', { name: 'bindDN', value: d.bindDN || '', placeholder: 'CN=fanar-read,OU=Service Accounts,DC=corp,DC=example,DC=com' }, 'A normal domain user with no extra rights is enough.'),
+    field('Its password', { name: 'bindPassword', type: 'password', autocomplete: 'new-password', placeholder: d.passwordSet ? 'Saved. Type to change it.' : '' }, 'Sealed with Windows DPAPI on this server, never shown again.')),
+  field('Fanar admins group', { name: 'adminGroup', value: d.adminGroup || '', placeholder: 'CN=Fanar Admins,OU=Groups,DC=corp,DC=example,DC=com' }),
+  h('div', { class: 'two' },
+    field('Fanar operators group', { name: 'operatorGroup', value: d.operatorGroup || '' }),
+    field('Fanar viewers group', { name: 'viewerGroup', value: d.viewerGroup || '' })),
+  ck('nested', d.nested, 'Count groups inside these groups', 'Active Directory only. Someone in Helpdesk, when Helpdesk is inside Fanar Viewers, signs in as a viewer.'),
+  h('label', { class: 'f' }, h('span', {}, 'Certificate authority (optional)'), h('textarea', { name: 'ca', rows: 3, spellcheck: 'false', placeholder: '-----BEGIN CERTIFICATE-----' }, d.ca || ''), h('span', { class: 'help' }, 'Only if Windows on this server doesn\'t already trust your domain controllers\' certificates. Paste your company CA in PEM form.')),
+  note(),
+  h('div', { class: 'row' }, h('button', { class: 'btn', type: 'submit' }, 'Save'),
+    field('Test with a name (optional)', { name: 'testName', placeholder: 'a Windows name' }),
+    btn('Test', async () => {
+      result.textContent = 'Testing…'
+      try { const r = await api('POST', 'ldap/test', { name: val(form, 'testName') }); result.textContent = r.message; result.className = r.ok ? 'dim' : 'err' } catch (err) { result.textContent = err.message; result.className = 'err' }
+    })),
+  h('p', { class: 'help' }, 'Save first, then test: the test uses the saved settings and needs no one\'s password.'),
+  result)
+  return form
 }
 
 async function loadAudit(log) {
@@ -216,7 +282,7 @@ async function loadAudit(log) {
   let all
   try { all = (await api('GET', 'audit')).reverse() } catch (err) { box.textContent = err.message; return }
   let n = 15
-  const words = { login: 'Signed in', 'login-failed': 'Sign-in failed', 'login-slowed': 'Too many tries', locked: 'Account locked', logout: 'Signed out', setup: 'First admin created', 'setup-code': 'Setup code written', 'user-add': 'Account added', 'user-change': 'Account changed', 'user-delete': 'Account removed', 'require-two-step': 'Two-step rule', 'password-change': 'Changed own password', 'two-step-on': 'Turned on two-step', 'two-step-off': 'Turned off two-step', denied: 'Refused (not an admin)', change: 'Change', start: 'Fanar started', stop: 'Fanar stopped' }
+  const words = { login: 'Signed in', 'login-failed': 'Sign-in failed', 'login-slowed': 'Too many tries', locked: 'Account locked', logout: 'Signed out', setup: 'First admin created', 'setup-code': 'Setup code written', 'user-add': 'Account added', 'user-change': 'Account changed', 'user-delete': 'Account removed', 'require-two-step': 'Two-step rule', 'password-change': 'Changed own password', 'two-step-on': 'Turned on two-step', 'two-step-off': 'Turned off two-step', denied: 'Refused (not an admin)', change: 'Change', start: 'Fanar started', stop: 'Fanar stopped', 'login-blocked': 'Blocked address tried', 'ip-blocked': 'Address blocked', unblock: 'Addresses unblocked', 'lock-policy': 'Lock rules', 'directory-change': 'Directory settings', 'directory-test': 'Directory test', 'fanar-export': 'Fanar backup made', 'fanar-restore': 'Fanar restore', 'fanar-restore-applied': 'Restore applied' }
   const draw = () => box.replaceChildren(all.length ? h('div', { class: 'scroll' }, h('table', { class: 'audit' }, h('tbody', {}, all.slice(0, n).map(e => h('tr', { class: e.ok ? '' : 'bad' },
     h('td', {}, at(e.t)), h('td', { dir: 'auto' }, e.user || ''), h('td', {}, words[e.action] || e.action), h('td', { class: 'dim', dir: 'auto' }, e.detail || ''), h('td', { class: 'dim' }, e.ip || '')))))) : h('p', { class: 'dim' }, 'Nothing yet.'),
   all.length > n ? btn('Show more', () => { n += 50; draw() }) : '')

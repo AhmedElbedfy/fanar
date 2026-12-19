@@ -17,6 +17,7 @@ import (
 type Entry struct {
 	T      int64  `json:"t"`              // unix seconds
 	User   string `json:"user,omitempty"` // who did it, if known
+	UID    string `json:"uid,omitempty"`  // their account's id, which stays the same when the name changes
 	IP     string `json:"ip,omitempty"`   // where from
 	Action string `json:"action"`         // login, login-failed, locked, logout, user-add, ...
 	OK     bool   `json:"ok"`

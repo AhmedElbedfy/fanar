@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"fanar/internal/core"
+	"fanar/internal/ldap"
 	"fanar/internal/secrets"
 )
 
@@ -46,10 +47,12 @@ func validRole(r string) bool { return Rank(r) > 0 }
 
 var errBadRole = errors.New("The role is admin, operator or viewer.")
 
-// Limits. Change them here and in NOTES.md.
+// Limits. Change them here and in NOTES.md. MaxFails, LockFor and
+// IPMaxFails are the defaults; an admin can change them (see lock.go).
 const (
 	MaxFails    = 5                // wrong passwords or codes in a row before a lock
 	LockFor     = 15 * time.Minute // how long a lock lasts
+	IPMaxFails  = 20               // wrong tries from one address, any names, before it is blocked
 	IdleTimeout = 30 * time.Minute // a session ends after this long with no request
 	MaxSession  = 12 * time.Hour   // and after this long in any case
 	ipBurst     = 10               // sign-in tries per address at once...
@@ -61,12 +64,15 @@ const (
 // The errors a person may see. Sign-in failures all read the same, so they
 // don't tell whether a name exists.
 var (
-	ErrBadLogin   = errors.New("Wrong name, password or code. After 5 wrong tries the account is locked for 15 minutes.")
+	ErrBadLogin   = errors.New("Wrong name, password or code. Too many wrong tries lock the account for a while.")
+	ErrBlocked    = errors.New("Too many wrong tries from this computer, so it is blocked for a while. An admin can unblock it in Settings.")
+	ErrDirDown    = errors.New("Fanar could not reach the directory to check that password. Try again in a minute, or sign in with a local account.")
 	ErrNeedCode   = errors.New("Enter the 6-digit code from your authenticator app.")
 	ErrSlowDown   = errors.New("Too many tries from this computer. Wait a minute and try again.")
 	ErrBadSetup   = errors.New("That setup code is not right. It is in setup-code.txt in Fanar's data folder on the server.")
 	ErrSetupDone  = errors.New("Fanar already has an admin. Sign in instead.")
-	ErrLastAdmin  = errors.New("Fanar needs at least one admin, so this one can't be removed or given another role.")
+	ErrLastAdmin  = errors.New("Fanar needs at least one local admin that can sign in, so this one can't be removed, turned off or given another role.")
+	ErrFromDir    = errors.New("This account comes from the directory: its name and role follow the directory and its groups, and its password is changed there.")
 	ErrNoUser     = errors.New("That user is gone.")
 	ErrBadCode    = errors.New("That code is not right. Check the time on your phone and try the newest code.")
 	ErrWrongOld   = errors.New("Your current password is not right.")
@@ -74,7 +80,10 @@ var (
 	errNoTOTPWait = errors.New("Start setting up the authenticator app first.")
 )
 
-var nameRe = regexp.MustCompile(`^[A-Za-z0-9._-]{2,40}$`)
+var (
+	nameRe     = regexp.MustCompile(`^[A-Za-z0-9._-]{2,40}$`)
+	errBadName = errors.New("Use 2 to 40 letters, digits, dots, dashes or underscores for the name.")
+)
 
 // Account is one person, as saved in users.json.
 type Account struct {
@@ -90,7 +99,13 @@ type Account struct {
 	MustChange  bool   `json:"mustChange,omitempty"` // set by a password reset
 	Created     int64  `json:"created"`
 	LastLogin   int64  `json:"lastLogin,omitempty"`
+	Source      string `json:"source,omitempty"`   // "" for a local account, "ldap" for one from the directory
+	Disabled    bool   `json:"disabled,omitempty"` // can't sign in until an admin turns it on again
 }
+
+// FromDir is the Source of accounts made at their first sign-in with the
+// directory. They have no password in Fanar.
+const FromDir = "ldap"
 
 // View is what the window may see of an account: no hash, no secret.
 type View struct {
@@ -102,11 +117,15 @@ type View struct {
 	MustChange bool   `json:"mustChange"`
 	Created    int64  `json:"created"`
 	LastLogin  int64  `json:"lastLogin"`
+	Source     string `json:"source"`
+	Disabled   bool   `json:"disabled"`
 }
 
 type file struct {
-	Users      []Account `json:"users"`
-	Require2FA bool      `json:"require2FA"` // everyone must use an authenticator app
+	Users      []Account   `json:"users"`
+	Require2FA bool        `json:"require2FA"` // everyone must use an authenticator app
+	Lock       Policy      `json:"lock"`       // when wrong tries lock an account or an address
+	LDAP       ldap.Config `json:"ldap"`       // sign-in with the directory; its password is sealed
 }
 
 // Session is one signed-in browser.
@@ -131,14 +150,16 @@ type Auth struct {
 	f         file
 	sessions  map[string]*Session // key: SHA-256 of the cookie value
 	ips       map[string]*bucket
+	tries     map[string]*tries // wrong tries for names with no account, addresses, and restores
 	setupCode string
+	directory func(ldap.Config, string, string) (ldap.Result, error) // ldap.Authenticate; tests swap it
 	hashSlots chan struct{}
 	now       func() time.Time
 }
 
 // Open reads users.json at path, or starts with no accounts.
 func Open(path string) (*Auth, error) {
-	a := &Auth{path: path, sessions: map[string]*Session{}, ips: map[string]*bucket{}, hashSlots: make(chan struct{}, 2), now: time.Now}
+	a := &Auth{path: path, sessions: map[string]*Session{}, ips: map[string]*bucket{}, tries: map[string]*tries{}, hashSlots: make(chan struct{}, 2), now: time.Now, directory: ldap.Authenticate}
 	if err := a.load(); err != nil {
 		return nil, err
 	}
@@ -208,14 +229,21 @@ func (a *Auth) byName(name string) *Account {
 	return nil
 }
 
-func (a *Auth) admins() int {
+// localAdmins counts the local admins that can sign in. Fanar keeps at
+// least one, so a directory that is down or wrong never locks everyone out.
+func (a *Auth) localAdmins() int {
 	n := 0
 	for _, u := range a.f.Users {
-		if u.Role == Admin {
+		if u.Role == Admin && u.Source == "" && !u.Disabled {
 			n++
 		}
 	}
 	return n
+}
+
+// keeps is true when u is the last local admin that can sign in.
+func (a *Auth) keeps(u *Account) bool {
+	return u.Role == Admin && u.Source == "" && !u.Disabled && a.localAdmins() == 1
 }
 
 func randText(n int) string {
@@ -271,8 +299,8 @@ func (a *Auth) NeedsSetup() bool {
 
 // Setup creates the first admin, if code matches the setup code.
 func (a *Auth) Setup(code, name, pw, ip string) error {
-	if !a.allow(ip) {
-		return ErrSlowDown
+	if err := a.allow(ip); err != nil {
+		return err
 	}
 	a.mu.Lock()
 	a.refresh()
@@ -290,11 +318,16 @@ func (a *Auth) Setup(code, name, pw, ip string) error {
 
 // ---------- Sign in ----------
 
-// allow is a per-address rate limit on sign-in tries.
-func (a *Auth) allow(ip string) bool {
+// allow is a per-address rate limit on sign-in tries. It returns ErrBlocked
+// for an address with too many wrong tries, and ErrSlowDown when tries come
+// too fast.
+func (a *Auth) allow(ip string) error {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	now := a.now()
+	if a.blocked(ip, now) {
+		return ErrBlocked
+	}
 	b := a.ips[ip]
 	if b == nil {
 		if len(a.ips) > 10000 { // forget old addresses
@@ -306,44 +339,97 @@ func (a *Auth) allow(ip string) bool {
 	b.tokens = min(ipBurst, b.tokens+now.Sub(b.at).Seconds()/ipRefill.Seconds())
 	b.at = now
 	if b.tokens < 1 {
-		return false
+		return ErrSlowDown
 	}
 	b.tokens--
-	return true
+	return nil
 }
 
 // Login checks a name, a password and, when the account uses one, a code.
 // It returns the cookie value and the session. When the account needs a code
-// and none was given, it returns ErrNeedCode and counts no failure.
+// and none was given, it returns ErrNeedCode and counts no failure. A name
+// with no local account is checked with the directory, when it is on.
+//
+// Every failure is a *LoginError: the person sees its plain message, and the
+// audit log gets its Reason and whether it just locked an account or
+// blocked an address.
 func (a *Auth) Login(name, pw, code, ip string) (string, *Session, error) {
-	if !a.allow(ip) {
-		return "", nil, ErrSlowDown
+	if err := a.allow(ip); err != nil {
+		return "", nil, err
 	}
+	name = strings.TrimSpace(name)
 	a.mu.Lock()
 	a.refresh()
-	u := a.byName(strings.TrimSpace(name))
-	hash, id := dummyHash, ""
+	dir := a.f.LDAP
+	u := a.byName(name)
+	if u == nil && dir.On {
+		u = a.byName(ldap.Short(name, dir.UserAttr))
+		if u != nil && u.Source == "" { // CORP\admin is never the local admin
+			a.mu.Unlock()
+			return a.badName(name, ip, "the name belongs to a local account")
+		}
+	}
+	useDir := dir.On && (u == nil || u.Source == FromDir)
+	hash, id, locked := dummyHash, "", false
 	if u != nil {
-		hash, id = u.Hash, u.ID
+		hash, id, locked = u.Hash, u.ID, u.LockedUntil > a.now().Unix()
+	}
+	nameKey := "name:" + strings.ToLower(ldap.Short(name, dir.UserAttr))
+	if u == nil {
+		locked = a.tooMany(nameKey, a.now())
 	}
 	a.mu.Unlock()
 
-	var good bool
-	a.hash(func() { good = checkPassword(pw, hash) })
+	good, reason := false, "wrong password"
+	var res ldap.Result
+	switch {
+	case useDir && locked:
+		reason = "locked" // the directory is not asked, so its own lockout is not used up
+	case useDir:
+		var err error
+		res, err = a.directory(dir, name, pw)
+		var down *ldap.DownError
+		switch {
+		case err == nil:
+			good = true
+		case errors.As(err, &down):
+			return "", nil, &LoginError{Reason: "directory: " + down.Err.Error(), base: ErrDirDown}
+		default:
+			reason = "directory: " + err.Error()
+		}
+	default:
+		switch {
+		case u == nil:
+			reason = "no such account"
+		case u.Source == FromDir:
+			hash, reason = dummyHash, "directory sign-in is off"
+		}
+		local := u != nil && u.Source == ""
+		a.hash(func() { good = checkPassword(pw, hash) && local })
+	}
 
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	u = a.find(id)
 	now := a.now()
+	if useDir && good {
+		v, err := a.fromDir(res, now)
+		if err != nil {
+			return "", nil, a.failName(nameKey, ip, now, err.Error())
+		}
+		id = v.ID
+	}
+	u = a.find(id)
 	if u == nil {
-		return "", nil, ErrBadLogin
+		return "", nil, a.failName(nameKey, ip, now, reason)
 	}
 	if u.LockedUntil > now.Unix() {
-		return "", nil, ErrBadLogin
+		return "", nil, a.failIP(ip, now, &LoginError{Reason: "locked", base: ErrBadLogin})
 	}
 	if !good {
-		a.fail(u, now)
-		return "", nil, ErrBadLogin
+		return "", nil, a.failAccount(u, ip, now, reason)
+	}
+	if u.Disabled {
+		return "", nil, a.failIP(ip, now, &LoginError{Reason: "account turned off", base: ErrBadLogin})
 	}
 	if u.TOTP != "" {
 		if strings.TrimSpace(code) == "" {
@@ -352,8 +438,7 @@ func (a *Auth) Login(name, pw, code, ip string) (string, *Session, error) {
 		secret, err := secrets.Open(u.TOTP)
 		step, ok := totpCheck(secret, code, now, u.LastStep)
 		if err != nil || !ok {
-			a.fail(u, now)
-			return "", nil, ErrBadLogin
+			return "", nil, a.failAccount(u, ip, now, "wrong two-step code")
 		}
 		u.LastStep = step
 	}
@@ -370,20 +455,33 @@ func (a *Auth) Login(name, pw, code, ip string) (string, *Session, error) {
 	return token, s, nil
 }
 
-func (a *Auth) fail(u *Account, now time.Time) {
-	u.Fails++
-	if u.Fails >= MaxFails {
-		u.LockedUntil, u.Fails = now.Add(LockFor).Unix(), 0
-	}
-	a.save()
-}
-
-// Locked reports whether the named account is locked now, for the audit log.
-func (a *Auth) Locked(name string) bool {
+// badName fails a sign-in before any password check, with the lock held
+// released by the caller.
+func (a *Auth) badName(name, ip, reason string) (string, *Session, error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	u := a.byName(name)
-	return u != nil && u.LockedUntil > a.now().Unix()
+	return "", nil, a.failName("name:"+strings.ToLower(name), ip, a.now(), reason)
+}
+
+// fromDir finds or makes the account for someone the directory let in, and
+// gives it the role the directory's groups give. Call with the lock held.
+func (a *Auth) fromDir(r ldap.Result, now time.Time) (*Account, error) {
+	u := a.byName(r.Name)
+	switch {
+	case u != nil && u.Source == "":
+		return nil, errors.New("a local account has the directory name " + r.Name)
+	case u == nil:
+		if !nameRe.MatchString(r.Name) {
+			return nil, errors.New("the directory name can't be used in Fanar")
+		}
+		if len(a.f.Users) >= 100 {
+			return nil, errors.New("Fanar keeps at most 100 accounts")
+		}
+		a.f.Users = append(a.f.Users, Account{ID: randText(9), Name: r.Name, Role: r.Role, Source: FromDir, Created: now.Unix()})
+		u = &a.f.Users[len(a.f.Users)-1]
+	}
+	u.Name, u.Role = r.Name, r.Role
+	return u, nil
 }
 
 // Me is the signed-in person, as the window sees them.
@@ -409,7 +507,7 @@ func (a *Auth) Check(token string) (Me, bool) {
 		return Me{}, false
 	}
 	u := a.find(s.UserID)
-	if u == nil || now.Sub(s.Seen) > IdleTimeout || now.Sub(s.Created) > MaxSession {
+	if u == nil || u.Disabled || now.Sub(s.Seen) > IdleTimeout || now.Sub(s.Created) > MaxSession {
 		delete(a.sessions, k)
 		return Me{}, false
 	}
@@ -435,7 +533,7 @@ func (a *Auth) endSessions(userID, keepToken string) {
 }
 
 func view(u Account, now time.Time) View {
-	return View{ID: u.ID, Name: u.Name, Role: u.Role, TwoStep: u.TOTP != "", Locked: u.LockedUntil > now.Unix(), MustChange: u.MustChange, Created: u.Created, LastLogin: u.LastLogin}
+	return View{ID: u.ID, Name: u.Name, Role: u.Role, TwoStep: u.TOTP != "", Locked: u.LockedUntil > now.Unix(), MustChange: u.MustChange, Created: u.Created, LastLogin: u.LastLogin, Source: u.Source, Disabled: u.Disabled}
 }
 
 // ---------- Managing accounts (admins) ----------
@@ -456,7 +554,7 @@ func (a *Auth) List() []View {
 func (a *Auth) Add(name, role, pw string) error {
 	name = strings.TrimSpace(name)
 	if !nameRe.MatchString(name) {
-		return errors.New("Use 2 to 40 letters, digits, dots, dashes or underscores for the name.")
+		return errBadName
 	}
 	if !validRole(role) {
 		return errBadRole
@@ -481,6 +579,8 @@ func (a *Auth) Add(name, role, pw string) error {
 
 // Change is what an admin may change on another account. Empty fields stay.
 type Change struct {
+	Name       string `json:"name"` // a new name; sessions and the audit trail follow the account's id
+	Disabled   *bool  `json:"disabled"`
 	Role       string `json:"role"`
 	Password   string `json:"password"`   // a new password; they must change it at sign-in
 	ResetTOTP  bool   `json:"resetTotp"`  // remove two-step login, for a lost phone
@@ -511,16 +611,42 @@ func (a *Auth) Update(id string, ch Change) (string, error) {
 	if u == nil {
 		return "", ErrNoUser
 	}
+	old := u.Name
 	var did []string
+	if u.Source == FromDir && (ch.Name != "" && ch.Name != u.Name || ch.Role != "" && ch.Role != u.Role || h != "") {
+		return "", ErrFromDir
+	}
+	if n := strings.TrimSpace(ch.Name); n != "" && n != u.Name {
+		if !nameRe.MatchString(n) {
+			return "", errBadName
+		}
+		if o := a.byName(n); o != nil && o.ID != u.ID {
+			return "", ErrNameTaken
+		}
+		did = append(did, "renamed to "+n)
+		u.Name = n
+	}
 	if ch.Role != "" && ch.Role != u.Role {
 		if !validRole(ch.Role) {
 			return "", errBadRole
 		}
-		if u.Role == Admin && a.admins() == 1 {
+		if a.keeps(u) {
 			return "", ErrLastAdmin
 		}
 		did = append(did, "role "+u.Role+" to "+ch.Role)
 		u.Role = ch.Role
+	}
+	if ch.Disabled != nil && *ch.Disabled != u.Disabled {
+		if *ch.Disabled && a.keeps(u) {
+			return "", ErrLastAdmin
+		}
+		u.Disabled = *ch.Disabled
+		if u.Disabled {
+			did = append(did, "turned off")
+			ch.SignOutAll = true
+		} else {
+			did = append(did, "turned on")
+		}
 	}
 	if h != "" {
 		u.Hash, u.MustChange = h, true
@@ -533,6 +659,7 @@ func (a *Auth) Update(id string, ch Change) (string, error) {
 	}
 	if ch.Unlock {
 		u.Fails, u.LockedUntil = 0, 0
+		delete(a.tries, "name:"+strings.ToLower(u.Name))
 		did = append(did, "unlocked")
 	}
 	if ch.SignOutAll {
@@ -542,7 +669,7 @@ func (a *Auth) Update(id string, ch Change) (string, error) {
 	if len(did) == 0 {
 		return "", nil
 	}
-	return u.Name + ": " + strings.Join(did, ", "), a.save()
+	return old + ": " + strings.Join(did, ", "), a.save()
 }
 
 // Delete removes an account and ends its sessions.
@@ -554,7 +681,7 @@ func (a *Auth) Delete(id string) (string, error) {
 	if u == nil {
 		return "", ErrNoUser
 	}
-	if u.Role == Admin && a.admins() == 1 {
+	if a.keeps(u) {
 		return "", ErrLastAdmin
 	}
 	name := u.Name
@@ -586,6 +713,9 @@ func (a *Auth) ResetByName(name string, totp bool) (string, error) {
 	if u == nil {
 		return "", ErrNoUser
 	}
+	if u.Source == FromDir {
+		return "", ErrFromDir
+	}
 	pw := strings.ReplaceAll(randText(12), "_", "x")
 	_, err := a.Update(u.ID, Change{Password: pw, ResetTOTP: totp, Unlock: true})
 	return pw, err
@@ -598,6 +728,9 @@ func (a *Auth) ChangePassword(token, old, pw string) error {
 	me, ok := a.Check(token)
 	if !ok {
 		return ErrNoUser
+	}
+	if me.Source == FromDir {
+		return ErrFromDir
 	}
 	if err := checkNewPassword(me.Name, pw); err != nil {
 		return err
@@ -676,10 +809,15 @@ func (a *Auth) TOTPOff(userID, pw string) error {
 		a.mu.Unlock()
 		return errors.New("An admin requires two-step login, so it can't be turned off.")
 	}
-	hash := u.Hash
+	hash, dir, name, fromDir := u.Hash, a.f.LDAP, u.Name, u.Source == FromDir
 	a.mu.Unlock()
 	var good bool
-	a.hash(func() { good = checkPassword(pw, hash) })
+	if fromDir {
+		_, err := a.directory(dir, name, pw)
+		good = err == nil
+	} else {
+		a.hash(func() { good = checkPassword(pw, hash) })
+	}
 	if !good {
 		return ErrWrongOld
 	}

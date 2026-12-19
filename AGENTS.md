@@ -33,6 +33,7 @@ Then give back whole files or exact edits, the new `Stamp:` line for each folder
 | `internal/expiry` | Certificates, FortiGate licenses and typed dates that run out, and their alerts | core, checks, snmp |
 | `internal/server` | The window's HTTP API, its guard, sign-in routes and roles | features, ui |
 | `internal/auth` | Server mode accounts, sessions, lockout, two-step login | core, secrets |
+| `internal/ldap` | Active Directory sign-in: a small LDAP v3 client (BER on the standard library), LDAPS or StartTLS only, read-only; `ldaptest` is a fake directory for tests | secrets |
 | `internal/audit` | Server mode audit log and syslog | core |
 | `internal/https` | Server mode settings, TLS, certificate | core |
 | `internal/service` | The Windows service | nothing in Fanar |
@@ -130,14 +131,16 @@ What Fanar protects, and from whom:
 |---|---|---|
 | The window on the network | Anyone on the internet or another network | Source address must be in `allow` (private ranges by default, never `0.0.0.0/0`), Windows Firewall rule for the local subnet only, optional `hosts` list |
 | Traffic | Someone on the office network reading or changing it | HTTPS only, TLS 1.2 or newer, HSTS; the certificate fingerprint is printed so people can check the browser warning |
-| Accounts | Guessing passwords, stolen passwords | Argon2id hashes, 12-character minimum, lockout after 5 wrong tries, per-address rate limit, same error for wrong name or password, optional or required two-step login (TOTP, no code twice) |
+| Accounts | Guessing passwords, stolen passwords | Argon2id hashes, 12-character minimum, lockout after 5 wrong tries (settable 3 to 10) on passwords, directory passwords, codes and backup passphrases, names without accounts lock too, an address blocked after 20 wrong tries for any names, per-address rate limit, same error for wrong name or password, optional or required two-step login (TOTP, no code twice) |
+| Locking out every admin | Guessing every admin name until all are locked | The server itself (127.0.0.1) is never blocked, `fanar user unlock` on the server, at least one local admin always kept |
+| Directory sign-in | A fake domain controller, passwords on the wire, filter injection, an empty password taken as anonymous | LDAPS or StartTLS only with the certificate checked, filters built from bytes not text, empty passwords never sent, read-only bind account sealed with DPAPI, local accounts win a name clash |
 | Sessions | Stolen or forged requests | Random 256-bit token stored hashed, `__Host-` cookie HttpOnly, Secure, SameSite=Strict, CSRF token on every change, 30-minute idle and 12-hour absolute timeouts, sign-out everywhere on a password change |
 | Roles | A viewer or operator doing more than their role | Default-deny route table checked on the server for every request; only listed routes are open below admin; operators can't change settings; refusals are audited |
 | Accountability | Not knowing who did what | Audit log of sign-ins, failures, locks, account and settings changes, and acknowledgements, with optional syslog or the Wazuh link; no secrets in it |
 | The server | A flaw in Fanar used to take over Windows | The service runs as LocalService (no admin rights); the data folder is readable only by that account, SYSTEM and Administrators |
 | First admin | Someone on the network claiming the empty server | A one-time setup code that only someone at the server can read |
 
-Not yet covered: Active Directory sign-in, rotating `audit.jsonl`, and Linux or Docker installs. See SECURITY.md for reporting a problem.
+Not yet covered: rotating `audit.jsonl`, and Linux or Docker installs. See SECURITY.md for reporting a problem.
 
 ## Before you open a pull request
 

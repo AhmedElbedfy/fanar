@@ -2,6 +2,16 @@
 
 One entry per version. Newest first.
 
+## 1.11.0 (2026-12-19)
+
+Admin names, several admins, Active Directory sign-in, and locks on every way in.
+
+- **Admin names:** the first admin gets any name at setup, and any local account can be renamed in Settings > People. Sessions and the audit trail follow the account's id, which the audit log now records.
+- **Several admins:** as many as you need. Accounts can be turned off and on. Fanar always keeps one local admin that can sign in: the last one can't be removed, turned off or demoted, and a directory admin doesn't count.
+- **Active Directory sign-in:** LDAPS or StartTLS only, with the certificate checked; a read-only bind account whose password is sealed with DPAPI; Active Directory groups give Admin, Operator or Viewer, groups inside groups included if you want; local accounts keep working and always win a clash of names. Two-step login applies. A test button shows the role someone would get. Written on Go's standard library: no new modules.
+- **Locks on every way in:** wrong local or directory passwords, two-step codes and backup passphrases all count. Accounts lock, names with no account lock the same way, and an address with too many wrong tries for any names is blocked. The numbers can be set in Settings > Security, inside safe bounds. Admins unlock accounts and end blocks; every lock, block and unlock is in the audit log. The server itself is never blocked, and `fanar user unlock NAME` and `fanar user list` work on the server.
+- Wazuh rules for blocked addresses and directory setting changes.
+
 ## 1.10.0 (2026-12-19)
 
 A status page for the helpdesk, and backup and restore of Fanar itself.

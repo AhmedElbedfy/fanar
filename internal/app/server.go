@@ -226,32 +226,85 @@ func serviceCmd(args []string) int {
 	return 0
 }
 
-// userCmd handles "fanar user reset NAME [-totp]", for an admin at the
-// server who has lost their password or phone.
+// userCmd handles "fanar user list|unlock|reset", for an admin at the
+// server who is locked out, has lost their password or phone, or forgot
+// what an account was renamed to. It works while the service runs, because
+// Fanar reloads users.json when it changes.
 func userCmd(args []string) int {
-	if len(args) < 2 || args[0] != "reset" {
-		fmt.Println("Use: fanar user reset NAME [-totp] [-data DIR]")
+	use := func() int {
+		fmt.Println("Use:\n  fanar user list [-data DIR]\n  fanar user unlock NAME [-data DIR]\n  fanar user reset NAME [-totp] [-data DIR]")
 		return 2
+	}
+	if len(args) < 1 || (args[0] != "list" && len(args) < 2) {
+		return use()
+	}
+	cmd, rest := args[0], args[1:]
+	name := ""
+	if cmd != "list" {
+		name, rest = args[1], args[2:]
 	}
 	fs := flag.NewFlagSet("user", flag.ContinueOnError)
 	data := fs.String("data", "", "data folder (default: ProgramData\\Fanar)")
 	totp := fs.Bool("totp", false, "also remove two-step login, for a lost phone")
-	fs.Parse(args[2:])
+	if fs.Parse(rest) != nil {
+		return use()
+	}
 	dir := *data
 	if dir == "" {
 		dir = service.DefaultData()
 	}
 	a, err := auth.Open(filepath.Join(dir, "users.json"))
-	if err == nil {
-		var pw string
-		if pw, err = a.ResetByName(args[1], *totp); err == nil {
-			if al, e := audit.Open(filepath.Join(dir, "audit.jsonl"), ""); e == nil {
-				al.Add(audit.Entry{User: "server console", Action: "user-change", OK: true, Detail: args[1] + ": password reset" + map[bool]string{true: ", two-step login removed"}[*totp]})
-				al.Close()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "Fanar:", err)
+		return 1
+	}
+	note := func(detail string) {
+		if al, e := audit.Open(filepath.Join(dir, "audit.jsonl"), ""); e == nil {
+			al.Add(audit.Entry{User: "server console", Action: "user-change", OK: true, Detail: detail})
+			al.Close()
+		}
+	}
+	switch cmd {
+	case "list":
+		for _, u := range a.List() {
+			extra := ""
+			if u.Source == auth.FromDir {
+				extra += ", from the directory"
 			}
-			fmt.Printf("New temporary password for %s:\n\n    %s\n\nThey must choose their own password when they sign in.\n", args[1], pw)
+			if u.Disabled {
+				extra += ", turned off"
+			}
+			if u.Locked {
+				extra += ", LOCKED"
+			}
+			fmt.Printf("  %-40s %s%s\n", u.Name, u.Role, extra)
+		}
+		return 0
+	case "unlock":
+		id := ""
+		for _, u := range a.List() {
+			if strings.EqualFold(u.Name, name) {
+				id = u.ID
+			}
+		}
+		if id == "" {
+			err = auth.ErrNoUser
+			break
+		}
+		if _, err = a.Update(id, auth.Change{Unlock: true}); err == nil {
+			note(name + ": unlocked")
+			fmt.Printf("%s is unlocked. Wrong tries from an address are forgotten when the service restarts.\n", name)
 			return 0
 		}
+	case "reset":
+		var pw string
+		if pw, err = a.ResetByName(name, *totp); err == nil {
+			note(name + ": password reset" + map[bool]string{true: ", two-step login removed"}[*totp])
+			fmt.Printf("New temporary password for %s:\n\n    %s\n\nThey must choose their own password when they sign in.\n", name, pw)
+			return 0
+		}
+	default:
+		return use()
 	}
 	fmt.Fprintln(os.Stderr, "Fanar:", strings.TrimSuffix(err.Error(), "."))
 	return 1
