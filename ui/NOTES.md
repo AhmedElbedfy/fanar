@@ -1,6 +1,6 @@
 # ui
 
-Stamp: 1.10.0
+Stamp: 1.11.0
 
 The window: plain HTML, CSS and JavaScript modules with no build step and no outside requests. `embed.go` puts them inside `fanar.exe`.
 
@@ -25,7 +25,7 @@ The window: plain HTML, CSS and JavaScript modules with no build step and no out
 | `keep.js` | Settings cards for the status page and for backup and restore of Fanar |
 | `status.html`, `status.css`, `status.js` | The helpdesk status page: standalone, loads nothing of the window, reads `/api/status` only |
 | `util.js` | Shared state `S`, the `h()` element helper, API calls (with the CSRF token in server mode), status words, undo |
-| `account.js` | Server mode: sign-in, first admin, first steps, your account, people, security, audit log |
+| `account.js` | Server mode: sign-in, first admin (any name), first steps, your account, people (rename, turn off and on), security (lock rules, blocked addresses, Active Directory settings and test), audit log |
 | `style.css` | All styles, light and dark |
 | `icon.svg`, `fonts/` | The app icon and the two fonts (SIL Open Font License) |
 

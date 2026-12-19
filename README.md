@@ -2,7 +2,7 @@
 
 A small network monitor for one PC. Draw the network, see what is up and what is down.
 
-Version 1.10.0. What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
+Version 1.11.0. What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
 
 ![The map with the main firewall down, using made-up test data](docs/preview.png)
 
@@ -491,12 +491,42 @@ Edit `C:\ProgramData\Fanar\server.json`, then run `service stop` and `service st
 
 ### Accounts and security
 
+- The first account is an admin with any name you choose, and you can rename it later in **Settings > People**. You can have as many admins as you need. Fanar always keeps at least one local admin that can sign in: the last one can't be removed, turned off or given another role.
+- **Settings > People** can rename an account, turn it off (it is signed out and can't sign in until turned on again), unlock it, reset its password or its two-step login. The audit log records each person's account id, so their history stays together after a rename.
 - Passwords: at least 12 characters, stored only as Argon2id hashes.
-- 5 wrong passwords or codes lock an account for 15 minutes; an admin can unlock it sooner.
 - Sessions end after 30 minutes without use, and after 12 hours in any case.
 - Two-step login: each person sets it up in **Settings > Your account** with an authenticator app. An admin can require it for everyone, and can remove it for someone who lost their phone.
 - **Settings > Audit log** shows sign-ins, failures, locks and every change. It is also in `audit.jsonl`.
-- Active Directory sign-in shows in **Settings > Security** as coming later.
+
+#### Wrong tries
+
+Every way in counts wrong tries: local passwords, Active Directory passwords, two-step codes, and the passphrase of a Fanar backup being restored.
+
+| Rule | Default | Can be set to |
+|---|---|---|
+| Wrong passwords or codes in a row that lock an account | 5 | 3 to 10 |
+| Wrong tries from one address, for any names, that block it | 20 | 10 to 200 |
+| How long a lock or a block lasts | 15 minutes | 5 to 240 minutes |
+| Sign-in tries from one address | 10 at once, then 1 every 6 seconds | fixed |
+
+Change them in **Settings > Security**. A name that has no account locks the same way, so a lock tells nobody whether a name exists. A locked directory account is not sent to the directory again until the lock ends, so Fanar doesn't use up the domain's own lockout. Wrong backup passphrases lock restores for that admin only.
+
+Admins unlock an account in **Settings > People** and end every block with **Unblock all** in **Settings > Security**. Every lock, block and unlock is in the audit log. If someone locks every admin by guessing, the person at the server can still get in: the server itself (127.0.0.1) is never blocked, and `fanar user unlock NAME` on the server ends a lock at once, even while the service runs.
+
+#### Active Directory sign-in
+
+In **Settings > Security > Active Directory sign-in**, an admin can let people sign in with their Windows name and password:
+
+1. Make a normal domain user for Fanar to read with, such as `fanar-read`. It needs no extra rights.
+2. Make groups such as **Fanar Admins**, **Fanar Operators** and **Fanar Viewers**, or use groups you already have. Someone in none of them can't sign in.
+3. Fill in the domain controller's name, the search base (`DC=corp,DC=example,DC=com`), the read-only account and its password, and the groups' DNs. Save, then **Test** with someone's Windows name: Fanar says what role they would get.
+4. Turn on **Let people sign in with Active Directory**.
+
+- Fanar talks to the directory only over **LDAPS** (port 636) or **StartTLS** (port 389), checks the certificate, and only reads. Plain LDAP is not offered. If Windows on the server doesn't already trust the domain controllers' certificates, paste your company CA in PEM form.
+- People can type `name`, `CORP\name` or `name@corp.example.com`. The role follows the groups at each sign-in; groups inside groups count when **Count groups inside these groups** is on.
+- Local accounts always win: a directory name that is the same as a local account's can't sign in. Local accounts keep working when the directory is down.
+- Two-step login and the lock rules apply to directory accounts too. Their name, role and password are managed in the directory; in Fanar you can turn them off, unlock them and remove their two-step login. Someone removed from the groups is signed out when their session ends (at most 12 hours); turn their account off in Fanar to sign them out at once.
+- The read-only account's password is sealed with DPAPI in `users.json` and is never shown again.
 
 ### Commands
 
@@ -506,6 +536,8 @@ Edit `C:\ProgramData\Fanar\server.json`, then run `service stop` and `service st
 .\fanar.exe service stop | Out-Host
 .\fanar.exe service start | Out-Host
 .\fanar.exe service uninstall | Out-Host   # keeps C:\ProgramData\Fanar
+.\fanar.exe user list | Out-Host           # the accounts, their roles, and which are locked
+.\fanar.exe user unlock NAME | Out-Host    # end a lock now
 .\fanar.exe user reset NAME | Out-Host     # new temporary password; add -totp to remove two-step login
 ```
 
@@ -570,8 +602,8 @@ Each feature has its own folder with its own tests and a short `NOTES.md`. [AGEN
 Set `Version` in `internal/core/version.go` (and in `res/fanar.rc` and `res/fanar.manifest`, then rebuild `rsrc_windows_amd64.syso`), commit, then push a matching tag:
 
 ```bash
-git tag v1.10.0
-git push origin v1.10.0
+git tag v1.11.0
+git push origin v1.11.0
 ```
 
 To rebuild `rsrc_windows_amd64.syso` with LLVM on any system:

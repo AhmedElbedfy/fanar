@@ -36,6 +36,8 @@ import (
 //	fanar                          PC mode: this PC only, tray icon, no sign-in
 //	fanar -server [-data DIR]      server mode in the foreground
 //	fanar service install|uninstall|start|stop|status
+//	fanar user list                list the accounts, and which are locked
+//	fanar user unlock NAME         end a lock now
 //	fanar user reset NAME [-totp]  new temporary password for an account
 func Run() {
 	if len(os.Args) > 1 {

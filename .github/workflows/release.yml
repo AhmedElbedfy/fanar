@@ -17,6 +17,7 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version: stable # newest Go, so the release gets its security fixes
+          check-latest: true # not an older Go from the runner's cache
       - name: Test
         run: go test ./...
       - name: Check the version
@@ -34,4 +35,11 @@ jobs:
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" fanar.exe fanar.exe.sha256 --title "Fanar $GITHUB_REF_NAME" --generate-notes
+        # A release made by hand on GitHub for this tag already exists
+        # (that is what made the v1.3.0 build fail): add the files to it.
+        run: |
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" fanar.exe fanar.exe.sha256 --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" fanar.exe fanar.exe.sha256 --title "Fanar $GITHUB_REF_NAME" --generate-notes
+          fi

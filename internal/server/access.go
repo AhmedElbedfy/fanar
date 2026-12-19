@@ -134,7 +134,7 @@ func (s *Server) authz(next http.Handler) http.Handler {
 				return
 			}
 			if auth.Rank(me.Role) < auth.Rank(need) {
-				s.audit.Add(audit.Entry{User: me.Name, IP: clientIP(r).String(), Action: "denied", Detail: key + " as " + me.Role})
+				s.audit.Add(audit.Entry{User: me.Name, UID: me.ID, IP: clientIP(r).String(), Action: "denied", Detail: key + " as " + me.Role})
 				msg := "Only an admin can change this."
 				if need == operator {
 					msg = "Only an operator or an admin can change the map."
@@ -155,7 +155,7 @@ func (s *Server) authz(next http.Handler) http.Handler {
 		}
 		rec := &status{ResponseWriter: w, code: 200}
 		next.ServeHTTP(rec, r)
-		s.audit.Add(audit.Entry{User: me.Name, IP: clientIP(r).String(), Action: "change", OK: rec.code < 400, Detail: key + " as " + me.Role})
+		s.audit.Add(audit.Entry{User: me.Name, UID: me.ID, IP: clientIP(r).String(), Action: "change", OK: rec.code < 400, Detail: key + " as " + me.Role})
 	})
 }
 

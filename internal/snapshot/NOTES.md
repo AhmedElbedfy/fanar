@@ -1,6 +1,6 @@
 # snapshot
 
-Stamp: 1.10.0
+Stamp: 1.11.0
 
 Backup and restore of Fanar itself: the whole data folder in one file, encrypted with a passphrase.
 
@@ -16,8 +16,9 @@ Backup and restore of Fanar itself: the whole data folder in one file, encrypted
 
 ## The rules (keep them)
 
+- In server mode a restore needs `HasAdmin`: a local admin that is not turned off (not one from the directory).
 - Keys sealed with DPAPI are opened into the file (`Opened` lists file and JSON path) and sealed again by `Stage`. A key that won't open stays sealed and is counted in `Unsealed`.
-- `Open` changes nothing on disk. It refuses a wrong passphrase or changed byte (GCM), names outside the data folder, files over 256 MB in all, a map that fails `Config.Clean`, and broken JSON.
+- `Open` changes nothing on disk. It refuses a wrong passphrase or changed byte (GCM, `ErrWrongPassphrase`, which the server counts like a wrong password), names outside the data folder, files over 256 MB in all, a map that fails `Config.Clean`, and broken JSON.
 - `Stage` writes to `restore-pending/` and writes `.ready` last; `Apply` applies only a stage with `.ready`, moves the current data to `before-restore-<time>/` first, and keeps the running audit log and `fanar.log`.
 - `server` refuses, in server mode, a backup with no admin account, and audits every export and restore.
 

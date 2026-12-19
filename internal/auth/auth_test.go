@@ -58,10 +58,10 @@ func TestHash(t *testing.T) {
 
 func TestLoginAndSession(t *testing.T) {
 	a, c := newAuth(t)
-	if _, _, err := a.Login("ahmed", "wrong password!!", "", "192.0.2.1"); err != ErrBadLogin {
+	if _, _, err := a.Login("ahmed", "wrong password!!", "", "192.0.2.1"); !errors.Is(err, ErrBadLogin) {
 		t.Errorf("wrong password: %v", err)
 	}
-	if _, _, err := a.Login("nobody", pw, "", "192.0.2.1"); err != ErrBadLogin {
+	if _, _, err := a.Login("nobody", pw, "", "192.0.2.1"); !errors.Is(err, ErrBadLogin) {
 		t.Errorf("unknown name: %v", err)
 	}
 	tok, s, err := a.Login("AHMED", pw, "", "192.0.2.1")
@@ -106,7 +106,7 @@ func TestLockout(t *testing.T) {
 	if !a.Locked("ahmed") {
 		t.Fatal("not locked after 5 wrong tries")
 	}
-	if _, _, err := a.Login("ahmed", pw, "", "192.0.2.9"); err != ErrBadLogin {
+	if _, _, err := a.Login("ahmed", pw, "", "192.0.2.9"); !errors.Is(err, ErrBadLogin) {
 		t.Errorf("locked account signed in: %v", err)
 	}
 	c.t = c.t.Add(LockFor + time.Second)
@@ -173,7 +173,7 @@ func TestTwoStep(t *testing.T) {
 	if _, _, err := a.Login("ahmed", pw, "", "192.0.2.1"); err != ErrNeedCode {
 		t.Errorf("no code: %v", err)
 	}
-	if _, _, err := a.Login("ahmed", pw, code, "192.0.2.1"); err != ErrBadLogin {
+	if _, _, err := a.Login("ahmed", pw, code, "192.0.2.1"); !errors.Is(err, ErrBadLogin) {
 		t.Errorf("the code used to confirm worked again: %v", err)
 	}
 	c.t = c.t.Add(30 * time.Second)
@@ -181,7 +181,7 @@ func TestTwoStep(t *testing.T) {
 	if _, _, err := a.Login("ahmed", pw, code, "192.0.2.1"); err != nil {
 		t.Errorf("right code: %v", err)
 	}
-	if _, _, err := a.Login("ahmed", pw, code, "192.0.2.1"); err != ErrBadLogin {
+	if _, _, err := a.Login("ahmed", pw, code, "192.0.2.1"); !errors.Is(err, ErrBadLogin) {
 		t.Errorf("same code twice: %v", err)
 	}
 	// An admin resets it for a lost phone.

@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
@@ -24,6 +26,10 @@ func (s *Server) snapshotRoutes(mux *http.ServeMux) {
 		}
 		return "you"
 	}
+	uid := func(r *http.Request) string {
+		me, _ := meOf(r)
+		return me.ID
+	}
 	mux.HandleFunc("POST /api/snapshot/export", func(w http.ResponseWriter, r *http.Request) {
 		var q struct {
 			Passphrase string `json:"passphrase"`
@@ -38,11 +44,11 @@ func (s *Server) snapshotRoutes(mux *http.ServeMux) {
 		var b bytes.Buffer
 		man, err := snapshot.Export(s.dir, q.Passphrase, core.Version, &b)
 		if err != nil {
-			s.audit.Add(audit.Entry{User: who(r), IP: clientIP(r).String(), Action: "fanar-export", Detail: err.Error()})
+			s.audit.Add(audit.Entry{User: who(r), IP: clientIP(r).String(), UID: uid(r), Action: "fanar-export", Detail: err.Error()})
 			fail(w, 400, err.Error())
 			return
 		}
-		s.audit.Add(audit.Entry{User: who(r), IP: clientIP(r).String(), Action: "fanar-export", OK: true,
+		s.audit.Add(audit.Entry{User: who(r), IP: clientIP(r).String(), UID: uid(r), Action: "fanar-export", OK: true,
 			Detail: strconv.Itoa(man.Files) + " files, " + strconv.FormatInt(man.Bytes>>10, 10) + " KB"})
 		w.Header().Set("Content-Type", "application/octet-stream")
 		w.Header().Set("Content-Disposition", `attachment; filename="fanar-backup-`+time.Now().Format("2006-01-02-1504")+`.fanarbak"`)
@@ -66,13 +72,28 @@ func (s *Server) snapshotRoutes(mux *http.ServeMux) {
 			return
 		}
 		deny := func(msg string) {
-			s.audit.Add(audit.Entry{User: who(r), IP: clientIP(r).String(), Action: "fanar-restore", Detail: msg})
+			s.audit.Add(audit.Entry{User: who(r), UID: uid(r), IP: clientIP(r).String(), Action: "fanar-restore", Detail: msg})
 			fail(w, 400, msg)
+		}
+		// Wrong passphrases count like wrong passwords, per admin.
+		guard := "restore:" + uid(r)
+		if s.auth != nil {
+			if err := s.auth.Guard(guard); err != nil {
+				deny(err.Error())
+				return
+			}
 		}
 		bk, err := snapshot.Open(raw, q.Passphrase)
 		if err != nil {
+			if errors.Is(err, snapshot.ErrWrongPassphrase) && s.auth != nil && s.auth.GuardFail(guard) {
+				p, _ := s.auth.LockPolicy(nil)
+				s.audit.Add(audit.Entry{User: who(r), UID: uid(r), IP: clientIP(r).String(), Action: "locked", Detail: fmt.Sprintf("restore refused for %d minutes after %d wrong passphrases", p.LockMinutes, p.MaxFails)})
+			}
 			deny(err.Error())
 			return
+		}
+		if s.auth != nil {
+			s.auth.GuardOK(guard)
 		}
 		// In server mode a backup without accounts would leave nobody able
 		// to sign in, so it is refused.
@@ -85,7 +106,7 @@ func (s *Server) snapshotRoutes(mux *http.ServeMux) {
 			return
 		}
 		m := bk.Manifest
-		s.audit.Add(audit.Entry{User: who(r), IP: clientIP(r).String(), Action: "fanar-restore", OK: true,
+		s.audit.Add(audit.Entry{User: who(r), UID: uid(r), IP: clientIP(r).String(), Action: "fanar-restore", OK: true,
 			Detail: "backup of " + time.Unix(m.Made, 0).Format("2006-01-02 15:04") + " from " + core.Cut(m.Host, 40) + ", Fanar " + core.Cut(m.App, 20) + ", " + strconv.Itoa(m.Files) + " files; applied at the next start"})
 		send(w, map[string]any{"made": m.Made, "app": m.App, "host": m.Host, "files": m.Files, "unsealed": m.Unsealed, "restart": s.restart != nil})
 		if s.restart != nil {
