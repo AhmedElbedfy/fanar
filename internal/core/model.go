@@ -35,6 +35,52 @@ type Settings struct {
 	WanPings int `json:"wanPings"`
 	// Certificates, licenses and dates warn this many days ahead.
 	WarnDays int `json:"warnDays"`
+
+	// Quiet hours hold Telegram, Discord and email alerts from QuietFrom to
+	// QuietTo ("22:00", "07:00") and send one summary when they end. An
+	// outage of QuietBreak devices or more at once still goes out; 0 = none.
+	QuietOn    bool   `json:"quietOn"`
+	QuietFrom  string `json:"quietFrom"`
+	QuietTo    string `json:"quietTo"`
+	QuietBreak int    `json:"quietBreak"`
+	// A device down this many minutes that nobody acknowledged is sent
+	// again as an escalation. 0 = off.
+	EscalateMin int `json:"escalateMin"`
+	// Devices in the same area go down together as one line: "Branch 7: 6
+	// devices are down".
+	GroupAreas bool `json:"groupAreas"`
+
+	// The weekly uptime report goes out on ReportDay (0 Sunday to 6
+	// Saturday) at ReportHour, to every alert service that is on.
+	ReportOn   bool `json:"reportOn"`
+	ReportDay  int  `json:"reportDay"`
+	ReportHour int  `json:"reportHour"`
+}
+
+// Quiet reports whether t is inside the quiet hours.
+func (s Settings) Quiet(t time.Time) bool {
+	if !s.QuietOn {
+		return false
+	}
+	from, ok1 := minutes(s.QuietFrom)
+	to, ok2 := minutes(s.QuietTo)
+	if !ok1 || !ok2 || from == to {
+		return false
+	}
+	m := t.Hour()*60 + t.Minute()
+	if from < to {
+		return m >= from && m < to
+	}
+	return m >= from || m < to // over midnight
+}
+
+// minutes reads "HH:MM" as minutes after midnight.
+func minutes(s string) (int, bool) {
+	t, err := time.Parse("15:04", s)
+	if err != nil {
+		return 0, false
+	}
+	return t.Hour()*60 + t.Minute(), true
 }
 
 type Map struct {
@@ -138,10 +184,11 @@ type Zone struct {
 
 func DefaultConfig() *Config {
 	return &Config{
-		Rev:      1,
-		Settings: Settings{Interval: 30, Timeout: 1500, Fails: 3, SlowMs: 200, Sound: true, Popups: true, SnmpEvery: 60, WanEvery: 60, WanPings: 5, WarnDays: 30},
-		Maps:     []Map{{ID: "main", Name: "Network"}},
-		Devices:  []Device{}, Links: []Link{}, Zones: []Zone{},
+		Rev: 1,
+		Settings: Settings{Interval: 30, Timeout: 1500, Fails: 3, SlowMs: 200, Sound: true, Popups: true, SnmpEvery: 60, WanEvery: 60, WanPings: 5, WarnDays: 30,
+			QuietFrom: "22:00", QuietTo: "07:00", GroupAreas: true, ReportHour: 8},
+		Maps:    []Map{{ID: "main", Name: "Network"}},
+		Devices: []Device{}, Links: []Link{}, Zones: []Zone{},
 	}
 }
 
@@ -158,6 +205,19 @@ func (c *Config) Clean() error {
 	s.WanEvery = clampInt(s.WanEvery, 30, 600, 60)
 	s.WanPings = clampInt(s.WanPings, 3, 20, 5)
 	s.WarnDays = clampInt(s.WarnDays, 1, 180, 30)
+	if _, ok := minutes(s.QuietFrom); !ok {
+		s.QuietFrom = "22:00"
+	}
+	if _, ok := minutes(s.QuietTo); !ok {
+		s.QuietTo = "07:00"
+	}
+	s.QuietBreak = max(0, min(s.QuietBreak, 1000))
+	s.EscalateMin = max(0, min(s.EscalateMin, 1440))
+	s.ReportDay = max(0, min(s.ReportDay, 6))
+	s.ReportHour = max(0, min(s.ReportHour, 23))
+	if s.EscalateMin > 0 && s.EscalateMin < 5 {
+		s.EscalateMin = 5
+	}
 
 	now := time.Now()
 	if len(c.Maps) == 0 {
@@ -346,7 +406,7 @@ func IsPrivate(addr string) bool {
 
 type Event struct {
 	T      int64  `json:"t"`    // unix seconds
-	Kind   string `json:"kind"` // dev, blind, sight, start, stop, sleep, flap, steady, maint, stilldown, wan, expiry
+	Kind   string `json:"kind"` // dev, blind, sight, start, stop, sleep, flap, steady, maint, stilldown, wan, expiry, ack, escalate
 	Dev    string `json:"dev,omitempty"`
 	Name   string `json:"name,omitempty"`
 	From   string `json:"from,omitempty"`
@@ -357,4 +417,21 @@ type Event struct {
 	Until  int64  `json:"until,omitempty"`
 	Maint  bool   `json:"maint,omitempty"` // happened during maintenance, so no alert
 	What   string `json:"what,omitempty"`  // wan: the link's name; expiry: what runs out
+	By     string `json:"by,omitempty"`    // ack: who acknowledged it
+}
+
+// AreaOf returns the label of the smallest area (zone) that holds the device
+// on any map, or "".
+func (c *Config) AreaOf(d Device) string {
+	best, size := "", 0.0
+	for _, z := range c.Zones {
+		p, ok := d.Pos[z.Map]
+		if !ok || z.Label == "" || p[0] < z.X || p[0] > z.X+z.W || p[1] < z.Y || p[1] > z.Y+z.H {
+			continue
+		}
+		if a := z.W * z.H; best == "" || a < size {
+			best, size = z.Label, a
+		}
+	}
+	return best
 }

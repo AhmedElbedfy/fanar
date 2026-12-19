@@ -17,8 +17,10 @@ import (
 	"fanar/internal/checks"
 	"fanar/internal/core"
 	"fanar/internal/expiry"
+	"fanar/internal/forward"
 	"fanar/internal/isp"
 	"fanar/internal/monitor"
+	"fanar/internal/report"
 	"fanar/internal/server"
 	"fanar/internal/service"
 	"fanar/internal/snmp"
@@ -70,6 +72,9 @@ type parts struct {
 	p     *snmp.Poller
 	wan   *isp.Checker
 	exp   *expiry.Watch
+	fwd   *forward.Forwarder
+	rep   *report.Weekly
+	src   report.Source
 	stop  chan struct{}
 	once  sync.Once
 }
@@ -86,6 +91,9 @@ func start(st *core.Store, dir string) (*parts, string) {
 	f.n = alerts.NewNotifier(st.Path("alerts.json"))
 	f.e = monitor.NewEngine(st)
 	f.e.OnRemote(f.n.Alert)
+	f.e.OnEscalate(f.n.Escalate)
+	f.fwd = forward.New(st.Path("forward.json"))
+	f.e.OnEvent(f.fwd.Event)
 	f.e.Restore(st.LoadEvents(5000))
 	f.e.SetConfig(cfg, time.Now())
 	f.e.LoadHistory()
@@ -98,11 +106,15 @@ func start(st *core.Store, dir string) (*parts, string) {
 	f.exp = expiry.New(st.Path("expiry.json"))
 	f.exp.Report, f.exp.Licenses = f.e.Report, f.p.Licenses
 	f.exp.Sync(cfg)
+	f.src = report.Source{Config: f.e.Config, Totals: f.e.Totals, Events: f.e.Events, ISP: f.wan.Uptime}
+	f.rep = report.NewWeekly(st.Path("report.json"), f.src, f.n.Report)
 	go f.e.Loop(f.stop)
 	go f.n.Run(f.stop)
 	go f.p.Loop(f.stop)
 	go f.wan.Loop(f.stop)
 	go f.exp.Loop(f.stop)
+	go f.fwd.Run(f.stop)
+	go f.rep.Loop(f.stop)
 	return f, ""
 }
 
@@ -136,7 +148,7 @@ func runPC(port int, data string, hidden bool) {
 		tray.Fatal(msg)
 	}
 	url := "http://" + host + "/"
-	s := server.NewServer(server.Options{Engine: f.e, Host: host, Dir: dir, Quit: tray.Quit, Alerts: f.n, SNMP: f.p, ISP: f.wan, Expiry: f.exp})
+	s := server.NewServer(server.Options{Engine: f.e, Host: host, Dir: dir, Quit: tray.Quit, Alerts: f.n, SNMP: f.p, ISP: f.wan, Expiry: f.exp, Forward: f.fwd, Report: f.src, Weekly: f.rep})
 	srv := &http.Server{Handler: s.Handler(), ReadHeaderTimeout: 5 * time.Second}
 	go srv.Serve(ln)
 	if !hidden {

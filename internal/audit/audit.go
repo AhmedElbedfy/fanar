@@ -32,6 +32,18 @@ type Log struct {
 	syslog net.Conn
 	host   string
 	recent []Entry
+	tap    func(Entry)
+}
+
+// Tap sets a function that gets every new entry, such as the Wazuh link.
+// It must not block.
+func (l *Log) Tap(fn func(Entry)) {
+	if l == nil {
+		return
+	}
+	l.mu.Lock()
+	l.tap = fn
+	l.mu.Unlock()
 }
 
 // keep is how many entries the window can show.
@@ -81,6 +93,9 @@ func (l *Log) Add(e Entry) {
 	}
 	if l.syslog != nil {
 		l.syslog.Write([]byte(rfc5424(e, l.host)))
+	}
+	if l.tap != nil {
+		l.tap(e)
 	}
 }
 

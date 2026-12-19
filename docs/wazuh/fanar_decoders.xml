@@ -1,0 +1,17 @@
+<!--
+  Fanar decoders for Wazuh. Copy to /var/ossec/etc/decoders/fanar_decoders.xml
+  on the Wazuh manager, then restart it: systemctl restart wazuh-manager
+
+  Fanar sends one syslog line per event:
+    <132>Dec 19 09:14:02 fanar-host fanar: {"fanar":"event","kind":"dev",...}
+  The JSON decoder turns every key into a field: fanar, kind, level, device,
+  device_id, from, to, reason, what, by, seconds, action, user, srcip, ok, detail.
+-->
+<decoder name="fanar">
+  <program_name>^fanar$</program_name>
+</decoder>
+
+<decoder name="fanar-json">
+  <parent>fanar</parent>
+  <plugin_decoder>JSON_Decoder</plugin_decoder>
+</decoder>

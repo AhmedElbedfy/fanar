@@ -74,6 +74,10 @@ type Run struct {
 	maint      bool  // in planned maintenance: checked, but no alerts
 	maintUntil int64 // when it ends, 0 = when someone turns it off
 
+	ackBy     string // who acknowledged this outage ("you" in PC mode)
+	ackAt     int64
+	escalated bool // the escalation for this outage was sent
+
 	raw     []Sample
 	buckets []Bucket
 	days    []Day
@@ -101,9 +105,16 @@ type Engine struct {
 	cfgDirty bool
 	subs     map[chan []byte]bool
 
-	onAlert  func(title, text string, bad bool) // Windows notification
-	onRemote func(title, text string, bad bool) // Telegram and Discord
-	onTally  func(Tally)
+	onAlert    func(title, text string, bad bool) // Windows notification
+	onRemote   func(title, text string, bad bool) // Telegram, Discord and email
+	onEscalate func(title, text string)           // nobody acknowledged an outage
+	onTally    func(Tally)
+	onEvent    func(core.Event) // every event, for the Wazuh link; must not block
+
+	area     map[string]string // device id -> the area it is in, for grouping
+	quiet    bool              // inside quiet hours at the last flush
+	quietEnd time.Time         // when the last quiet hours ended
+	held     []string          // alerts held during quiet hours
 
 	maintOn   map[string]bool // maintenance switches seen on: "m:"+map, "d:"+device
 	maintSeen bool
@@ -128,6 +139,12 @@ func NewEngine(s *core.Store) *Engine {
 // SetConfig swaps in a new drawing and keeps the state of devices that stay.
 func (e *Engine) SetConfig(c *core.Config, now time.Time) {
 	e.cfg = c
+	e.area = map[string]string{}
+	for _, d := range c.Devices {
+		if a := c.AreaOf(d); a != "" {
+			e.area[d.ID] = a
+		}
+	}
 	e.ups, e.downs = map[string][]string{}, map[string][]string{}
 	for _, l := range c.Links {
 		if l.Dep {
@@ -590,6 +607,9 @@ func (e *Engine) set(r *Run, to, reason string, at, now time.Time) {
 		at = now
 	}
 	r.status, r.since = to, at
+	if to != stDown {
+		r.ackBy, r.ackAt, r.escalated = "", 0, false
+	}
 
 	// Right after a start or an un-pause: say nothing about what is fine.
 	if from == stUnknown && (to == stUp || to == stPaused) || to == stUnknown {
@@ -657,6 +677,9 @@ func (e *Engine) log(ev core.Event) {
 		e.events = append([]core.Event(nil), e.events[1000:]...)
 	}
 	e.newEvs = append(e.newEvs, ev)
+	if e.onEvent != nil {
+		e.onEvent(ev)
+	}
 	if e.store != nil {
 		e.store.AppendEvent(ev)
 	}
@@ -780,6 +803,9 @@ type Live struct {
 	Flap   bool          `json:"flap,omitempty"`  // keeps going down and up; alerts on hold
 	Maint  bool          `json:"maint,omitempty"` // planned maintenance: no alerts
 	Until  int64         `json:"until,omitempty"` // when maintenance ends, 0 = when turned off
+	Ack    string        `json:"ack,omitempty"`   // who acknowledged this outage
+	AckAt  int64         `json:"ackAt,omitempty"`
+	Esc    bool          `json:"esc,omitempty"` // escalated: nobody acknowledged in time
 	Parts  []checks.Part `json:"parts,omitempty"`
 }
 
@@ -791,6 +817,7 @@ func (r *Run) live() Live {
 	l.Sus = r.fails > 0 && r.status != stDown && r.status != stUnreach
 	l.Flap = r.flapping
 	l.Maint = r.maint
+	l.Ack, l.AckAt, l.Esc = r.ackBy, r.ackAt, r.escalated
 	if r.maint {
 		l.Until = r.maintUntil
 	}
@@ -846,26 +873,136 @@ func (e *Engine) flush(now time.Time) {
 		}
 	}
 
+	st := e.cfg.Settings
+	wasQuiet := e.quiet
+	e.quiet = st.Quiet(now)
+	if wasQuiet && !e.quiet {
+		e.quietEnd = now
+		e.sendHeld()
+	}
+
 	// Group alerts that arrive together into one popup and one message.
 	if len(e.alerts) == 0 {
 		e.alertAt = time.Time{}
 	} else if e.alertAt.IsZero() {
 		e.alertAt = now.Add(4 * time.Second)
 	} else if now.After(e.alertAt) {
-		if title, text, bad := alertText(e.alerts); title != "" {
-			if e.onAlert != nil && e.cfg.Settings.Popups {
+		var area map[string]string
+		if st.GroupAreas {
+			area = e.area
+		}
+		if title, text, bad := alertText(e.alerts, area); title != "" {
+			if e.onAlert != nil && st.Popups {
 				go e.onAlert(title, text, bad)
 			}
 			if e.onRemote != nil {
-				e.onRemote(title, text, bad) // queues, never blocks
+				if e.quiet && (st.QuietBreak == 0 || downs(e.alerts) < st.QuietBreak) {
+					e.hold(now, title, text)
+				} else {
+					e.onRemote(title, text, bad) // queues, never blocks
+				}
 			}
 		}
 		e.alerts, e.alertAt = nil, time.Time{}
 	}
+	e.escalate(now)
 }
 
-func alertText(evs []core.Event) (title, text string, bad bool) {
+// downs counts the devices an alert batch says went down.
+func downs(evs []core.Event) int {
+	n := 0
+	for _, v := range evs {
+		if v.Kind == "stilldown" || (v.Kind == "dev" || v.Kind == "steady") && v.To == stDown {
+			n++
+		}
+	}
+	return n
+}
+
+// hold keeps an alert for the summary at the end of quiet hours.
+func (e *Engine) hold(now time.Time, title, text string) {
+	line := now.Format("15:04") + " " + title
+	if first, _, _ := strings.Cut(text, "\n"); first != "" {
+		line += ": " + first
+	}
+	if len(e.held) < 30 {
+		e.held = append(e.held, line)
+	} else if len(e.held) == 30 {
+		e.held = append(e.held, "and more")
+	}
+}
+
+// sendHeld sends one summary of what happened during quiet hours.
+func (e *Engine) sendHeld() {
+	if len(e.held) == 0 || e.onRemote == nil {
+		e.held = nil
+		return
+	}
+	t := e.count()
+	now := "Now everything is up."
+	if t.Down > 0 {
+		var names []string
+		for _, r := range e.devs {
+			if r.status == stDown {
+				names = append(names, r.d.Name)
+			}
+		}
+		sort.Strings(names)
+		if len(names) > 8 {
+			names = append(names[:8], "and "+core.Itoa(len(names)-8)+" more")
+		}
+		now = "Still down now: " + strings.Join(names, ", ")
+	}
+	n := len(e.held)
+	if e.held[n-1] == "and more" {
+		n--
+	}
+	e.onRemote(pick(n == 1, "1 alert during quiet hours", core.Itoa(n)+" alerts during quiet hours"), strings.Join(e.held, "\n")+"\n"+now, t.Down > 0)
+	e.held = nil
+}
+
+// escalate sends once for each device that has been down longer than the
+// setting, with nobody acknowledging it. Quiet hours, maintenance, flapping
+// and a PC that sees nothing hold it back; after quiet hours the time starts
+// again from their end.
+func (e *Engine) escalate(now time.Time) {
+	m := e.cfg.Settings.EscalateMin
+	if m <= 0 || e.onEscalate == nil || e.quiet || e.blind {
+		return
+	}
+	var names []string
+	var ids []string
+	for id, r := range e.devs {
+		if r.status != stDown || r.maint || r.flapping || r.ackBy != "" || r.escalated {
+			continue
+		}
+		start := r.since
+		if e.quietEnd.After(start) {
+			start = e.quietEnd
+		}
+		if now.Sub(start) >= time.Duration(m)*time.Minute {
+			r.escalated = true
+			e.dirty[id] = true
+			ids = append(ids, id)
+		}
+	}
+	if len(ids) == 0 {
+		return
+	}
+	sort.Slice(ids, func(i, j int) bool { return e.devs[ids[i]].since.Before(e.devs[ids[j]].since) })
+	for _, id := range ids {
+		r := e.devs[id]
+		names = append(names, r.d.Name+" (down "+core.Span(int64(now.Sub(r.since).Seconds()))+")")
+		e.log(core.Event{T: now.Unix(), Kind: "escalate", Dev: id, Name: r.d.Name, Dur: int64(now.Sub(r.since).Seconds())})
+	}
+	title := pick(len(names) == 1, "Still down, nobody acknowledged: "+e.devs[ids[0]].d.Name, core.Itoa(len(names))+" devices still down, nobody acknowledged")
+	text := strings.Join(names, "\n") + "\nAcknowledge it in Fanar to stop this message."
+	e.onEscalate(title, text) // queues, never blocks
+}
+
+func alertText(evs []core.Event, area map[string]string) (title, text string, bad bool) {
 	var down, up, flap, wanBad, wanOK, due []string
+	var downIDs []string
 	after := false // a device is still down when its maintenance ended
 	for _, v := range evs {
 		switch {
@@ -882,14 +1019,14 @@ func alertText(evs []core.Event) (title, text string, bad bool) {
 		case v.Kind == "flap":
 			flap = append(flap, v.Name)
 		case v.Kind == "steady" && v.To == stDown:
-			down = append(down, v.Name)
+			down, downIDs = append(down, v.Name), append(downIDs, v.Dev)
 		case v.Kind == "stilldown":
-			down = append(down, v.Name)
+			down, downIDs = append(down, v.Name), append(downIDs, v.Dev)
 			after = true
 		case v.Kind == "steady":
 			up = append(up, v.Name+" (steady again)")
 		case v.To == stDown:
-			down = append(down, v.Name)
+			down, downIDs = append(down, v.Name), append(downIDs, v.Dev)
 		default:
 			up = append(up, v.Name+" (was down "+core.Span(v.Dur)+")")
 		}
@@ -906,9 +1043,14 @@ func alertText(evs []core.Event) (title, text string, bad bool) {
 		}
 		return strings.Join(a, "\n")
 	}
+	groups, one := byArea(down, downIDs, area)
 	switch {
 	case len(down) == 1:
 		title, text = down[0]+" is down", ""
+	case one != "":
+		title, text = one+": "+core.Itoa(len(down))+" devices are down", list(down)
+	case len(down) > 1 && len(groups) < len(down):
+		title, text = core.Itoa(len(down))+" devices are down", list(groups)
 	case len(down) > 1:
 		title, text = core.Itoa(len(down))+" devices are down", list(down)
 	}
@@ -958,6 +1100,42 @@ func alertText(evs []core.Event) (title, text string, bad bool) {
 		}
 	}
 	return title, text, len(down) > 0 || len(flap) > 0 || len(wanBad) > 0 || len(due) > 0
+}
+
+// byArea folds devices of one area into one line, "Branch 7 (6 devices)".
+// one is the area's name when every device is in the same area.
+func byArea(names, ids []string, area map[string]string) (lines []string, one string) {
+	if area == nil || len(names) < 2 {
+		return names, ""
+	}
+	count, order := map[string]int{}, []string{}
+	for _, id := range ids {
+		a := area[id]
+		if a != "" && count[a] == 0 {
+			order = append(order, a)
+		}
+		count[a]++
+	}
+	if len(order) == 1 && count[""] == 0 {
+		return names, order[0]
+	}
+	for _, a := range order {
+		if count[a] == 1 {
+			for i, id := range ids {
+				if area[id] == a {
+					lines = append(lines, names[i])
+				}
+			}
+		} else {
+			lines = append(lines, a+" ("+core.Itoa(count[a])+" devices)")
+		}
+	}
+	for i, id := range ids {
+		if area[id] == "" {
+			lines = append(lines, names[i])
+		}
+	}
+	return lines, ""
 }
 
 func (e *Engine) count() Tally {

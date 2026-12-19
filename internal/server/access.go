@@ -53,7 +53,10 @@ var routes = map[string]string{
 	"GET /api/isp/points":       anyone,
 	"POST /api/isp/check":       anyone, // like Check now: runs a round sooner
 	"GET /api/expiry":           anyone,
-	"POST /api/expiry/check":    anyone, // reads the certificates again
+	"POST /api/expiry/check":    anyone,   // reads the certificates again
+	"POST /api/ack":             operator, // "I have seen this outage": stops its escalation
+	"GET /api/report":           anyone,
+	"GET /api/report.pdf":       anyone,
 }
 
 // These still work for an account that must first change its password or
@@ -128,6 +131,9 @@ func (s *Server) authz(next http.Handler) http.Handler {
 				msg := "Only an admin can change this."
 				if need == operator {
 					msg = "Only an operator or an admin can change the map."
+				}
+				if key == "POST /api/ack" {
+					msg = "Only an operator or an admin can acknowledge an outage."
 				}
 				fail(w, 403, msg)
 				return

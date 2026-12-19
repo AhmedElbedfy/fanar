@@ -2,6 +2,19 @@
 
 One entry per version. Newest first.
 
+## 1.7.0 (2026-12-19)
+
+Smarter alerts, email, a Wazuh link and an uptime report.
+
+- **Quiet hours:** Telegram, Discord and email alerts wait between two times you set, and one summary goes out when they end. A big outage (as many devices at once as you choose) still goes out. The window and the Windows notification show everything as before.
+- **Acknowledge and escalation:** a down device has an Acknowledge button on the Alerts page and in its panel, with Acknowledge all. Everyone sees who took it. An outage nobody acknowledged alerts once more, marked as escalated, after the minutes you set. In server mode operators and admins can acknowledge; it goes to the audit log.
+- **One alert for an area:** when most of an area on the map goes down together, one line such as "Branch 7: 3 devices are down" instead of one per device. On by default.
+- **Email:** alerts, escalations and the weekly report by SMTP, with STARTTLS or TLS. For Microsoft 365: a relay connector with no password, or sign-in as a Microsoft 365 app (OAuth, client secret). A password works too, but Microsoft turns SMTP basic auth off by default from the end of December 2026. The password or secret is sealed like the other keys and never sent without TLS.
+- **Uptime report:** on the Alerts page for yesterday, 7 or 30 days, with a PDF to download. Optionally every week on the day and hour you pick, to every alert service that is on: text to Telegram and Discord, PDF to email and Telegram.
+- **Wazuh and syslog:** events and, in server mode, the audit log go out as JSON syslog lines over UDP or TCP. `docs/wazuh` has a decoder and rules.
+- New files in the data folder: `forward.json` and `report.json`. `alerts.json` can now hold email settings.
+- No new libraries. The PDF is written by Fanar itself.
+
 ## 1.6.0 (2026-12-19)
 
 Monitoring: switch ports, ISP links and renewals.

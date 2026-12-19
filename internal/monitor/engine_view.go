@@ -24,6 +24,76 @@ func (e *Engine) OnRemote(fn func(title, text string, bad bool)) {
 	e.mu.Unlock()
 }
 
+// OnEscalate sets where escalations go: an outage nobody acknowledged in
+// time. Call it before Loop starts.
+func (e *Engine) OnEscalate(fn func(title, text string)) {
+	e.mu.Lock()
+	e.onEscalate = fn
+	e.mu.Unlock()
+}
+
+// OnEvent sets a function that gets every event as it is logged, such as
+// the Wazuh link. It must not block.
+func (e *Engine) OnEvent(fn func(core.Event)) {
+	e.mu.Lock()
+	e.onEvent = fn
+	e.mu.Unlock()
+}
+
+// Config returns a copy of the map in use now. Its slices are shared, so
+// treat it as read-only.
+func (e *Engine) Config() core.Config {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return *e.cfg
+}
+
+// Totals counts checks for each device between two local midnights, from
+// the daily totals: [checks, checks while down, checks missed].
+// Maintenance time is not in them.
+func (e *Engine) Totals(from, to int64) map[string][3]uint64 {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	out := map[string][3]uint64{}
+	for id, r := range e.devs {
+		var t [3]uint64
+		for _, d := range r.days {
+			if int64(d.T) >= from && int64(d.T) < to {
+				t[0] += uint64(d.N)
+				t[1] += uint64(d.Down)
+				t[2] += uint64(d.Lost)
+			}
+		}
+		if t[0] > 0 {
+			out[id] = t
+		}
+	}
+	return out
+}
+
+// Ack records that someone has seen these outages, so they are not
+// escalated. Only devices that are down now count. It returns how many.
+func (e *Engine) Ack(ids []string, by string) int {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if by == "" {
+		by = "you"
+	}
+	now := time.Now()
+	n := 0
+	for _, id := range ids {
+		r := e.devs[id]
+		if r == nil || r.status != stDown || r.ackBy != "" {
+			continue
+		}
+		r.ackBy, r.ackAt = core.Cut(by, 80), now.Unix()
+		e.dirty[id] = true
+		e.log(core.Event{T: now.Unix(), Kind: "ack", Dev: id, Name: r.d.Name, By: r.ackBy})
+		n++
+	}
+	return n
+}
+
 // Watch sets the tray's callbacks and returns the counts as they are now.
 func (e *Engine) Watch(onTally func(Tally), onAlert func(title, text string, bad bool)) Tally {
 	e.mu.Lock()

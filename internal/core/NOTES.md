@@ -1,6 +1,6 @@
 # core
 
-Stamp: 1.6.0
+Stamp: 1.7.0
 
 The shared base. Every other folder may import it; it imports none of them.
 
@@ -27,6 +27,8 @@ The shared base. Every other folder may import it; it imports none of them.
 
 ## Gotchas
 
+- Quiet hours (`Settings.Quiet`), escalation minutes and the weekly report time are clamped in `Clean`; a bad time falls back to 22:00 and 07:00.
+- `Config.AreaOf(dev)` gives the smallest area (zone) a device sits in, for grouped alerts and reports.
 - An ISP link with no address yet is dropped by `Clean`, not refused, because the window saves while you type.
 
 - `Clean` runs on every save from the window and on every load. It is the server-side validation, so keep it strict.

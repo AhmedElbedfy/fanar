@@ -2,7 +2,7 @@
 
 A small network monitor for one PC. Draw the network, see what is up and what is down.
 
-Version 1.6.0. What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
+Version 1.7.0. What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
 
 ![The map with the main firewall down, using made-up test data](docs/preview.png)
 
@@ -243,6 +243,63 @@ Fanar can send the same alerts as the Windows notification to Telegram, Discord,
 - Messages hold only the alert text and the time, sent over HTTPS. `@everyone` and `@here` in a device name never ping anyone in Discord.
 - **Remove** deletes the key from this PC. To stop a key working everywhere, also delete the bot in @BotFather or the webhook in Discord.
 
+## Quiet hours, escalation and areas
+
+Open **Settings**, then **Quiet hours and escalation**. Only admins change these in server mode.
+
+- **Quiet hours** hold Telegram, Discord and email alerts between two times, by the clock of the PC or server that runs Fanar, for example 22:00 to 07:00. When they end, one message lists what happened and what is still down. The window, the sound and the Windows notification still show everything at once. **Send anyway when this many go down at once** lets a big outage through: with 5, five devices going down together still alerts at 3 a.m. 0 holds everything.
+- **Acknowledge.** A down device has an **Acknowledge** button on the Alerts page and in its panel; **Acknowledge all** does every down device at once. It shows everyone who took it ("Acknowledged by Mona"), goes to the log and the audit log, and stops the escalation for that outage. In server mode only operators and admins can press it. It changes nothing on the device.
+- **Escalate after (minutes)** sends one more alert, marked as escalated, when a device is still down after that many minutes and nobody acknowledged it. Email also goes to the escalation list. Time in quiet hours and in maintenance does not count, a device that keeps going down and up does not escalate, and each outage escalates once. 0 turns it off; the shortest is 5 minutes.
+- **One alert for a whole area.** Areas are the boxes you draw on the map. When most of an area goes down in the same few seconds, Telegram, Discord and email get one line, such as "Branch 7: 3 devices are down", instead of one line per device. A device in two areas counts in the smaller one. On by default.
+
+## Email alerts
+
+Fanar sends the same alerts by email over SMTP, to a list of addresses, with an extra list for escalations and one for the weekly report. Open **Settings**, then **Alerts**, then **Email**, fill it in, press **Save**, then **Send test email**.
+
+**Microsoft 365 (Office 365).** Pick one of three ways:
+
+1. **A relay connector (simplest, no password).** In the Exchange admin center, add an inbound connector from your organization's email server that accepts mail from the server's IP address. In Fanar: server `yourdomain-com.mail.protection.outlook.com` (your MX record), port 25, security STARTTLS, sign-in **No sign-in**, and a From address in your domain.
+2. **A Microsoft 365 app (OAuth).** In Entra ID, register an app, add the **Office 365 Exchange Online** application permission `SMTP.SendAsApp`, and grant admin consent. In Exchange Online PowerShell, register the app's service principal and give it **SendAs** on the From mailbox. In Fanar: server `smtp.office365.com`, port 587, STARTTLS, sign-in **Microsoft 365 app**, the tenant (id or `yourdomain.onmicrosoft.com`), the application (client) id and a client secret. Fanar asks Microsoft for a token, keeps it in memory only, and signs in with it.
+3. **A user name and password (basic auth).** Microsoft turns SMTP basic auth off by default in existing tenants at the end of December 2026 and will remove it later. Use it only for another mail server, or while your tenant still allows it.
+
+**How the password and secret are kept.** Like the Telegram token: in `data\alerts.json`, sealed with Windows DPAPI, never in the map, its backups or the window. A box left empty keeps the saved one. Fanar refuses to send a password or secret without TLS, checks the server's certificate, and uses TLS 1.2 or newer. Errors are shown without the password.
+
+## Weekly uptime report
+
+Open **Settings**, then **Weekly uptime report**, turn it on and pick the day and the hour. Fanar adds up the last 7 full days from its own history and sends it to every alert service that is on: the text to Telegram and Discord, and a PDF to email (the report list, or the alert list) and Telegram. It shows uptime overall and for each area, the devices that were down longest, and each ISP link. Time in maintenance does not count as down.
+
+Anyone can see the same report on the **Alerts** page with **Uptime report**, for yesterday, the last 7 days or the last 30, and download the PDF. An admin can press **Send it now**.
+
+## Wazuh and syslog
+
+Fanar can send each event (devices down and up, ISP links, renewals, maintenance, acknowledgements, escalations) and, in server mode, each audit log entry (sign-ins, failures, lockouts, changes) to a Wazuh manager or any syslog server, over UDP or TCP. Open **Settings**, then **Wazuh and syslog**. Only admins can change it.
+
+Each line is RFC 3164 syslog, facility local0, with JSON after `fanar:`:
+
+```
+<132>Dec 19 09:14:02 fanar-host fanar: {"fanar":"event","kind":"dev","device":"Branch 7 POS","to":"down","reason":"no answer","level":"alert",...}
+```
+
+On the Wazuh manager:
+
+1. In `/var/ossec/etc/ossec.conf`, add a listener that accepts the Fanar server's address:
+
+   ```xml
+   <remote>
+     <connection>syslog</connection>
+     <port>514</port>
+     <protocol>udp</protocol>
+     <allowed-ips>192.0.2.10</allowed-ips>
+   </remote>
+   ```
+
+2. Copy [`docs/wazuh/fanar_decoders.xml`](docs/wazuh/fanar_decoders.xml) to `/var/ossec/etc/decoders/` and [`docs/wazuh/fanar_rules.xml`](docs/wazuh/fanar_rules.xml) to `/var/ossec/etc/rules/`. The rules use ids 100800 to 100849; change them if yours use any of these.
+3. Restart the manager (`systemctl restart wazuh-manager`), then press **Send a test line** in Fanar, and check a line with `/var/ossec/bin/wazuh-logtest`.
+
+The `syslog` setting in `server.json` still works as before and sends the audit log as plain text lines; the Wazuh link here adds the events and uses JSON that the decoder reads. Use one or the other for the audit log, or you get each entry twice.
+
+Passwords, keys and codes are never in the lines. When 500 lines wait because the server cannot be reached, Fanar drops new ones until there is room, so a long outage of the syslog server never slows monitoring. The log in the window keeps everything.
+
 ## How the SNMP secrets are kept
 
 - A community string or an SNMPv3 password lets whoever has it read the same data from your devices. Treat them like passwords, and use read-only ones.
@@ -260,7 +317,9 @@ Everything is in the `data` folder beside `fanar.exe`:
 | File | Content |
 |---|---|
 | `fanar.json` | Maps, devices, settings |
-| `alerts.json` | Telegram bot token and Discord webhook, only if you add them |
+| `alerts.json` | Telegram bot token, Discord webhook and email settings with the password or client secret, sealed, only if you add them |
+| `forward.json` | Wazuh or syslog server, only if you add it |
+| `report.json` | When the last weekly report was sent |
 | `snmp.json` | SNMP profiles: communities and SNMPv3 users and passwords, only if you add them |
 | `snmp-history.bin` | SNMP graphs: every poll for 2 hours, 5-minute averages for 24 hours |
 | `isp-history.bin` | ISP links: every round for 24 hours, 15-minute totals for 31 days |
@@ -393,7 +452,9 @@ Each feature has its own folder with its own tests and a short `NOTES.md`. [AGEN
 | `internal/core` | Maps, devices, cables and validation; the data folder; the version |
 | `internal/checks` | Ping, TCP and web checks |
 | `internal/monitor` | Scheduling, and the rules for down, unreachable, off-network, flapping and maintenance; history |
-| `internal/alerts` | Telegram and Discord alerts, and keeping their keys out of the window |
+| `internal/alerts` | Telegram, Discord and email alerts, and keeping their keys out of the window |
+| `internal/forward` | Events and the audit log to Wazuh or any syslog server |
+| `internal/report` | The uptime report: totals, text, the PDF and the weekly schedule |
 | `internal/snmp` | SNMP profiles and their secrets, polling, traffic and the short history |
 | `internal/discovery` | Scan a subnet, and Draw the map for me: ping, then LLDP and CDP over SNMP |
 | `internal/isp` | ISP links: bursts of pings, loss, latency and jitter, states and their history |
@@ -405,7 +466,7 @@ Each feature has its own folder with its own tests and a short `NOTES.md`. [AGEN
 | `internal/service` | The Windows service: install, uninstall, run |
 | `internal/secrets` | Seals keys with Windows DPAPI |
 | `internal/tray` | Tray icon, menu and notifications on Windows |
-| `ui/` | The window: `app.js` (top bar, sections, settings), `map.js`, `panel.js` (device panel), `add.js` (add-device guide and How Fanar works), `snmp.js` (SNMP profiles, graphs, traffic on cables, Draw the map for me), `ports.js` (the ports like the front of a switch), `isp.js` (ISP links), `expiry.js` (renewals), `util.js` |
+| `ui/` | The window: `app.js` (top bar, sections, settings), `map.js`, `panel.js` (device panel), `add.js` (add-device guide and How Fanar works), `snmp.js` (SNMP profiles, graphs, traffic on cables, Draw the map for me), `ports.js` (the ports like the front of a switch), `isp.js` (ISP links), `expiry.js` (renewals), `alerts.js` (quiet hours, escalation, email, Wazuh, Acknowledge, the uptime report), `util.js` |
 | `tools/notescheck` | Checks that each folder's `NOTES.md` was stamped after its last code change |
 | `res/` | Icons and Windows version info. `rsrc_windows_amd64.syso` is built from `fanar.rc` |
 | `examples/` | The sample map |
@@ -417,8 +478,8 @@ Each feature has its own folder with its own tests and a short `NOTES.md`. [AGEN
 Set `Version` in `internal/core/version.go` (and in `res/fanar.rc` and `res/fanar.manifest`, then rebuild `rsrc_windows_amd64.syso`), commit, then push a matching tag:
 
 ```bash
-git tag v1.6.0
-git push origin v1.6.0
+git tag v1.7.0
+git push origin v1.7.0
 ```
 
 To rebuild `rsrc_windows_amd64.syso` with LLVM on any system:

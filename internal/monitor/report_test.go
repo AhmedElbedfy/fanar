@@ -15,7 +15,7 @@ func TestReportAlertsAndMaintenance(t *testing.T) {
 	if len(a) != 1 || a[0].Name == "" {
 		t.Fatalf("alerts: %+v", a)
 	}
-	title, text, bad := alertText(a)
+	title, text, bad := alertText(a, nil)
 	if !bad || title != "ISP link in trouble" || !strings.Contains(text, "WAN1: 12% lost") {
 		t.Errorf("got %q %q %v", title, text, bad)
 	}
@@ -38,7 +38,7 @@ func TestAlertTextMixes(t *testing.T) {
 		{Kind: "wan", Name: "br1", What: "WAN2", To: "ok"},
 		{Kind: "expiry", Name: "fw", What: "Certificate for fw:443", Reason: "expires in 30 days"},
 	}
-	title, text, bad := alertText(evs)
+	title, text, bad := alertText(evs, nil)
 	if title != "br0 is down" || !bad || !strings.Contains(text, "ISP links good again: br1 WAN2") || !strings.Contains(text, "Renewals: fw: Certificate") {
 		t.Errorf("got %q %q", title, text)
 	}

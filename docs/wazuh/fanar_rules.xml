@@ -1,0 +1,113 @@
+<!--
+  Fanar rules for Wazuh. Copy to /var/ossec/etc/rules/fanar_rules.xml on the
+  Wazuh manager, then restart it. The ids 100800 to 100849 are free in a new
+  install; change them if your own rules use any of them.
+  Test a line with /var/ossec/bin/wazuh-logtest.
+-->
+<group name="fanar,">
+
+  <rule id="100800" level="0">
+    <decoded_as>fanar</decoded_as>
+    <description>Fanar: messages from the network monitor.</description>
+  </rule>
+
+  <!-- Events: devices, ISP links, renewals -->
+  <rule id="100801" level="3">
+    <if_sid>100800</if_sid>
+    <field name="fanar">^event$</field>
+    <description>Fanar: $(device) $(kind) $(to)</description>
+  </rule>
+
+  <rule id="100802" level="10">
+    <if_sid>100801</if_sid>
+    <field name="kind">^dev$</field>
+    <field name="to">^down$</field>
+    <description>Fanar: $(device) is down: $(reason)</description>
+    <group>availability,</group>
+  </rule>
+
+  <rule id="100803" level="3">
+    <if_sid>100801</if_sid>
+    <field name="kind">^dev$</field>
+    <field name="from">^down$</field>
+    <description>Fanar: $(device) is back up after $(seconds) seconds</description>
+    <group>availability,</group>
+  </rule>
+
+  <rule id="100804" level="7">
+    <if_sid>100801</if_sid>
+    <field name="kind">^wan$</field>
+    <field name="to">^poor$|^down$</field>
+    <description>Fanar: $(device) ISP link $(what) is $(to): $(reason)</description>
+    <group>availability,</group>
+  </rule>
+
+  <rule id="100805" level="5">
+    <if_sid>100801</if_sid>
+    <field name="kind">^expiry$</field>
+    <description>Fanar: $(device) $(what) $(reason)</description>
+  </rule>
+
+  <rule id="100806" level="12">
+    <if_sid>100801</if_sid>
+    <field name="kind">^escalate$</field>
+    <description>Fanar: $(device) is still down and nobody acknowledged it</description>
+    <group>availability,</group>
+  </rule>
+
+  <rule id="100807" level="8">
+    <if_sid>100801</if_sid>
+    <field name="kind">^flap$</field>
+    <description>Fanar: $(device) keeps going down and up</description>
+    <group>availability,</group>
+  </rule>
+
+  <rule id="100808" level="0">
+    <if_sid>100801</if_sid>
+    <field name="maintenance">^true$</field>
+    <description>Fanar: $(device) changed during planned maintenance</description>
+  </rule>
+
+  <!-- Audit log (server mode) -->
+  <rule id="100820" level="3">
+    <if_sid>100800</if_sid>
+    <field name="fanar">^audit$</field>
+    <description>Fanar audit: $(action) by $(user) from $(srcip)</description>
+    <group>audit,</group>
+  </rule>
+
+  <rule id="100821" level="5">
+    <if_sid>100820</if_sid>
+    <field name="action">^login-failed$</field>
+    <description>Fanar audit: failed sign-in for $(user) from $(srcip)</description>
+    <group>authentication_failed,</group>
+  </rule>
+
+  <rule id="100822" level="10" frequency="8" timeframe="120">
+    <if_matched_sid>100821</if_matched_sid>
+    <same_field>srcip</same_field>
+    <description>Fanar audit: many failed sign-ins from $(srcip)</description>
+    <group>authentication_failures,</group>
+  </rule>
+
+  <rule id="100823" level="10">
+    <if_sid>100820</if_sid>
+    <field name="action">^locked$</field>
+    <description>Fanar audit: account $(user) locked after wrong tries</description>
+    <group>authentication_failures,</group>
+  </rule>
+
+  <rule id="100824" level="8">
+    <if_sid>100820</if_sid>
+    <field name="action">^user-</field>
+    <description>Fanar audit: account change by $(user): $(detail)</description>
+    <group>account_changed,</group>
+  </rule>
+
+  <rule id="100825" level="6">
+    <if_sid>100820</if_sid>
+    <field name="action">^denied$</field>
+    <description>Fanar audit: $(user) tried something their role does not allow: $(detail)</description>
+  </rule>
+
+</group>

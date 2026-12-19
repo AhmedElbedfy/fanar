@@ -70,7 +70,7 @@ func TestFlappingIsOneAlert(t *testing.T) {
 	if a := alertKinds(w.e); a["steady"] != 1 || len(w.e.alerts) != 6 {
 		t.Errorf("alerts after it settled: %v", a)
 	}
-	title, _, bad := alertText(w.e.alerts[5:])
+	title, _, bad := alertText(w.e.alerts[5:], nil)
 	if bad || !strings.Contains(title, "Back up") {
 		t.Errorf("steady alert reads %q bad=%v", title, bad)
 	}
@@ -102,7 +102,7 @@ func TestFlappingThenStaysDown(t *testing.T) {
 	if len(rest) != 1 || rest[0].Kind != "steady" || rest[0].To != stDown {
 		t.Fatalf("want one steady-down alert, got %v", rest)
 	}
-	if title, _, bad := alertText(rest); !bad || title != "br1 is down" {
+	if title, _, bad := alertText(rest, nil); !bad || title != "br1 is down" {
 		t.Errorf("alert reads %q bad=%v", title, bad)
 	}
 }
@@ -158,15 +158,15 @@ func TestEditingADeviceEndsFlapping(t *testing.T) {
 }
 
 func TestFlapAlertText(t *testing.T) {
-	title, text, bad := alertText([]core.Event{{Kind: "flap", Name: "Branch 7"}})
+	title, text, bad := alertText([]core.Event{{Kind: "flap", Name: "Branch 7"}}, nil)
 	if !bad || title != "Branch 7 keeps going down and up" || !strings.Contains(text, "on hold") {
 		t.Errorf("one: %q %q %v", title, text, bad)
 	}
-	title, text, _ = alertText([]core.Event{{Kind: "flap", Name: "A"}, {Kind: "flap", Name: "B"}})
+	title, text, _ = alertText([]core.Event{{Kind: "flap", Name: "A"}, {Kind: "flap", Name: "B"}}, nil)
 	if title != "2 devices keep going down and up" || !strings.HasPrefix(text, "A, B\n") {
 		t.Errorf("two: %q %q", title, text)
 	}
-	title, text, _ = alertText([]core.Event{{Kind: "dev", To: stDown, Name: "FW"}, {Kind: "flap", Name: "B"}})
+	title, text, _ = alertText([]core.Event{{Kind: "dev", To: stDown, Name: "FW"}, {Kind: "flap", Name: "B"}}, nil)
 	if title != "FW is down" || !strings.Contains(text, "Going down and up: B") {
 		t.Errorf("mixed: %q %q", title, text)
 	}

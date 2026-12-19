@@ -21,7 +21,9 @@ Then give back whole files or exact edits, the new `Stamp:` line for each folder
 | `internal/core` | The map model and its validation, the data folder, events, version, helpers | nothing in Fanar |
 | `internal/checks` | Ping, TCP and web checks on one device | core |
 | `internal/monitor` | The engine: schedule, states, flapping, maintenance, history, alerts to raise | core, checks |
-| `internal/alerts` | Telegram and Discord, and their keys | core, secrets |
+| `internal/alerts` | Telegram, Discord and email (SMTP, OAuth for Microsoft 365), and their keys | core, secrets |
+| `internal/forward` | Events and audit entries as JSON syslog lines for Wazuh | core, audit |
+| `internal/report` | Uptime report: totals from history, text, PDF, the weekly schedule | core |
 | `internal/snmp` | SNMP profiles and secrets, polling, traffic, graphs | core, secrets |
 | `internal/discovery` | Scan a subnet, and Draw the map for me (LLDP, CDP) | core, checks, snmp |
 | `internal/isp` | ISP links: bursts of pings, loss, latency, jitter, states, history | core |
@@ -105,7 +107,9 @@ What Fanar protects, and from whom:
 
 | Asset | Threat | Defence |
 |---|---|---|
-| Alert keys and SNMP secrets | Leaked through the map file, a backup, a screenshot of the window, an error message or git | Own 0600 files, masked in the window, scrubbed from errors, made-up keys in tests, gitleaks in CI |
+| Alert keys and SNMP secrets | Leaked through the map file, a backup, a screenshot of the window, an error message or git | Own 0600 files, sealed with DPAPI, masked in the window, scrubbed from errors, made-up keys in tests, gitleaks in CI |
+| The email password or client secret | Sent in the clear, or to a fake mail server | Refused without TLS, TLS 1.2 or newer with the server's certificate checked, OAuth tokens kept in memory only; sealed like the other keys |
+| Syslog and Wazuh lines | Carrying secrets to another system | Lines are built from a fixed list of fields; passwords, keys, codes and tokens are never among them. Over UDP or TCP without TLS, so keep the syslog server on the office network |
 | The API on 127.0.0.1 | A web page in the same browser posting to it (CSRF), DNS rebinding | Host and Origin checks, `Sec-Fetch-Site`, JSON-only writes, CSP with `frame-ancestors 'none'` |
 | The window | Device names, notes and SNMP text carrying script | Elements built with `h()`, no `innerHTML` with outside text, CSP `default-src 'self'` |
 | Devices on the network | Fanar used to change them, or to scan without asking | SNMP read-only, no sign-in to devices, scans only on a subnet the person types, /20 at most. ISP link pings and certificate reads go only to addresses already in the map; a certificate read opens TLS, reads the certificate and closes, sending nothing |
@@ -122,7 +126,7 @@ What Fanar protects, and from whom:
 | Accounts | Guessing passwords, stolen passwords | Argon2id hashes, 12-character minimum, lockout after 5 wrong tries, per-address rate limit, same error for wrong name or password, optional or required two-step login (TOTP, no code twice) |
 | Sessions | Stolen or forged requests | Random 256-bit token stored hashed, `__Host-` cookie HttpOnly, Secure, SameSite=Strict, CSRF token on every change, 30-minute idle and 12-hour absolute timeouts, sign-out everywhere on a password change |
 | Roles | A viewer or operator doing more than their role | Default-deny route table checked on the server for every request; only listed routes are open below admin; operators can't change settings; refusals are audited |
-| Accountability | Not knowing who did what | Audit log of sign-ins, failures, locks, account and settings changes, with optional syslog; no secrets in it |
+| Accountability | Not knowing who did what | Audit log of sign-ins, failures, locks, account and settings changes, and acknowledgements, with optional syslog or the Wazuh link; no secrets in it |
 | The server | A flaw in Fanar used to take over Windows | The service runs as LocalService (no admin rights); the data folder is readable only by that account, SYSTEM and Administrators |
 | First admin | Someone on the network claiming the empty server | A one-time setup code that only someone at the server can read |
 

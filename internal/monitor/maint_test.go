@@ -108,7 +108,7 @@ func TestMaintenanceEndsStillDown(t *testing.T) {
 	if a["stilldown"] != 1 || len(w.e.alerts) != 1 {
 		t.Errorf("want one still-down alert, got %v", a)
 	}
-	title, text, bad := alertText(w.e.alerts)
+	title, text, bad := alertText(w.e.alerts, nil)
 	if title != "br0 is down" || text != "Its maintenance has ended, and it still does not answer." || !bad {
 		t.Errorf("alert: %q %q", title, text)
 	}

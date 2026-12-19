@@ -1,6 +1,6 @@
 # ui
 
-Stamp: 1.6.0
+Stamp: 1.7.0
 
 The window: plain HTML, CSS and JavaScript modules with no build step and no outside requests. `embed.go` puts them inside `fanar.exe`.
 
@@ -17,6 +17,7 @@ The window: plain HTML, CSS and JavaScript modules with no build step and no out
 | `ports.js` | The ports like the front of a switch, and the All ports table |
 | `isp.js` | ISP links: the device panel part, the Edit part, and the ISP links page |
 | `expiry.js` | Renewals: the Alerts page card, the device panel part, and the dates in Edit |
+| `alerts.js` | Quiet hours, escalation and areas, the weekly report settings and the Uptime report dialog, email, the Wazuh card, and Acknowledge |
 | `util.js` | Shared state `S`, the `h()` element helper, API calls (with the CSRF token in server mode), status words, undo |
 | `account.js` | Server mode: sign-in, first admin, first steps, your account, people, security, audit log |
 | `style.css` | All styles, light and dark |
@@ -31,7 +32,7 @@ The window: plain HTML, CSS and JavaScript modules with no build step and no out
 
 ## Gotchas
 
-- In server mode `S.mode` is `server` and `S.me` is the signed-in account. Viewers get no Edit or Add buttons; viewers and operators get a short Settings page. The server checks every role anyway, so hiding a button is only for comfort.
+- In server mode `S.mode` is `server` and `S.me` is the signed-in account. Viewers get no Edit, Add or Acknowledge buttons; viewers and operators get a short Settings page. The server checks every role anyway, so hiding a button is only for comfort.
 
 - Device names and notes come from users and from SNMP, so treat them as untrusted text.
 - Check on a phone-width window too.
