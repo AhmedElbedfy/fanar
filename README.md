@@ -2,6 +2,8 @@
 
 A small network monitor for one PC. Draw the network, see what is up and what is down.
 
+Version 1.4.0. What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
+
 ![The map with the main firewall down, using made-up test data](docs/preview.png)
 
 ## Install
@@ -266,40 +268,40 @@ go test ./...
 CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "-s -w -H windowsgui" -o fanar.exe .
 ```
 
+## Contributing
+
+Read [CONTRIBUTING.md](CONTRIBUTING.md), and [AGENTS.md](AGENTS.md) if you work with an AI helper. Report security problems as [SECURITY.md](SECURITY.md) says.
+
 ## Code map
 
-| File | Job |
+Each feature has its own folder with its own tests and a short `NOTES.md`. [AGENTS.md](AGENTS.md) explains the rules for changing them, for people and AI helpers alike.
+
+| Folder | Job |
 |---|---|
-| `main.go` | Start-up, data folder, port |
-| `model.go` | Maps, devices, cables, and validation |
-| `probe.go`, `icmp_*.go` | Ping, TCP and web checks |
-| `engine.go` | Scheduling, and the rules for down, unreachable, off-network, flapping and maintenance |
-| `store.go` | Files in `data` |
-| `api.go` | Local API, live updates, subnet scan |
-| `snmp.go` | SNMP profiles and their secrets, polling, traffic and the short history |
-| `discover.go` | Draw the map for me: ping, then LLDP and CDP over SNMP, then the cables and which way they point |
-| `snmp_api.go` | The window's API for SNMP and drawing the map |
-| `notify.go` | Telegram and Discord alerts, and keeping their keys out of the window |
-| `tray_windows.go` | Tray icon and notifications |
-| `web/` | The window: `app.js` (top bar, sections, settings), `map.js`, `panel.js` (device panel), `add.js` (add-device guide and How Fanar works), `snmp.js` (SNMP profiles, graphs, traffic on cables, Draw the map for me), `util.js` |
+| `main.go` | Starts the app |
+| `internal/app` | Start-up, data folder, port, wiring |
+| `internal/core` | Maps, devices, cables and validation; the data folder; the version |
+| `internal/checks` | Ping, TCP and web checks |
+| `internal/monitor` | Scheduling, and the rules for down, unreachable, off-network, flapping and maintenance; history |
+| `internal/alerts` | Telegram and Discord alerts, and keeping their keys out of the window |
+| `internal/snmp` | SNMP profiles and their secrets, polling, traffic and the short history |
+| `internal/discovery` | Scan a subnet, and Draw the map for me: ping, then LLDP and CDP over SNMP |
+| `internal/server` | The window's local API and its guard, and live updates |
+| `internal/tray` | Tray icon, menu and notifications on Windows |
+| `ui/` | The window: `app.js` (top bar, sections, settings), `map.js`, `panel.js` (device panel), `add.js` (add-device guide and How Fanar works), `snmp.js` (SNMP profiles, graphs, traffic on cables, Draw the map for me), `util.js` |
+| `tools/notescheck` | Checks that each folder's `NOTES.md` was stamped after its last code change |
 | `res/` | Icons and Windows version info. `rsrc_windows_amd64.syso` is built from `fanar.rc` |
-| `engine_test.go`, `flap_test.go`, `maint_test.go` | Simulated network tests, including maintenance and per-device checks |
-| `notify_test.go` | Alerts against a fake Telegram and Discord, masking, file permissions |
-| `snmp_test.go`, `agent_test.go` | SNMP polling, traffic, counters that wrap or reset, profiles, masking, history; the real client against a local SNMP agent |
-| `discover_test.go` | LLDP and CDP neighbours, joining them into one drawing, which way cables point |
-| `probe_test.go` | Real TCP and web checks against local servers |
-| `sample_test.go` | The sample map loads and uses only documentation addresses |
 | `examples/` | The sample map |
 | `install.ps1` | The one-line installer |
-| `.github/workflows/` | Tests on every push, and the release build |
+| `.github/workflows/` | Tests, notes check, govulncheck and gitleaks on every push, and the release build |
 
 ## Releases
 
-Set `version` in `main.go` (and in `res/fanar.rc` and `res/fanar.manifest`, then rebuild `rsrc_windows_amd64.syso`), commit, then push a matching tag:
+Set `Version` in `internal/core/version.go` (and in `res/fanar.rc` and `res/fanar.manifest`, then rebuild `rsrc_windows_amd64.syso`), commit, then push a matching tag:
 
 ```bash
-git tag v1.3.0
-git push origin v1.3.0
+git tag v1.4.0
+git push origin v1.4.0
 ```
 
 To rebuild `rsrc_windows_amd64.syso` with LLVM on any system:
@@ -310,6 +312,6 @@ llvm-rc -no-preprocess -fo fanar.res fanar.rc
 llvm-cvtres -machine:x64 -out:../rsrc_windows_amd64.syso fanar.res
 ```
 
-GitHub builds `fanar.exe` and its `fanar.exe.sha256`, and publishes them as a release. The build stops if the tag and `main.go` disagree.
+GitHub builds `fanar.exe` and its `fanar.exe.sha256`, and publishes them as a release. The build stops if the tag and `internal/core/version.go` disagree.
 
-Fonts: Alexandria and IBM Plex Sans Arabic, both under the SIL Open Font License (`web/fonts`).
+Fonts: Alexandria and IBM Plex Sans Arabic, both under the SIL Open Font License (`ui/fonts`).

@@ -1,0 +1,28 @@
+# snmp
+
+Stamp: 1.4.0
+
+Read-only SNMP: uptime, CPU, memory, interfaces and traffic, polled every `SnmpEvery` seconds for devices that name a profile.
+
+## Files
+
+| File | Job |
+|---|---|
+| `snmp.go` | Profiles (v2c and v3) in `snmp.json`, the client, `Poller`, rates from counters, `snmp-history.bin` |
+| `fake.go` | `FakeAgent` and `UseAgents`: fake devices for tests here, in `discovery` and in `server` |
+
+## Interface
+
+- `NewPoller`, `Sync(cfg)`, `Loop`, `Ask`, `View`, `Change`, `Profile`, `Live`, `Device`, `Points`, `SaveHistory`.
+- For `discovery`: `Asker`, `DialSNMP`, `Column`, `Index`, `Num`, `Text`, `SnmpError` and the `Oid*` constants.
+
+## How to change it
+
+- A new value to read: add its OID, read it in `poll`, add it to `Health`, and add it to `fortigate()` style fakes in tests.
+- Test with `UseAgents` (fakes) or `agent_test.go` (a real UDP agent on 127.0.0.1).
+
+## Gotchas
+
+- Never send SET. Fanar only reads.
+- Secrets live only in `snmp.json` (0600). The map names a profile by id. The window gets them masked.
+- Counters wrap and devices reboot; `rate` handles both. Keep the tests for them passing.
