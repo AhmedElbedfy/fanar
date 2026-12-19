@@ -2,6 +2,15 @@
 
 One entry per version. Newest first.
 
+## 1.12.0 (2026-12-19)
+
+A map for each area, scans by pattern, clearer status colors, and the version in the window.
+
+- **A map for each area:** an area on a map can become a map of its own, one at a time or all at once. Its devices, smaller areas and map boxes move to the new map at the same places, the old map shows one box for it, connected devices outside it show on the new map too, and alerts stay grouped by area. Ctrl Z undoes it.
+- **Down at zero is quiet:** the Down counter at the top is red only when something is down; at zero it is grey like the others. A counter that is lit now has a soft background with dark text, and the red, amber and green used for text are darker in the light theme, so they read at 4.5:1 or better on the page and on the map.
+- **Which version is running:** shown at the bottom of the side bar and in Settings > About: `v1.12.0` for a release, or `1.12.0 dev (commit …)` for a build of your own. It comes from the release tag and from git, not typed by hand. The helpdesk status page doesn't show it.
+- **Scan a pattern:** besides a subnet, a scan takes patterns such as `192.168.x.200-210` (the same addresses in every subnet), `10.1-40.0.254` or lists like `10.20.1,5,9.1`, several at once. The window shows the number of addresses first, more than 1,024 asks before it starts, one scan covers at most 16,384, and pings are paced to 200 a second. Admins only in server mode, and audited.
+
 ## 1.11.1 (2026-12-19)
 
 - The "Find a device" box at the top no longer spills over the Add device button. The field now fits inside its box at every window width, and the box, with its rounded corners, shows that it has focus.

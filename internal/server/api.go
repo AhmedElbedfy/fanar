@@ -115,6 +115,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/check", s.check)
 	mux.HandleFunc("GET /api/scan", func(w http.ResponseWriter, r *http.Request) { send(w, s.scan.View()) })
 	mux.HandleFunc("POST /api/scan", s.startScan)
+	mux.HandleFunc("POST /api/scan/preview", s.scanPreview)
 	mux.HandleFunc("GET /api/alerts", func(w http.ResponseWriter, r *http.Request) { send(w, s.n.View()) })
 	mux.HandleFunc("PUT /api/alerts", func(w http.ResponseWriter, r *http.Request) {
 		var ch alerts.AlertChange
@@ -231,7 +232,7 @@ func fail(w http.ResponseWriter, code int, msg string) {
 }
 
 func (s *Server) state(w http.ResponseWriter, r *http.Request) {
-	extra := map[string]any{"version": core.Version, "dir": s.dir, "now": time.Now().Unix(), "nets": discovery.LocalNets(), "alerts": s.n.View(), "snmp": s.p.View(), "mode": s.mode}
+	extra := map[string]any{"version": core.Version, "build": core.Build(), "dir": s.dir, "now": time.Now().Unix(), "nets": discovery.LocalNets(), "alerts": s.n.View(), "snmp": s.p.View(), "mode": s.mode}
 	if me, ok := meOf(r); ok && me.Role != auth.Admin { // users see no key endings and no paths
 		extra["alerts"], extra["snmp"], extra["dir"] = nil, s.p.View().Public(), ""
 	}
@@ -325,11 +326,43 @@ func (s *Server) check(w http.ResponseWriter, r *http.Request) {
 	send(w, "ok")
 }
 
-func (s *Server) startScan(w http.ResponseWriter, r *http.Request) {
+// scanPreview says how many addresses a subnet or pattern covers, without
+// sending anything. Admins only, like the scan itself.
+func (s *Server) scanPreview(w http.ResponseWriter, r *http.Request) {
 	var q struct {
 		Net string `json:"net"`
 	}
 	json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&q)
+	p, err := discovery.Plan(q.Net)
+	if err != nil {
+		fail(w, 400, err.Error())
+		return
+	}
+	send(w, p)
+}
+
+// startScan pings what the admin typed. Over ConfirmOver addresses the
+// window must send confirm, after showing the count.
+func (s *Server) startScan(w http.ResponseWriter, r *http.Request) {
+	var q struct {
+		Net     string `json:"net"`
+		Confirm bool   `json:"confirm"`
+	}
+	json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&q)
+	p, err := discovery.Plan(q.Net)
+	if err != nil {
+		fail(w, 400, err.Error())
+		return
+	}
+	if p.Confirm && !q.Confirm {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(409)
+		json.NewEncoder(w).Encode(map[string]any{"error": fmt.Sprintf("That is %d addresses. Confirm to scan them all.", p.Count), "needConfirm": true, "plan": p})
+		return
+	}
+	if me, ok := meOf(r); ok {
+		s.audit.Add(audit.Entry{User: me.Name, UID: me.ID, IP: clientIP(r).String(), Action: "scan", OK: true, Detail: fmt.Sprintf("%s: %d addresses", core.Cut(strings.Join(strings.Fields(q.Net), " "), 120), p.Count)})
+	}
 	if err := s.scan.Start(q.Net); errors.Is(err, discovery.ErrScanBusy) {
 		fail(w, 409, err.Error())
 		return

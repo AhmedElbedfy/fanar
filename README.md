@@ -2,7 +2,7 @@
 
 A small network monitor for one PC. Draw the network, see what is up and what is down.
 
-Version 1.11.1. What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
+Version 1.12.0. What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
 
 ![The map with the main firewall down, using made-up test data](docs/preview.png)
 
@@ -290,6 +290,34 @@ A map can sit inside another, as deep as six levels: Egypt, then Cairo, then Bra
 - In **Edit**, under **Maps inside maps**, pick the map this one is inside, or press **Add a map inside this one**. Drag the boxes to place them.
 - Under **Picture under the map**, add a PNG or JPEG of up to 6 MB, such as an outline of the country or a floor plan, and set its width, place and how light it is. Fanar decodes the picture and draws it again, so nothing else in the file is kept (no location data, nothing hidden after the image). Operators and admins can add one.
 - A device can be on several maps. Deleting a map moves the maps inside it up one level.
+
+### A map for each area
+
+An area you drew on a map (in **Edit**, a labelled box around devices) can become a map of its own:
+
+- Click the area in **Edit** and press **Make it its own map**, or, in **Edit map**, under **A map for each area**, press **Make N maps** to do every area at once.
+- Its devices, the smaller areas and map boxes inside it move to a new map named after the area, inside the map it was on, at the same places. On the old map the area becomes one box with the state of everything inside.
+- Devices outside the area that are connected to one inside, such as the head office firewall, also show on the new map, above it, so the uplink stays in view. They stay on the old map too.
+- The area moves with its devices, so alerts are still grouped by area ("Cairo: 6 devices down"). **Ctrl Z** puts everything back.
+
+## Colors and version
+
+- The counters at the top are grey at zero. **Down** turns red only when a device is down, with a soft red background and dark red text; **Warning** turns amber the same way. Text in red, amber and green reads at 4.5:1 or better in both themes.
+- The running version shows at the bottom of the side bar and in **Settings > About**: `v1.12.0` for a release from GitHub, or `1.12.0 dev (commit abc1234)` for a build of your own from `build.bat`. The helpdesk status page doesn't show it.
+
+## Scan a subnet or a pattern
+
+**Scan a subnet** (on the empty map and in **Edit map**) pings each address once, looks up its name in DNS, and lists what answered, ready to add as monitored devices. Type a subnet, a pattern, or several of them apart with spaces:
+
+| You type | Fanar pings |
+|---|---|
+| `10.20.30.0/24` or `10.20.30.0` | that subnet (at most a /20) |
+| `10.20.30.7` | that one address |
+| `192.168.x.200-210` | .200 to .210 in every subnet from 192.168.0 to 192.168.255 (2,816 addresses) |
+| `10.1-40.0.254` | the .254 of 10.1.0 to 10.40.0 |
+| `10.20.1,5,9-12.1` | the .1 of 10.20.1, 10.20.5 and 10.20.9 to 10.20.12 |
+
+`x` or `*` means any value: 0 to 255, or 1 to 254 in the last part. Before anything is sent, the window shows how many addresses the text covers, in how many subnets, and how long it may take. More than 1,024 addresses asks first, and one scan covers at most 16,384. Fanar sends at most 200 pings a second, and one scan runs at a time. In server mode only admins can scan, and each scan goes to the audit log with what was typed and how many addresses it covered.
 
 ## Asset details
 
@@ -580,7 +608,7 @@ Each feature has its own folder with its own tests and a short `NOTES.md`. [AGEN
 | `internal/snapshot` | Backup and restore of Fanar itself: one file encrypted with a passphrase |
 | `internal/backup` | Configuration backups over SSH: logins, the nightly run, encrypted versions, masking and comparing |
 | `internal/snmp` | SNMP profiles and their secrets, polling, traffic and the short history |
-| `internal/discovery` | Scan a subnet, and Draw the map for me: ping, then LLDP and CDP over SNMP |
+| `internal/discovery` | Scan a subnet or a pattern (`pattern.go`), and Draw the map for me: ping, then LLDP and CDP over SNMP |
 | `internal/isp` | ISP links: bursts of pings, loss, latency and jitter, states and their history |
 | `internal/expiry` | Renewals: certificates read over TLS, FortiGate licenses from SNMP, dates typed in, and their alerts |
 | `internal/server` | The window's API and its guard in both modes, sign-in routes, and live updates |
@@ -602,8 +630,8 @@ Each feature has its own folder with its own tests and a short `NOTES.md`. [AGEN
 Set `Version` in `internal/core/version.go` (and in `res/fanar.rc` and `res/fanar.manifest`, then rebuild `rsrc_windows_amd64.syso`), commit, then push a matching tag:
 
 ```bash
-git tag v1.11.1
-git push origin v1.11.1
+git tag v1.12.0
+git push origin v1.12.0
 ```
 
 To rebuild `rsrc_windows_amd64.syso` with LLVM on any system:

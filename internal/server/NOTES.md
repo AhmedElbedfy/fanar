@@ -1,6 +1,6 @@
 # server
 
-Stamp: 1.11.0
+Stamp: 1.12.0
 
 The HTTP side: serves `ui/` and the JSON API the window uses, in either mode.
 
@@ -18,6 +18,7 @@ The HTTP side: serves `ui/` and the JSON API the window uses, in either mode.
 | `backdrop.go` | Pictures under maps: upload (operator, decoded and encoded again) and serving |
 | `alert_api.go` | Acknowledge (`/api/ack`), the Wazuh link (`/api/forward...`) and the uptime report (`/api/report`, `/api/report.pdf`, `/api/report/send`) |
 | `access.go` | Server mode: who may call each route (`routes`), sessions, CSRF, roles, audit of changes |
+| `api.go` scans | `POST /api/scan/preview` counts a subnet or pattern; `POST /api/scan` needs `confirm` over 1,024 addresses (409 with the plan otherwise) and writes a `scan` audit entry. Both admin-only |
 | `account.go` | Server mode: sign-in (local or directory; failures audited with the real reason, locks and address blocks too), first admin, your password and two-step login, people (rename, turn off), security (lock rules, unblock), directory settings and test (`/api/ldap`), audit log |
 
 ## Interface

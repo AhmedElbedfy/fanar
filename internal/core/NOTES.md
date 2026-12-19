@@ -1,6 +1,6 @@
 # core
 
-Stamp: 1.11.1
+Stamp: 1.12.0
 
 The shared base. Every other folder may import it; it imports none of them.
 
@@ -11,7 +11,7 @@ The shared base. Every other folder may import it; it imports none of them.
 | `model.go` | `Config` (settings, maps, devices, cables, zones), a device's ISP links (`Wan`) and renewal dates (`Due`), `Event`, maintenance windows, `Config.Clean` (repairs or rejects what the window sends), `IsPrivate` |
 | `store.go` | `Store`: the data folder. `fanar.json` with a daily backup in `backup/` (14 kept), and `events.jsonl` |
 | `util.go` | `WriteAtomic` (write to .tmp, fsync, rename, retry for Windows antivirus), `Cut`, `CutRunes`, `Span`, `Itoa`, `Scrub`, `Tail4` |
-| `version.go` | `Version`, the one place the app version lives |
+| `version.go` | `Version`, the one place the app version lives; `Build()` for the window: `v1.12.0` when the release workflow set `Tag` with `-ldflags -X`, otherwise `1.12.0 dev (commit …)` from Go's build information |
 
 ## Interface
 

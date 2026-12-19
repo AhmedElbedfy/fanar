@@ -1,5 +1,5 @@
 // The right-hand panel: what is happening now, one device, or an edit form.
-import { S, h, svg, icon, ICON, KINDS, $, ib, btn, dot, stat, dev, title, tally, ms, pct, span, now, when, clock, many, uid, change, pickSel, one, ups, loops, kindName, monitored, toast, api, STATUS, MEANS, portName, pref, mapDevs, maintActive, mapInMaint, maintEnd, untilText, MAINT_FOR, startMaint, mapOf, kidsOf, within } from './util.js'
+import { S, h, svg, icon, ICON, KINDS, $, ib, btn, dot, stat, dev, title, tally, ms, pct, span, now, when, clock, many, uid, change, pickSel, one, ups, loops, kindName, monitored, toast, api, STATUS, MEANS, portName, pref, mapDevs, maintActive, mapInMaint, maintEnd, untilText, MAINT_FOR, startMaint, mapOf, kidsOf, within, mapPath } from './util.js'
 import { reveal, flash, tidy, join, draw, centre } from './map.js'
 import { snmpPanel, snmpPick, discover, profName } from './snmp.js'
 import { ispPanel, ispForm } from './isp.js'
@@ -415,7 +415,44 @@ function linkForm(l) {
 function zoneForm(z) {
   return [h('div', { class: 'sec' }, top('Area', 'Drag it to move everything inside'),
     field('Name', h('input', { type: 'text', name: 'label', value: z.label, dir: 'auto', onkeydown: enter, onchange: e => change(() => { z.label = e.target.value.trim() }, quiet) })),
-    h('div', { style: 'margin-top:18px' }, btn('Delete area', () => remove(), 'warnout'), h('span', { class: 'help' }, 'The devices inside stay on the map.')))]
+    h('div', { style: 'margin-top:18px' }, btn('Delete area', () => remove(), 'warnout'), h('span', { class: 'help' }, 'The devices inside stay on the map.'))),
+  h('div', { class: 'sec' }, h('h3', {}, 'A map of its own'),
+    h('p', { class: 'dim small' }, 'Move this area and everything in it to a new map inside this one. Here it becomes one box with the state of everything inside, and the area keeps grouping its alerts.'),
+    h('div', { class: 'row', style: 'margin-top:10px' }, btn('Make it its own map', () => splitAreas([z]), '', 'plus')))]
+}
+
+// areaToMap moves an area (a zone) and everything inside it to a new map
+// inside the area's map: its devices, smaller areas and map boxes, at the
+// same places relative to the area. Devices outside that are connected to
+// one inside also show on the new map, above it, so the uplinks stay in
+// view. The area moves too, so it still groups its alerts.
+export function areaToMap(c, z) {
+  const id = uid(), from = z.map
+  const inside = p => !!p && p[0] >= z.x && p[0] <= z.x + z.w && p[1] >= z.y && p[1] <= z.y + z.h
+  const shift = p => [Math.round(p[0] - z.x), Math.round(p[1] - z.y)]
+  const moved = new Set()
+  for (const d of c.devices) if (inside(d.pos[from])) { d.pos[id] = shift(d.pos[from]); delete d.pos[from]; moved.add(d.id) }
+  for (const y of c.zones) if (y !== z && y.map === from && y.x >= z.x && y.y >= z.y && y.x + y.w <= z.x + z.w && y.y + y.h <= z.y + z.h) { y.map = id; y.x -= z.x; y.y -= z.y }
+  for (const m of c.maps) if (m.parent === from && inside(m.at)) { m.parent = id; m.at = shift(m.at) }
+  const outside = []
+  for (const l of c.links) {
+    const a = moved.has(l.a), b = moved.has(l.b)
+    if (a !== b) { const o = a ? l.b : l.a; if (!outside.includes(o)) outside.push(o) }
+  }
+  outside.forEach((o, i) => { const d = c.devices.find(x => x.id === o); if (d && !d.pos[id]) d.pos[id] = [Math.round(z.w / 2 + (i - (outside.length - 1) / 2) * 130), -120] })
+  c.maps.push({ id, name: (z.label || 'Area').slice(0, 60), parent: from, at: [Math.round(z.x + z.w / 2), Math.round(z.y + z.h / 2)] })
+  z.map = id; z.x = 0; z.y = 0
+  return { id, devices: moved.size, outside: outside.length }
+}
+
+// splitAreas makes each of these areas its own map, in one step to undo.
+export function splitAreas(zones) {
+  if (mapPath(S.map).length >= 6) return toast('Maps go at most six deep, so this map can\'t hold another one.')
+  if (S.cfg.maps.length + zones.length > 400) return toast('Fanar keeps at most 400 maps.')
+  let n = 0, devs = 0
+  change(c => { for (const z of zones) { const r = areaToMap(c, z); n++; devs += r.devices } })
+  draw()
+  toast(n === 1 ? `${zones[0].label || 'The area'} is now its own map with ${many(devs, 'device')}. Click its box to open it.` : `${many(n, 'area')} are now maps of their own. Click a box to open one.`, 'Undo', S.on.undo)
 }
 
 function mapForm() {
@@ -426,7 +463,7 @@ function mapForm() {
     h('div', { style: 'display:grid;gap:7px;margin-top:16px' }, btn('Add a device', () => S.on.add(), '', 'plus'), btn('Paste a list of devices', () => S.on.paste(), '', 'paste'), btn('Scan a subnet', () => S.on.scan(), '', 'scan'), btn('Draw the map for me', discover, '', 'auto'), btn('Tidy up the layout', tidy, '', 'tidy'))),
   h('div', { class: 'sec' }, h('h3', {}, 'Good to know'), h('div', {},
     key('Drag +', 'Connect two devices'), key('Shift Drag', 'Select several'), key('Arrows', 'Nudge'), key('Del', 'Delete'), key('Ctrl Z', 'Undo'), key('F', 'Show the whole map'), key('E', 'Finish editing'))),
-  mapPlace(m), backdropForm(m),
+  mapPlace(m), areasForm(m), backdropForm(m),
   S.cfg.maps.length > 1 ? h('div', { class: 'sec' }, btn('Delete this map', () => {
     const kids = kidsOf(m.id).length
     change(c => { for (const d of c.devices) delete d.pos[m.id]; c.devices = c.devices.filter(d => Object.keys(d.pos).length); const ids = new Set(c.devices.map(d => d.id)); c.links = c.links.filter(l => ids.has(l.a) && ids.has(l.b)); c.zones = c.zones.filter(z => z.map !== m.id)
@@ -435,6 +472,17 @@ function mapForm() {
     if (m.bg) api('POST', 'backdrop', { map: m.id, remove: true }).catch(() => {})
     toast(`${m.name} deleted${kids ? `. The ${many(kids, 'map')} inside moved up` : ''}`, 'Undo', S.on.undo)
   }, 'warnout'), h('span', { class: 'help' }, n ? `${many(n, 'device')} on it. The ones shown on other maps stay there.` : 'It is empty.')) : '']
+}
+
+// The areas drawn on this map that no other area holds, each of which can
+// become a map of its own.
+function areasForm(m) {
+  const zs = S.cfg.zones.filter(z => z.map === m.id)
+  const outer = zs.filter(z => !zs.some(o => o !== z && o.x <= z.x && o.y <= z.y && o.x + o.w >= z.x + z.w && o.y + o.h >= z.y + z.h))
+  if (!outer.length) return ''
+  return h('div', { class: 'sec' }, h('h3', {}, 'A map for each area'),
+    h('p', { class: 'dim small' }, `This map has ${many(outer.length, 'area')}: ${outer.map(z => z.label || 'no name').join(', ')}. Each can become its own map inside this one, with its devices, shown here as one box. Ctrl Z puts them back.`),
+    h('div', { class: 'row', style: 'margin-top:10px' }, btn(outer.length === 1 ? 'Make it its own map' : `Make ${outer.length} maps`, () => splitAreas(outer), '', 'plus')))
 }
 
 // Where a map sits: inside another map, drawn there as one box that opens it.

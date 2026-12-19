@@ -30,7 +30,7 @@ jobs:
           GOOS: windows
           GOARCH: amd64
         run: |
-          go build -trimpath -ldflags "-s -w -H windowsgui" -o fanar.exe .
+          go build -trimpath -ldflags "-s -w -H windowsgui -X fanar/internal/core.Tag=$GITHUB_REF_NAME" -o fanar.exe .
           sha256sum fanar.exe | cut -d' ' -f1 > fanar.exe.sha256
       - name: Publish
         env:
