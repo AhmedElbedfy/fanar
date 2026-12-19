@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fanar/internal/core"
+	"fanar/internal/secrets"
 	"fmt"
 	"io"
 	"net/http"
@@ -78,7 +79,7 @@ func NewNotifier(path string) *Notifier {
 	if b, err := os.ReadFile(path); err == nil {
 		var c AlertConf
 		if json.Unmarshal(b, &c) == nil {
-			n.conf = c
+			n.conf = opened(c)
 		}
 	}
 	return n
@@ -328,7 +329,7 @@ func (n *Notifier) Change(ch AlertChange) error {
 			}
 		}
 	}
-	b, _ := json.MarshalIndent(c, "", " ")
+	b, _ := json.MarshalIndent(sealed(c), "", " ")
 	if c == (AlertConf{}) {
 		if err := os.Remove(n.path); err != nil && !errors.Is(err, os.ErrNotExist) {
 			return err
@@ -344,4 +345,25 @@ func (n *Notifier) Change(ch AlertChange) error {
 		delete(n.last, "discord")
 	}
 	return nil
+}
+
+// sealed returns c with its keys sealed for the file (DPAPI on Windows).
+func sealed(c AlertConf) AlertConf {
+	c.Telegram.Token = secrets.Seal(c.Telegram.Token)
+	c.Discord.Webhook = secrets.Seal(c.Discord.Webhook)
+	return c
+}
+
+// opened reverses sealed. A key sealed by another Windows account can't be
+// opened, so it is dropped and that service is turned off until the key is
+// entered again.
+func opened(c AlertConf) AlertConf {
+	var err error
+	if c.Telegram.Token, err = secrets.Open(c.Telegram.Token); err != nil {
+		c.Telegram.Token, c.Telegram.On = "", false
+	}
+	if c.Discord.Webhook, err = secrets.Open(c.Discord.Webhook); err != nil {
+		c.Discord.Webhook, c.Discord.On = "", false
+	}
+	return c
 }

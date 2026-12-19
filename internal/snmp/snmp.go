@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fanar/internal/core"
+	"fanar/internal/secrets"
 	"fmt"
 	"math"
 	"os"
@@ -234,6 +235,21 @@ func (p SnmpProfile) view() ProfileView {
 }
 
 // secrets lists what must never show up in an error message.
+// sealed returns the profile with its secrets sealed for the file (DPAPI on
+// Windows).
+func (p SnmpProfile) sealed() SnmpProfile {
+	p.Community, p.AuthPass, p.PrivPass = secrets.Seal(p.Community), secrets.Seal(p.AuthPass), secrets.Seal(p.PrivPass)
+	return p
+}
+
+// opened reverses sealed. A secret sealed by another Windows account can't
+// be opened, so it is left empty and the poll says the profile needs it.
+func (p SnmpProfile) opened() SnmpProfile {
+	open := func(s string) string { v, _ := secrets.Open(s); return v }
+	p.Community, p.AuthPass, p.PrivPass = open(p.Community), open(p.AuthPass), open(p.PrivPass)
+	return p
+}
+
 func (p SnmpProfile) secrets() []string { return []string{p.Community, p.AuthPass, p.PrivPass} }
 
 // ---------- Asking a device ----------
@@ -806,6 +822,9 @@ func NewPoller(path, hpath string) *Poller {
 	if b, err := os.ReadFile(path); err == nil {
 		var c SnmpConf
 		if json.Unmarshal(b, &c) == nil {
+			for i := range c.Profiles {
+				c.Profiles[i] = c.Profiles[i].opened()
+			}
 			p.conf = c
 		}
 	}
@@ -1071,7 +1090,11 @@ func (p *Poller) Change(ch ProfileChange) (string, error) {
 			return "", err
 		}
 	} else {
-		b, _ := json.MarshalIndent(c, "", " ")
+		file := SnmpConf{Profiles: make([]SnmpProfile, len(c.Profiles))}
+		for i, pr := range c.Profiles {
+			file.Profiles[i] = pr.sealed()
+		}
+		b, _ := json.MarshalIndent(file, "", " ")
 		if err := core.WriteAtomic(p.path, b); err != nil { // created as 0600
 			return "", err
 		}
