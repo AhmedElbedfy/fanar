@@ -1,6 +1,6 @@
 # forward
 
-Stamp: 1.7.0
+Stamp: 1.8.0
 
 Sends events and, in server mode, audit entries to a Wazuh manager or any syslog server, one JSON line each.
 
@@ -27,5 +27,6 @@ Sends events and, in server mode, audit entries to a Wazuh manager or any syslog
 ## Gotchas
 
 - Never put a password, key, token or code in a line. Fields come from a fixed list, not from whole structs.
+- Backup events: `to` is changed, failed (level warning) or ok; `backup-download` is an audit action.
 - `Event` and `Audit` never block: when 500 lines wait, new ones are dropped.
 - TCP lines end with a newline (octet stuffing), which is what Wazuh's TCP syslog reads.

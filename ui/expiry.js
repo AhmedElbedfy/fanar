@@ -4,7 +4,7 @@
 import { S, h, $, btn, dot, dev, title, many, toast, api, change, when, now, uid, pickSel } from './util.js'
 
 let data = { items: [], checked: 0 }, got = 0
-const KIND = { cert: 'Certificate', license: 'License', date: 'Renewal' }
+const KIND = { cert: 'Certificate', license: 'License', date: 'Renewal', warranty: 'Warranty' }
 const days = it => Math.floor((it.expires - now()) / 86400)
 const dayText = t => new Date(t * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
 export function leftText(it) {

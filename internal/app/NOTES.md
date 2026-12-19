@@ -1,6 +1,6 @@
 # app
 
-Stamp: 1.7.0
+Stamp: 1.8.0
 
 Start-up and shut-down, and the commands. The only folder that knows all the others.
 
@@ -8,7 +8,7 @@ Start-up and shut-down, and the commands. The only folder that knows all the oth
 
 | File | Job |
 |---|---|
-| `app.go` | `Run`: the commands, flags, the features every mode runs (`start`: engine, alerts, SNMP, ISP links, renewals, the Wazuh link, the weekly report; `shutdown`), and PC mode |
+| `app.go` | `Run`: the commands, flags, the features every mode runs (`start`: engine, alerts, SNMP, ISP links, renewals, the Wazuh link, the weekly report, configuration backups (off with a reason if `backup.json` can't be opened); `shutdown`), and PC mode |
 | `server.go` | Server mode (`serve`), the setup code for the first admin, `fanar service ...` and `fanar user reset` |
 | `console_windows.go` | Lets the commands print in the terminal, since `fanar.exe` is a window app |
 

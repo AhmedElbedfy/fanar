@@ -24,6 +24,7 @@ Then give back whole files or exact edits, the new `Stamp:` line for each folder
 | `internal/alerts` | Telegram, Discord and email (SMTP, OAuth for Microsoft 365), and their keys | core, secrets |
 | `internal/forward` | Events and audit entries as JSON syslog lines for Wazuh | core, audit |
 | `internal/report` | Uptime report: totals from history, text, PDF, the weekly schedule | core |
+| `internal/backup` | Configuration backups over SSH: logins, nightly run, encrypted versions, masking, diff | core, secrets |
 | `internal/snmp` | SNMP profiles and secrets, polling, traffic, graphs | core, secrets |
 | `internal/discovery` | Scan a subnet, and Draw the map for me (LLDP, CDP) | core, checks, snmp |
 | `internal/isp` | ISP links: bursts of pings, loss, latency, jitter, states, history | core |
@@ -109,10 +110,12 @@ What Fanar protects, and from whom:
 |---|---|---|
 | Alert keys and SNMP secrets | Leaked through the map file, a backup, a screenshot of the window, an error message or git | Own 0600 files, sealed with DPAPI, masked in the window, scrubbed from errors, made-up keys in tests, gitleaks in CI |
 | The email password or client secret | Sent in the clear, or to a fake mail server | Refused without TLS, TLS 1.2 or newer with the server's certificate checked, OAuth tokens kept in memory only; sealed like the other keys |
+| Configuration backups | Stolen from the disk, shown to the wrong person, or the login sent to a machine pretending to be the device | Each version AES-256-GCM encrypted under a DPAPI-sealed key; admin-only routes; secrets masked in the window and raw download audited; SSH host key pinned at the first admin-started backup and checked before signing in; read-only logins, only fixed `show` commands, key login preferred |
+| Pictures under maps | A file carrying script or hidden data | PNG or JPEG only, at most 6000 by 6000, decoded and encoded again; served as an image with nosniff |
 | Syslog and Wazuh lines | Carrying secrets to another system | Lines are built from a fixed list of fields; passwords, keys, codes and tokens are never among them. Over UDP or TCP without TLS, so keep the syslog server on the office network |
 | The API on 127.0.0.1 | A web page in the same browser posting to it (CSRF), DNS rebinding | Host and Origin checks, `Sec-Fetch-Site`, JSON-only writes, CSP with `frame-ancestors 'none'` |
 | The window | Device names, notes and SNMP text carrying script | Elements built with `h()`, no `innerHTML` with outside text, CSP `default-src 'self'` |
-| Devices on the network | Fanar used to change them, or to scan without asking | SNMP read-only, no sign-in to devices, scans only on a subnet the person types, /20 at most. ISP link pings and certificate reads go only to addresses already in the map; a certificate read opens TLS, reads the certificate and closes, sending nothing |
+| Devices on the network | Fanar used to change them, or to scan without asking | SNMP read-only; SSH only for configuration backups an admin turned on per device, read-only login, only the fixed `show` commands, host key pinned at the first admin-started backup; scans only on a subnet the person types, /20 at most. ISP link pings and certificate reads go only to addresses already in the map; a certificate read opens TLS, reads the certificate and closes, sending nothing |
 | The data folder | A crash or full disk corrupting the map | Atomic writes, daily backups, refuse to start on a map it can't read |
 | The release download | A swapped `fanar.exe` | SHA-256 file with each release, checked by `install.ps1`; built by GitHub Actions |
 | Libraries and Go | Known vulnerabilities | govulncheck in CI, builds with the newest Go |

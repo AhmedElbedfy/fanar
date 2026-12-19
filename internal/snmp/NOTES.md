@@ -1,8 +1,8 @@
 # snmp
 
-Stamp: 1.6.0
+Stamp: 1.8.0
 
-Read-only SNMP: uptime, CPU, memory, interfaces, traffic, port errors and drops, port changes and FortiGate licenses, polled every `SnmpEvery` seconds for devices that name a profile.
+Read-only SNMP: uptime, CPU, memory, interfaces, traffic, port errors and drops, port changes, FortiGate licenses, and serial number, model and firmware (ENTITY-MIB chassis entry, FortiGate system values, or sysDescr), polled every `SnmpEvery` seconds for devices that name a profile.
 
 ## Files
 

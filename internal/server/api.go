@@ -12,6 +12,7 @@ import (
 	"fanar/internal/alerts"
 	"fanar/internal/audit"
 	"fanar/internal/auth"
+	"fanar/internal/backup"
 	"fanar/internal/core"
 	"fanar/internal/discovery"
 	"fanar/internal/expiry"
@@ -25,23 +26,25 @@ import (
 )
 
 type Server struct {
-	e     *monitor.Engine
-	host  string // 127.0.0.1:port in PC mode
-	dir   string
-	quit  func()
-	scan  discovery.Scan
-	n     *alerts.Notifier
-	p     *snmp.Poller
-	disc  discovery.Discovery
-	mode  string
-	auth  *auth.Auth
-	audit *audit.Log
-	net   https.Config
-	wan   *isp.Checker
-	exp   *expiry.Watch
-	fwd   *forward.Forwarder
-	rep   report.Source
-	week  *report.Weekly
+	e      *monitor.Engine
+	host   string // 127.0.0.1:port in PC mode
+	dir    string
+	quit   func()
+	scan   discovery.Scan
+	n      *alerts.Notifier
+	p      *snmp.Poller
+	disc   discovery.Discovery
+	mode   string
+	auth   *auth.Auth
+	audit  *audit.Log
+	net    https.Config
+	wan    *isp.Checker
+	exp    *expiry.Watch
+	fwd    *forward.Forwarder
+	rep    report.Source
+	week   *report.Weekly
+	bak    *backup.Manager
+	bakErr string
 }
 
 // The two modes. PC mode is one person on this PC with no sign-in. Server
@@ -53,17 +56,19 @@ const (
 
 // Options are what the server needs from the rest of the app.
 type Options struct {
-	Engine  *monitor.Engine
-	Host    string // 127.0.0.1:port, the only host name the window may use
-	Dir     string // data folder, shown in settings
-	Quit    func() // stops the app
-	Alerts  *alerts.Notifier
-	SNMP    *snmp.Poller
-	ISP     *isp.Checker       // ISP link checks
-	Expiry  *expiry.Watch      // certificates, licenses and renewal dates
-	Forward *forward.Forwarder // the Wazuh link
-	Report  report.Source      // what the uptime report reads
-	Weekly  *report.Weekly     // sends the report
+	Engine    *monitor.Engine
+	Host      string // 127.0.0.1:port, the only host name the window may use
+	Dir       string // data folder, shown in settings
+	Quit      func() // stops the app
+	Alerts    *alerts.Notifier
+	SNMP      *snmp.Poller
+	ISP       *isp.Checker       // ISP link checks
+	Expiry    *expiry.Watch      // certificates, licenses and renewal dates
+	Backup    *backup.Manager    // configuration backups; nil when off
+	BackupErr string             // why Backup is nil
+	Forward   *forward.Forwarder // the Wazuh link
+	Report    report.Source      // what the uptime report reads
+	Weekly    *report.Weekly     // sends the report
 
 	// Server mode only.
 	Server bool         // true for server mode
@@ -73,7 +78,7 @@ type Options struct {
 }
 
 func NewServer(o Options) *Server {
-	s := &Server{e: o.Engine, host: o.Host, dir: o.Dir, quit: o.Quit, n: o.Alerts, p: o.SNMP, wan: o.ISP, exp: o.Expiry, fwd: o.Forward, rep: o.Report, week: o.Weekly, mode: PC}
+	s := &Server{e: o.Engine, host: o.Host, dir: o.Dir, quit: o.Quit, n: o.Alerts, p: o.SNMP, wan: o.ISP, exp: o.Expiry, fwd: o.Forward, rep: o.Report, week: o.Weekly, bak: o.Backup, bakErr: o.BackupErr, mode: PC}
 	if o.Server {
 		s.mode, s.auth, s.audit, s.net = Remote, o.Auth, o.Audit, o.Net
 	}
@@ -130,6 +135,8 @@ func (s *Server) Handler() http.Handler {
 	s.snmpRoutes(mux)
 	s.monitorRoutes(mux)
 	s.alertRoutes(mux)
+	s.backdropRoutes(mux)
+	s.backupRoutes(mux)
 	mux.HandleFunc("POST /api/quit", func(w http.ResponseWriter, r *http.Request) {
 		if s.mode == Remote { // the service is stopped from Windows, not the window
 			fail(w, 403, "Fanar runs as a Windows service here. Stop it from Services on the server.")
@@ -289,6 +296,9 @@ func (s *Server) putConfig(w http.ResponseWriter, r *http.Request) {
 	s.p.Sync(&c)
 	if s.wan != nil {
 		s.wan.Sync(&c)
+	}
+	if s.bak != nil {
+		s.bak.Sync(&c)
 	}
 	if s.exp != nil {
 		s.exp.Sync(&c)

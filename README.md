@@ -2,7 +2,7 @@
 
 A small network monitor for one PC. Draw the network, see what is up and what is down.
 
-Version 1.7.0. What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
+Version 1.8.0. What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
 
 ![The map with the main firewall down, using made-up test data](docs/preview.png)
 
@@ -89,7 +89,7 @@ The map shows those devices with a blue dotted ring, and a map in maintenance sh
 - A web page counts as working for any answer below HTTP 500. Self-signed certificates are accepted, because only the answer matters.
 - Settings has the defaults: check every 30 seconds, wait 1500 ms for an answer, down after 3 missed checks. Each device can have its own values in **Edit**. Raise the misses for a link that drops a ping now and then, or the wait for a 4G or satellite link.
 - Normally a failed port or web check on a device that still answers ping is a warning. Tick **Count it as down when any check fails** for a server whose service matters more than its ping.
-- Fanar never signs in to a device, never changes a device's settings and stores no device login passwords.
+- Fanar never changes a device's settings. It signs in to a device only for a configuration backup an admin turned on, with a read-only login that types `show` commands and nothing else (see Configuration backups).
 
 ## SNMP graphs
 
@@ -243,6 +243,49 @@ Fanar can send the same alerts as the Windows notification to Telegram, Discord,
 - Messages hold only the alert text and the time, sent over HTTPS. `@everyone` and `@here` in a device name never ping anyone in Discord.
 - **Remove** deletes the key from this PC. To stop a key working everywhere, also delete the bot in @BotFather or the webhook in Discord.
 
+## Maps inside maps
+
+A map can sit inside another, as deep as six levels: Egypt, then Cairo, then Branch 7, then its rack. On the bigger map, each map inside it is one box that shows the state of every device inside it at any depth, such as "2 down of 14". Click the box to open that map; the names at the top lead back.
+
+- In **Edit**, under **Maps inside maps**, pick the map this one is inside, or press **Add a map inside this one**. Drag the boxes to place them.
+- Under **Picture under the map**, add a PNG or JPEG of up to 6 MB, such as an outline of the country or a floor plan, and set its width, place and how light it is. Fanar decodes the picture and draws it again, so nothing else in the file is kept (no location data, nothing hidden after the image). Operators and admins can add one.
+- A device can be on several maps. Deleting a map moves the maps inside it up one level.
+
+## Asset details
+
+Each device can have a serial number, model, firmware, warranty date, asset tag and place: in **Edit**, under **Asset details**, and in its panel.
+
+- **From the device:** for devices with an SNMP profile, Fanar reads the serial number, model and firmware from the chassis entry of ENTITY-MIB, and on FortiGate from its own system values. They show in grey until you press **Fill from the device**, or **Fill empty fields from the devices** for all of them.
+- **From a file:** on the **Devices** page, **Asset details**, then **Import a CSV file**, for example an export from Excel or from another inventory tool. The first line names the columns. Fanar recognises names such as IP, Name, Serial, Model, Version or FortiOS, Warranty or Support until, Asset tag and Location, matches each row to a device by IP address (or by name when there is no address), and shows what will change before anything is saved. Dates can be 2027-03-31 or 31/03/2027. **Export CSV** gives the table back.
+- **Warranty:** warned about like a renewal: 30 days ahead (or what you set), 7 days ahead and when it ends.
+
+## Configuration backups
+
+Each night, Fanar can save the configuration of the devices you choose, compare it with the night before, and keep each version that changed. Only admins can turn it on, see the versions or download them.
+
+**What it does on the device.** It connects over SSH and types only these, then `exit`:
+
+| Device | Commands |
+|---|---|
+| FortiGate | `show` |
+| Cisco IOS | `terminal length 0`, `terminal width 0`, `show running-config` |
+
+A FortiGate's pager is answered with a space if the login can't turn it off. Nothing that changes the device is ever typed.
+
+**Set it up**
+
+1. Make a read-only user on the device, allowed only from the server that runs Fanar. **Settings**, **Configuration backups**, **How to make a read-only login** shows the commands for FortiGate (an admin profile with read access and a trusted host) and Cisco (a parser view that allows only the commands above, and an access list on the SSH lines).
+2. In **Settings**, **Configuration backups**, press **Add a login**. Let Fanar make its own key (best: the device never learns a secret it could reuse) and put the public key it shows on the device user, or type a password.
+3. In the device's **Edit**, under **Configuration backup**, turn it on and pick FortiGate or Cisco and the login.
+4. In the device's panel, press **Back up now**. This first backup, started by you, saves the device's SSH key. If the key ever changes, Fanar stops before signing in and alerts you; if the device was replaced, press **Trust its new key**.
+5. Pick the hour in Settings (2:00 by default). Backups run four at a time.
+
+**Versions.** In the device's panel, **Versions** lists each saved version with the lines added and removed. **What changed** shows the difference with the version before it; **Whole configuration** shows it all. Passwords, pre-shared keys, secrets and SNMP communities are masked there. **Download, with secrets** gives the file as the device printed it and writes who downloaded it to the audit log.
+
+**How they are kept.** Each version is encrypted with AES-256-GCM in `data\backups\<device>\`, under a key kept in `backup.json` and sealed with Windows DPAPI, like the logins' passwords and keys. A version is saved only when the configuration changed; a FortiGate writes new ENC values every time, and Fanar does not count those as a change. The last 60 versions of each device are kept.
+
+**Alerts.** A failed backup alerts once, until one works again. A changed configuration is logged, and sent to Wazuh when the link is on, but sends no alert.
+
 ## Quiet hours, escalation and areas
 
 Open **Settings**, then **Quiet hours and escalation**. Only admins change these in server mode.
@@ -320,6 +363,9 @@ Everything is in the `data` folder beside `fanar.exe`:
 | `alerts.json` | Telegram bot token, Discord webhook and email settings with the password or client secret, sealed, only if you add them |
 | `forward.json` | Wazuh or syslog server, only if you add it |
 | `report.json` | When the last weekly report was sent |
+| `backup.json` | Configuration backup logins (password or key, sealed), the devices to back up and their SSH keys, the key for the backup files (sealed) |
+| `backups\` | Configuration versions, encrypted |
+| `backdrops\` | Pictures under maps |
 | `snmp.json` | SNMP profiles: communities and SNMPv3 users and passwords, only if you add them |
 | `snmp-history.bin` | SNMP graphs: every poll for 2 hours, 5-minute averages for 24 hours |
 | `isp-history.bin` | ISP links: every round for 24 hours, 15-minute totals for 31 days |
@@ -455,6 +501,7 @@ Each feature has its own folder with its own tests and a short `NOTES.md`. [AGEN
 | `internal/alerts` | Telegram, Discord and email alerts, and keeping their keys out of the window |
 | `internal/forward` | Events and the audit log to Wazuh or any syslog server |
 | `internal/report` | The uptime report: totals, text, the PDF and the weekly schedule |
+| `internal/backup` | Configuration backups over SSH: logins, the nightly run, encrypted versions, masking and comparing |
 | `internal/snmp` | SNMP profiles and their secrets, polling, traffic and the short history |
 | `internal/discovery` | Scan a subnet, and Draw the map for me: ping, then LLDP and CDP over SNMP |
 | `internal/isp` | ISP links: bursts of pings, loss, latency and jitter, states and their history |
@@ -466,7 +513,7 @@ Each feature has its own folder with its own tests and a short `NOTES.md`. [AGEN
 | `internal/service` | The Windows service: install, uninstall, run |
 | `internal/secrets` | Seals keys with Windows DPAPI |
 | `internal/tray` | Tray icon, menu and notifications on Windows |
-| `ui/` | The window: `app.js` (top bar, sections, settings), `map.js`, `panel.js` (device panel), `add.js` (add-device guide and How Fanar works), `snmp.js` (SNMP profiles, graphs, traffic on cables, Draw the map for me), `ports.js` (the ports like the front of a switch), `isp.js` (ISP links), `expiry.js` (renewals), `alerts.js` (quiet hours, escalation, email, Wazuh, Acknowledge, the uptime report), `util.js` |
+| `ui/` | The window: `app.js` (top bar, sections, settings), `map.js`, `panel.js` (device panel), `add.js` (add-device guide and How Fanar works), `snmp.js` (SNMP profiles, graphs, traffic on cables, Draw the map for me), `ports.js` (the ports like the front of a switch), `isp.js` (ISP links), `expiry.js` (renewals), `alerts.js` (quiet hours, escalation, email, Wazuh, Acknowledge, the uptime report), `assets.js` (asset details and CSV import), `backup.js` (configuration backups), `util.js` |
 | `tools/notescheck` | Checks that each folder's `NOTES.md` was stamped after its last code change |
 | `res/` | Icons and Windows version info. `rsrc_windows_amd64.syso` is built from `fanar.rc` |
 | `examples/` | The sample map |
@@ -478,8 +525,8 @@ Each feature has its own folder with its own tests and a short `NOTES.md`. [AGEN
 Set `Version` in `internal/core/version.go` (and in `res/fanar.rc` and `res/fanar.manifest`, then rebuild `rsrc_windows_amd64.syso`), commit, then push a matching tag:
 
 ```bash
-git tag v1.7.0
-git push origin v1.7.0
+git tag v1.8.0
+git push origin v1.8.0
 ```
 
 To rebuild `rsrc_windows_amd64.syso` with LLVM on any system:

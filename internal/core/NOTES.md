@@ -1,6 +1,6 @@
 # core
 
-Stamp: 1.7.0
+Stamp: 1.8.0
 
 The shared base. Every other folder may import it; it imports none of them.
 
@@ -28,6 +28,8 @@ The shared base. Every other folder may import it; it imports none of them.
 ## Gotchas
 
 - Quiet hours (`Settings.Quiet`), escalation minutes and the weekly report time are clamped in `Clean`; a bad time falls back to 22:00 and 07:00.
+- Maps can sit inside maps (`Map.Parent`, drawn at `Map.At` on the parent). `tidyTree` in `Clean` drops a parent that is missing, makes a loop or goes past `MaxDepth`; `Within(id)` lists a map and everything inside it. `Map.Bg` describes a picture under the map; the picture itself is in `backdrops/`, written only by the server.
+- `Device.Asset` holds serial, model, firmware, warranty (a date), tag and place, cleaned to one line each.
 - `Config.AreaOf(dev)` gives the smallest area (zone) a device sits in, for grouped alerts and reports.
 - An ISP link with no address yet is dropped by `Clean`, not refused, because the window saves while you type.
 

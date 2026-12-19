@@ -97,3 +97,26 @@ func TestWords(t *testing.T) {
 		}
 	}
 }
+
+func TestWarrantyIsARenewal(t *testing.T) {
+	w, _, c := setup(t, filepath.Join(t.TempDir(), "expiry.json"))
+	c.Devices[1].Asset = core.Asset{Serial: "FOC1234X0AB", Warranty: "2027-02-01"}
+	if err := c.Clean(); err != nil {
+		t.Fatal(err)
+	}
+	w.Sync(c)
+	items, _ := w.Items()
+	found := false
+	for _, it := range items {
+		if it.Kind == Warranty && it.Dev == "sw" && time.Unix(it.Expires, 0).Format("2006-01-02") == "2027-02-01" {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("no warranty item: %+v", items)
+	}
+	c.Devices[1].Asset.Warranty = "next year"
+	if c.Clean() == nil {
+		t.Error("a bad warranty date was accepted")
+	}
+}

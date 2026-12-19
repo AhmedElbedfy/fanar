@@ -18,6 +18,7 @@ import (
 	"fanar/internal/alerts"
 	"fanar/internal/audit"
 	"fanar/internal/auth"
+	"fanar/internal/backup"
 	"fanar/internal/core"
 	"fanar/internal/expiry"
 	"fanar/internal/forward"
@@ -62,9 +63,16 @@ func newOffice(t *testing.T) *office {
 	e.SetConfig(core.DefaultConfig(), time.Now())
 	wan := isp.New("", nil)
 	src := report.Source{Config: e.Config, Totals: e.Totals, Events: e.Events, ISP: wan.Uptime}
+	bak, err := backup.New(filepath.Join(dir, "backup.json"), filepath.Join(dir, "backups"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg := core.DefaultConfig()
+	cfg.Devices = []core.Device{{ID: "fw", Name: "Branch FortiGate", Type: "firewall", Addr: "192.0.2.1", Ping: true, TCP: []int{}, Pos: map[string][2]float64{"main": {0, 0}}}}
+	bak.Sync(cfg)
 	s := NewServer(Options{Engine: e, Dir: dir, Alerts: n, SNMP: p, ISP: wan, Expiry: expiry.New(filepath.Join(dir, "expiry.json")),
 		Forward: forward.New(filepath.Join(dir, "forward.json")), Report: src, Weekly: report.NewWeekly(filepath.Join(dir, "report.json"), src, n.Report),
-		Server: true, Auth: a, Audit: l, Net: https.Default()})
+		Backup: bak, Server: true, Auth: a, Audit: l, Net: https.Default()})
 	return &office{t: t, h: s.Handler(), a: a, log: l, dir: dir, alert: n}
 }
 

@@ -1,5 +1,5 @@
 // Start-up, top bar, device list, log, dialogs and live updates.
-import { S, h, svg, icon, $, ib, btn, dot, stat, dev, title, tally, worst, ms, pct, span, now, when, clock, dayName, many, uid, change, commit, pickSel, one, kindName, KINDS, monitored, toast, api, STATUS, MEANS, index, doUndo, doRedo, saving, mapDevs, dialog, pref, maintActive, untilText, inMaint } from './util.js'
+import { S, h, svg, icon, $, ib, btn, dot, stat, dev, title, tally, worst, mapPath, devsWithin, ms, pct, span, now, when, clock, dayName, many, uid, change, commit, pickSel, one, kindName, KINDS, monitored, toast, api, STATUS, MEANS, index, doUndo, doRedo, saving, mapDevs, dialog, pref, maintActive, untilText, inMaint } from './util.js'
 import { draw, paint, camera, fit, zoom, tools, setTool, stop, zoomBar, addBlock, newDevice, reveal } from './map.js'
 import { panel, panelLive, fold, say, remove, headline, goTo, explain, endMapMaint } from './panel.js'
 import { addDevice, howItWorks } from './add.js'
@@ -9,6 +9,8 @@ import { session, signIn, firstSteps, accountCards, signOut } from './account.js
 import { ispView } from './isp.js'
 import { expiryCard } from './expiry.js'
 import { policyCards, reportDialog, ackRow, ackAll, emailBox, wazuhCard } from './alerts.js'
+import { assetsDialog } from './assets.js'
+import { backupCard } from './backup.js'
 
 // ---------- Theme, sound, window title ----------
 
@@ -64,8 +66,17 @@ function bar() {
   $('#tabs').hidden = !onMap
   $('#where').hidden = onMap
   $('#where').textContent = NAV.find(n => n[0] === S.view)?.[1] || ''
-  if (onMap) $('#tabs').replaceChildren(...S.cfg.maps.map(m => h('button', { type: 'button', 'aria-current': String(m.id === S.map), dir: 'auto', onclick: () => { S.map = m.id; pref('map', m.id); if (S.sel.kind !== 'dev' || ![...S.sel.ids].every(i => dev(i)?.pos[m.id])) S.sel = { kind: '', ids: new Set() }; view('map') } }, dot(S.blind ? 'unseen' : worst(mapDevs(m.id).filter(d => !d.paused))), m.name)),
-    S.edit || S.cfg.maps.length > 1 ? ib('plus', 'Add another map', () => { const m = { id: uid(), name: 'New map' }; S.sel = { kind: '', ids: new Set() }; change(c => { c.maps.push(m); S.map = m.id }); S.on.edit(true); view('map') }) : '')
+  if (onMap) {
+    const path = mapPath(S.map), top = path[0]?.id || S.map
+    const tab = (m, cur, crumb) => h('button', { type: 'button', class: crumb ? 'crumb' : '', 'aria-current': String(cur), dir: 'auto', onclick: () => S.on.openMap(m.id) }, crumb ? '' : dot(S.blind ? 'unseen' : worst(devsWithin(m.id).filter(d => !d.paused))), m.name)
+    const tabs = []
+    for (const m of S.cfg.maps.filter(m => !m.parent)) {
+      tabs.push(tab(m, m.id === top && path.length === 1))
+      if (m.id === top && path.length > 1) for (const p of path.slice(1)) tabs.push(h('span', { class: 'sepr', 'aria-hidden': 'true' }, '›'), tab(p, p.id === S.map, true))
+    }
+    $('#tabs').replaceChildren(...tabs,
+      S.edit || S.cfg.maps.length > 1 ? ib('plus', 'Add another map', () => { const m = { id: uid(), name: 'New map' }; S.sel = { kind: '', ids: new Set() }; change(c => { c.maps.push(m); S.map = m.id }); S.on.edit(true); view('map') }) : '')
+  }
   $('#lamps').replaceChildren(...lamps())
   nav()
   const night = document.documentElement.dataset.theme === 'night'
@@ -133,7 +144,7 @@ function listView() {
   const key = cols.find(c => c[0] === sort[0])[2]
   const rows = found().sort((a, b) => { const x = key(a), y = key(b); return ((typeof x === 'number' ? x - y : natural(x, y)) * sort[1]) || natural(title(a), title(b)) })
   el.replaceChildren(
-    h('div', { class: 'tb' }, h('h2', {}, S.filter ? `${STATUS[S.filter][0]}: ${many(rows.length, 'device')}` : many(rows.length, 'device')), S.filter ? btn('Show all', () => { S.filter = ''; all() }) : '', S.filter ? h('span', { class: 'dim' }, MEANS[S.filter]) : '', h('span', { class: 'sp' }), btn('Add device', () => S.on.add(), '', 'plus'), rows.length ? btn('Export CSV', () => download(`fanar-devices-${stamp()}.csv`, csv([['Status', 'Name', 'Address', 'Type', 'Latency ms', 'Average ms 24h', 'Missed % 24h', 'Uptime % 24h', 'Uptime % 7d', 'Uptime % 30d', 'In this state since'], ...rows.map(d => { const l = S.live.get(d.id) || {}, s = st(d.id), n = v => v == null || v < 0 ? '' : +v.toFixed(3); return [STATUS[stat(d)][0], title(d), d.addr, kindName(d.type), n(l.ms), n(s.avg24), n(s.loss24), n(s.up24), n(s.up7), n(s.up30), l.since ? iso(l.since) : ''] })]))) : ''),
+    h('div', { class: 'tb' }, h('h2', {}, S.filter ? `${STATUS[S.filter][0]}: ${many(rows.length, 'device')}` : many(rows.length, 'device')), S.filter ? btn('Show all', () => { S.filter = ''; all() }) : '', S.filter ? h('span', { class: 'dim' }, MEANS[S.filter]) : '', h('span', { class: 'sp' }), btn('Asset details', () => assetsDialog()), btn('Add device', () => S.on.add(), '', 'plus'), rows.length ? btn('Export CSV', () => download(`fanar-devices-${stamp()}.csv`, csv([['Status', 'Name', 'Address', 'Type', 'Latency ms', 'Average ms 24h', 'Missed % 24h', 'Uptime % 24h', 'Uptime % 7d', 'Uptime % 30d', 'In this state since'], ...rows.map(d => { const l = S.live.get(d.id) || {}, s = st(d.id), n = v => v == null || v < 0 ? '' : +v.toFixed(3); return [STATUS[stat(d)][0], title(d), d.addr, kindName(d.type), n(l.ms), n(s.avg24), n(s.loss24), n(s.up24), n(s.up7), n(s.up30), l.since ? iso(l.since) : ''] })]))) : ''),
     rows.length ? h('table', {}, h('thead', {}, h('tr', {}, cols.map(([k, t, , , c]) => h('th', { class: c, 'aria-sort': sort[0] === k ? (sort[1] > 0 ? 'ascending' : 'descending') : null }, h('button', { type: 'button', onclick: () => { sort = [k, sort[0] === k ? -sort[1] : c === 'n' ? -1 : 1]; listView() } }, t, sort[0] === k ? (sort[1] > 0 ? ' ↑' : ' ↓') : ''))))),
       h('tbody', {}, rows.map(d => h('tr', { class: `go s-${stat(d)}${one() === d.id ? ' sel' : ''}`, tabindex: '0', onclick: () => pickSel('dev', [d.id]), onkeydown: e => { if (e.key === 'Enter') pickSel('dev', [d.id]) }, ondblclick: () => { view('map'); goTo(d.id) } }, cols.map(c => h('td', { class: c[4] }, c[3](d)))))))
       : h('div', { class: 'none' }, S.cfg.devices.length ? 'No device matches.' : ['No devices yet. ', h('button', { class: 'lk', type: 'button', onclick: () => S.on.add() }, 'Add the first one'), '.']))
@@ -293,8 +304,8 @@ function settingsPage() {
   const card = (name, lead, ...kids) => h('section', { class: 'card' }, h('h3', {}, name), lead && h('p', { class: 'dim' }, lead), ...kids)
   const server = S.mode === 'server', admin = !server || S.me?.role === 'admin'
   const about = server
-    ? `Fanar ${S.version}, server mode. It is served over HTTPS to the office network only, and everyone signs in. Passwords are hashed with Argon2id, and the keys it keeps (SNMP profiles, the Telegram bot token, the Discord webhook, the email password or client secret) are sealed with Windows DPAPI. Fanar never signs in to a device and never changes one.`
-    : `Fanar ${S.version}. The window is served on this PC only, so other PCs cannot open it. Fanar never signs in to a device and never changes one. The only keys it keeps are the SNMP profiles, a Telegram bot token, a Discord webhook and an email password or client secret, if you add them, sealed with Windows DPAPI.`
+    ? `Fanar ${S.version}, server mode. It is served over HTTPS to the office network only, and everyone signs in. Passwords are hashed with Argon2id, and the keys it keeps (SNMP profiles, the Telegram bot token, the Discord webhook, the email password or client secret, backup logins) are sealed with Windows DPAPI. Fanar never changes a device. It signs in only for a configuration backup an admin turned on, and only reads.`
+    : `Fanar ${S.version}. The window is served on this PC only, so other PCs cannot open it. Fanar never changes a device. It signs in only for a configuration backup you turned on, and only reads. The keys it keeps (SNMP profiles, a Telegram bot token, a Discord webhook, an email password or client secret, backup logins) are sealed with Windows DPAPI.`
   const appearance = card('Appearance', 'Auto follows the Windows setting for light or dark apps.',
     h('div', { class: 'seg', role: 'group', 'aria-label': 'Colours', style: 'margin-top:10px' }, [['auto', 'Auto'], ['day', 'Light'], ['night', 'Dark']].map(([v, t]) => h('button', { type: 'button', 'aria-pressed': String(theme === v), onclick: () => { setTheme(v); bar(); settingsPage() } }, t))))
   const how = card('How Fanar works', 'What it checks, how often, what the colours mean, and what it never does.',
@@ -317,6 +328,7 @@ function settingsPage() {
       h('div', { class: 'two', style: 'margin-top:8px' }, num('Warn before renewals (days)', 'warnDays', 1, 180, 'Certificates, licenses and dates. Again 7 days ahead, and when expired.')), ...remoteAlerts()),
     ...policyCards(card, num, ck),
     wz,
+    backupCard(card, s, change),
     card('ISP links', `Each round, Fanar sends ${s.wanPings} pings, one after another, to the far side of every ISP link, and keeps loss, latency and jitter. A link is poor after three poor rounds in a row.`,
       h('div', { class: 'two' }, num('Round every (seconds)', 'wanEvery', 30, 600, 'Each link can have its own limits, in Edit.'), num('Pings each round', 'wanPings', 3, 20, 'More pings show loss more precisely.'))),
     card('SNMP graphs', `Fanar asks each device that has an SNMP profile for its port traffic, uptime, CPU and memory, every ${s.snmpEvery} seconds. It only reads, and never changes anything on a device.`,
@@ -441,9 +453,17 @@ function listen() {
 let listTimer
 const listSoon = () => { listTimer ||= setTimeout(() => { listTimer = null; if (S.view === 'list') listView() }, 1500) }
 
+// Opens a map: from a tab, a crumb, or a map box drawn on its parent.
+S.on.openMap = id => {
+  if (!S.cfg.maps.some(m => m.id === id)) return
+  S.map = id; pref('map', id)
+  if (S.sel.kind !== 'dev' || ![...S.sel.ids].every(i => dev(i)?.pos[id])) S.sel = { kind: '', ids: new Set() }
+  view('map')
+}
 S.on.cfg = (o = {}) => { bar(); tools(); banner(); if (S.view === 'map') draw(); else table(); if (!o.keepPanel) panel() }
 S.on.sel = () => { if (S.view === 'map') paint(); else if (S.view === 'list') listView(); panel() }
 S.on.undo = doUndo
+S.on.download = download; S.on.csv = csv
 const looking = () => S.mode === 'server' && S.me?.role === 'viewer' && (toast('Only an operator or an admin can change the map.'), true)
 S.on.add = () => { if (looking()) return; if (S.wall) wall(false); addDevice(view) }
 S.on.view = v => view(v)

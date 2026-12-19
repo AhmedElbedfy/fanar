@@ -1,8 +1,8 @@
 # expiry
 
-Stamp: 1.6.0
+Stamp: 1.8.0
 
-Things that run out, and an alert before they do: TLS certificates read from devices, FortiGate licenses reported over SNMP, and renewal dates typed in Edit (`core.Due`).
+Things that run out, and an alert before they do: TLS certificates read from devices, FortiGate licenses reported over SNMP, renewal dates typed in Edit (`core.Due`), and each device's warranty date (`core.Asset.Warranty`).
 
 ## Files
 
