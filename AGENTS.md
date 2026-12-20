@@ -92,6 +92,7 @@ go test ./...                  # all tests (add -race in CI)
 go vet ./...
 gofmt -l .                     # must print nothing
 go run ./tools/notescheck      # notes are up to date
+node --test ui/pick.test.mjs   # the window's logic for selecting, copying and moving devices
 GOOS=windows go vet ./...      # the Windows-only files
 CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "-s -w -H windowsgui" -o fanar.exe .
 go run . -data ./data-test     # PC mode; the window is at http://127.0.0.1:8470/
@@ -119,7 +120,8 @@ What Fanar protects, and from whom:
 | Pictures under maps | A file carrying script or hidden data | PNG or JPEG only, at most 6000 by 6000, decoded and encoded again; served as an image with nosniff |
 | Syslog and Wazuh lines | Carrying secrets to another system | Lines are built from a fixed list of fields; passwords, keys, codes and tokens are never among them. Over UDP or TCP without TLS, so keep the syslog server on the office network |
 | The API on 127.0.0.1 | A web page in the same browser posting to it (CSRF), DNS rebinding | Host and Origin checks, `Sec-Fetch-Site`, JSON-only writes, CSP with `frame-ancestors 'none'` |
-| The window | Device names, notes and SNMP text carrying script | Elements built with `h()`, no `innerHTML` with outside text, CSP `default-src 'self'` |
+| The window | Device names, notes and SNMP text carrying script | Elements built with `h()`, no `innerHTML` with outside text, CSP `default-src 'self'`; menus too; only `http(s)://` web pages open from a menu |
+| Files dropped on the window | A crafted file, or a drop by mistake | Only `.json`, `.csv`, `.txt`, `.png` and `.jpg` are taken, up to 5 MB (6 MB for pictures); a map file replaces the map only after asking and goes through `Config.Clean` like any edit; a list only fills Paste a list as text; a picture goes through the same decode and re-encode as one picked in Edit; viewers can't drop; Ctrl Z undoes it |
 | Devices on the network | Fanar used to change them, or to scan without asking | SNMP read-only; SSH only for configuration backups an admin turned on per device, read-only login, only the fixed `show` commands, host key pinned at the first admin-started backup; scans only on a subnet the person types, /20 at most. ISP link pings and certificate reads go only to addresses already in the map; a certificate read opens TLS, reads the certificate and closes, sending nothing |
 | The data folder | A crash or full disk corrupting the map | Atomic writes, daily backups, refuse to start on a map it can't read |
 | The release download | A swapped `fanar.exe` | SHA-256 file with each release, checked by `install.ps1`; built by GitHub Actions |
@@ -144,7 +146,7 @@ Not yet covered: rotating `audit.jsonl`, and Linux or Docker installs. See SECUR
 
 ## Before you open a pull request
 
-- [ ] Tests added or updated, and `go test ./...`, `go vet ./...`, `gofmt -l .` pass
+- [ ] Tests added or updated, and `go test ./...`, `go vet ./...`, `gofmt -l .`, `node --test ui/pick.test.mjs` pass
 - [ ] `NOTES.md` checked and stamped in every folder whose code changed
 - [ ] No secrets, real addresses or company names in code, tests, examples or docs
 - [ ] New input is validated in Go; request bodies are size-limited

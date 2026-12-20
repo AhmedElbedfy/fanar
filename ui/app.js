@@ -1,7 +1,10 @@
 // Start-up, top bar, device list, log, dialogs and live updates.
 import { S, h, svg, icon, $, ib, btn, dot, stat, dev, title, tally, worst, mapPath, devsWithin, ms, pct, span, now, when, clock, dayName, many, uid, change, commit, pickSel, one, kindName, KINDS, monitored, toast, api, STATUS, MEANS, index, doUndo, doRedo, saving, mapDevs, dialog, pref, maintActive, untilText, inMaint } from './util.js'
-import { draw, paint, camera, fit, zoom, tools, setTool, stop, zoomBar, addBlock, newDevice, reveal } from './map.js'
-import { panel, panelLive, fold, say, remove, headline, goTo, explain, endMapMaint } from './panel.js'
+import { draw, paint, camera, fit, zoom, tools, setTool, stop, zoomBar, addBlock, newDevice, reveal, addAt, startJoin, lastAt, selPoint, centre } from './map.js'
+import { menu, menuOpen } from './menu.js'
+import { menuFor, copy, pasteAt, duplicate, canEdit, clipSize, clipText } from './acts.js'
+import { range, fileKind, reorder } from './pick.js'
+import { panel, panelLive, fold, say, remove, headline, goTo, explain, endMapMaint, setBackdrop } from './panel.js'
 import { addDevice, howItWorks } from './add.js'
 import { snmpSettings, snmpLive, snmpPanel, discover } from './snmp.js'
 import { rates } from './map.js'
@@ -71,7 +74,7 @@ function bar() {
   $('#where').textContent = NAV.find(n => n[0] === S.view)?.[1] || ''
   if (onMap) {
     const path = mapPath(S.map), top = path[0]?.id || S.map
-    const tab = (m, cur, crumb) => h('button', { type: 'button', class: crumb ? 'crumb' : '', 'aria-current': String(cur), dir: 'auto', onclick: () => S.on.openMap(m.id) }, crumb ? '' : dot(S.blind ? 'unseen' : worst(devsWithin(m.id).filter(d => !d.paused))), m.name)
+    const tab = (m, cur, crumb) => h('button', { type: 'button', class: crumb ? 'crumb' : '', 'aria-current': String(cur), dir: 'auto', 'data-map': m.id, onclick: e => { if (!tabMoved) S.on.openMap(m.id) }, oncontextmenu: e => { e.preventDefault(); menu(e.clientX, e.clientY, menuFor({ kind: 'tab', id: m.id }), e.currentTarget) }, onpointerdown: crumb ? null : e => tabDrag(e, m.id) }, crumb ? '' : dot(S.blind ? 'unseen' : worst(devsWithin(m.id).filter(d => !d.paused))), m.name)
     const tabs = []
     for (const m of S.cfg.maps.filter(m => !m.parent)) {
       tabs.push(tab(m, m.id === top && path.length === 1))
@@ -97,6 +100,34 @@ function bar() {
     ib(night ? 'sun' : 'moon', night ? 'Light mode' : 'Dark mode', () => { setTheme(night ? 'day' : 'night'); bar(); if (S.view === 'settings') table() }),
     S.me ? ib('user', `Signed in as ${S.me.name}. Click to sign out.`, () => { if (confirm(`Sign out ${S.me.name}?`)) signOut() }) : '')
   badge()
+}
+
+// Drag a top map's tab sideways to put the maps in another order.
+let tabMoved = false
+function tabDrag(e, id) {
+  tabMoved = false
+  if (e.button !== 0 || !canEdit() || e.pointerType === 'touch') return
+  const x0 = e.clientX, el = e.currentTarget
+  let to = null
+  const move = m => {
+    if (!tabMoved && Math.abs(m.clientX - x0) < 8) return
+    tabMoved = true; el.classList.add('moving')
+    const t = document.elementFromPoint(m.clientX, m.clientY)?.closest?.('#tabs [data-map]:not(.crumb)')
+    for (const b of $('#tabs').querySelectorAll('.dropl,.dropr')) b.classList.remove('dropl', 'dropr')
+    to = null
+    if (t && t !== el) { const r = t.getBoundingClientRect(), after = m.clientX > r.left + r.width / 2; t.classList.add(after ? 'dropr' : 'dropl'); to = { id: t.dataset.map, after } }
+  }
+  const up = () => {
+    removeEventListener('pointermove', move); removeEventListener('pointerup', up)
+    el.classList.remove('moving')
+    for (const b of $('#tabs').querySelectorAll('.dropl,.dropr')) b.classList.remove('dropl', 'dropr')
+    if (!to) return setTimeout(() => { tabMoved = false })
+    const tops = S.cfg.maps.filter(m => !m.parent), i = tops.findIndex(m => m.id === to.id)
+    const before = to.after ? tops[i + 1]?.id || '' : to.id
+    change(c => { const t = reorder(c.maps.filter(m => !m.parent), id, before); let k = 0; c.maps = c.maps.map(m => m.parent ? m : t[k++]) })
+    setTimeout(() => { tabMoved = false })
+  }
+  addEventListener('pointermove', move); addEventListener('pointerup', up)
 }
 
 function banner() {
@@ -134,8 +165,37 @@ function found() {
 
 function table() { S.view === 'list' ? listView() : S.view === 'settings' ? settingsPage() : S.view === 'isp' ? ispView($('#table')) : logView() }
 
+// The rows in the order shown, and the row a Shift-click counts from.
+let listOrder = [], anchor = ''
+const picked = () => S.sel.kind === 'dev' ? S.sel.ids : new Set()
+// Click picks one row, Ctrl-click adds or removes a row, Shift-click picks
+// every row from the last one clicked.
+function rowPick(e, id) {
+  const add = e.ctrlKey || e.metaKey
+  if (e.shiftKey && anchor) { const ids = range(listOrder, anchor, id); return pickSel('dev', add ? [...new Set([...picked(), ...ids])] : ids) }
+  anchor = id
+  pickSel('dev', [id], add)
+}
+function rowKey(e, id) {
+  const tr = e.currentTarget
+  if (e.key === 'Enter') return rowPick(e, id)
+  if (e.key === ' ') { e.preventDefault(); anchor = id; return pickSel('dev', [id], true) }
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault()
+    const next = listOrder[listOrder.indexOf(id) + (e.key === 'ArrowDown' ? 1 : -1)]
+    if (!next) return
+    if (e.shiftKey) { anchor ||= id; pickSel('dev', range(listOrder, anchor, next)) } else { anchor = next; pickSel('dev', [next]) }
+    tr.parentElement.querySelector(`tr[data-id="${CSS.escape(next)}"]`)?.focus()
+  }
+}
+function rowMenu(e, id) {
+  e.preventDefault()
+  if (!picked().has(id)) { anchor = id; pickSel('dev', [id]) }
+  menu(e.clientX, e.clientY, menuFor({ kind: 'dev', ids: [...S.sel.ids] }), $('#table'))
+}
+
 function listView() {
-  const el = $('#table'), keep = el.scrollTop, st = id => S.stats[id] || {}
+  const el = $('#table'), keep = el.scrollTop, st = id => S.stats[id] || {}, focus = document.activeElement?.closest?.('#table tr[data-id]')?.dataset.id
   const cols = [
     ['status', 'Status', d => STATUS[stat(d)][1], d => h('span', { class: 'st' }, dot(stat(d)), STATUS[stat(d)][0])],
     ['name', 'Name', d => title(d), d => h('b', { dir: 'auto', style: 'font-weight:600' }, title(d))],
@@ -151,12 +211,18 @@ function listView() {
   ]
   const key = cols.find(c => c[0] === sort[0])[2]
   const rows = found().sort((a, b) => { const x = key(a), y = key(b); return ((typeof x === 'number' ? x - y : natural(x, y)) * sort[1]) || natural(title(a), title(b)) })
+  listOrder = rows.map(d => d.id)
+  const sel = picked(), nSel = rows.filter(d => sel.has(d.id)).length
+  const every = h('input', { type: 'checkbox', 'aria-label': 'Select every device shown', checked: nSel > 0 && nSel === rows.length, onclick: e => e.stopPropagation(), onchange: e => pickSel('dev', e.target.checked ? listOrder : []) })
+  every.indeterminate = nSel > 0 && nSel < rows.length
   el.replaceChildren(
-    h('div', { class: 'tb' }, h('h2', {}, S.filter ? `${STATUS[S.filter][0]}: ${many(rows.length, 'device')}` : many(rows.length, 'device')), S.filter ? btn('Show all', () => { S.filter = ''; all() }) : '', S.filter ? h('span', { class: 'dim' }, MEANS[S.filter]) : '', h('span', { class: 'sp' }), btn('Asset details', () => assetsDialog()), btn('Add device', () => S.on.add(), '', 'plus'), rows.length ? btn('Export CSV', () => download(`fanar-devices-${stamp()}.csv`, csv([['Status', 'Name', 'Address', 'Type', 'Latency ms', 'Average ms 24h', 'Missed % 24h', 'Uptime % 24h', 'Uptime % 7d', 'Uptime % 30d', 'In this state since'], ...rows.map(d => { const l = S.live.get(d.id) || {}, s = st(d.id), n = v => v == null || v < 0 ? '' : +v.toFixed(3); return [STATUS[stat(d)][0], title(d), d.addr, kindName(d.type), n(l.ms), n(s.avg24), n(s.loss24), n(s.up24), n(s.up7), n(s.up30), l.since ? iso(l.since) : ''] })]))) : ''),
-    rows.length ? h('table', {}, h('thead', {}, h('tr', {}, cols.map(([k, t, , , c]) => h('th', { class: c, 'aria-sort': sort[0] === k ? (sort[1] > 0 ? 'ascending' : 'descending') : null }, h('button', { type: 'button', onclick: () => { sort = [k, sort[0] === k ? -sort[1] : c === 'n' ? -1 : 1]; listView() } }, t, sort[0] === k ? (sort[1] > 0 ? ' ↑' : ' ↓') : ''))))),
-      h('tbody', {}, rows.map(d => h('tr', { class: `go s-${stat(d)}${one() === d.id ? ' sel' : ''}`, tabindex: '0', onclick: () => pickSel('dev', [d.id]), onkeydown: e => { if (e.key === 'Enter') pickSel('dev', [d.id]) }, ondblclick: () => { view('map'); goTo(d.id) } }, cols.map(c => h('td', { class: c[4] }, c[3](d)))))))
+    h('div', { class: 'tb' }, h('h2', {}, S.filter ? `${STATUS[S.filter][0]}: ${many(rows.length, 'device')}` : many(rows.length, 'device')), sel.size > 1 ? h('span', { class: 'picked' }, `${sel.size} selected`, btn('Clear', () => pickSel('', []))) : '', S.filter ? btn('Show all', () => { S.filter = ''; all() }) : '', S.filter ? h('span', { class: 'dim' }, MEANS[S.filter]) : '', h('span', { class: 'sp' }), btn('Asset details', () => assetsDialog()), btn('Add device', () => S.on.add(), '', 'plus'), rows.length ? btn('Export CSV', () => download(`fanar-devices-${stamp()}.csv`, csv([['Status', 'Name', 'Address', 'Type', 'Latency ms', 'Average ms 24h', 'Missed % 24h', 'Uptime % 24h', 'Uptime % 7d', 'Uptime % 30d', 'In this state since'], ...rows.map(d => { const l = S.live.get(d.id) || {}, s = st(d.id), n = v => v == null || v < 0 ? '' : +v.toFixed(3); return [STATUS[stat(d)][0], title(d), d.addr, kindName(d.type), n(l.ms), n(s.avg24), n(s.loss24), n(s.up24), n(s.up7), n(s.up30), l.since ? iso(l.since) : ''] })]))) : ''),
+    rows.length ? h('table', { class: 'devs' }, h('thead', {}, h('tr', {}, h('th', { class: 'pk' }, every), cols.map(([k, t, , , c]) => h('th', { class: c, 'aria-sort': sort[0] === k ? (sort[1] > 0 ? 'ascending' : 'descending') : null }, h('button', { type: 'button', onclick: () => { sort = [k, sort[0] === k ? -sort[1] : c === 'n' ? -1 : 1]; listView() } }, t, sort[0] === k ? (sort[1] > 0 ? ' ↑' : ' ↓') : ''))))),
+      h('tbody', {}, rows.map(d => h('tr', { class: `go s-${stat(d)}${sel.has(d.id) ? ' sel' : ''}`, tabindex: '0', 'data-id': d.id, 'aria-selected': String(sel.has(d.id)), onclick: e => rowPick(e, d.id), onkeydown: e => rowKey(e, d.id), oncontextmenu: e => rowMenu(e, d.id), ondblclick: () => { if (Object.keys(d.pos).length) { view('map'); goTo(d.id) } } },
+        h('td', { class: 'pk' }, h('input', { type: 'checkbox', checked: sel.has(d.id), 'aria-label': 'Select ' + title(d), tabindex: '-1', onclick: e => { e.stopPropagation(); anchor = d.id; pickSel('dev', [d.id], true) } })), cols.map(c => h('td', { class: c[4] }, c[3](d)))))))
       : h('div', { class: 'none' }, S.cfg.devices.length ? 'No device matches.' : ['No devices yet. ', h('button', { class: 'lk', type: 'button', onclick: () => S.on.add() }, 'Add the first one'), '.']))
   el.scrollTop = keep
+  if (focus) el.querySelector(`tr[data-id="${CSS.escape(focus)}"]`)?.focus({ preventScroll: true })
 }
 
 async function logView() {
@@ -236,8 +302,8 @@ function readList(text) {
   })
 }
 
-S.on.paste = () => {
-  const o = options(), area = h('textarea', { rows: 7, dir: 'auto', spellcheck: 'false', placeholder: 'Branch 1\t10.1.0.1\nBranch 2\t10.2.0.1', 'aria-label': 'Devices to add' }), out = h('div'), note = h('span', { class: 'dim' }), add = btn('Add devices', go, 'main')
+S.on.paste = (text = '') => {
+  const o = options(), area = h('textarea', { rows: 7, dir: 'auto', spellcheck: 'false', placeholder: 'Branch 1\t10.1.0.1\nBranch 2\t10.2.0.1', 'aria-label': 'Devices to add', value: text }), out = h('div'), note = h('span', { class: 'dim' }), add = btn('Add devices', go, 'main')
   let list = []
   function read() {
     const have = new Set(S.cfg.devices.map(d => d.addr).filter(Boolean)), seen = new Set(), rows = readList(area.value)
@@ -312,21 +378,24 @@ S.on.scan = () => {
 }
 const ready = () => { if (S.view !== 'map') view('map') }
 
+// A map saved from Fanar, from Settings or dropped on the window. It takes
+// the place of the whole map, so a dropped file asks first. Ctrl Z undoes it.
+function openMapFile(text, ask) {
+  let v
+  try { v = JSON.parse(text) } catch { v = null }
+  if (!Array.isArray(v?.devices) || !Array.isArray(v?.maps) || !v.maps.length) return toast('That is not a Fanar map file.')
+  if (ask && !confirm(`Replace the whole map with the ${many(v.devices.length, 'device')} in this file? Ctrl Z puts it back.`)) return
+  const d = { devices: [], links: [], zones: [], maps: [], ...v }
+  for (const x of d.devices) { x.tcp ||= []; x.pos ||= {} }
+  change(c => { Object.assign(c, { maps: d.maps, devices: d.devices, links: d.links, zones: d.zones }); S.map = d.maps[0].id })
+  S.sel = { kind: '', ids: new Set() }; view('map'); fit(); toast(`${many(d.devices.length, 'device')} loaded`, 'Undo', doUndo)
+}
+
 function settingsPage() {
   const el = $('#table'), keep = el.scrollTop, s = S.cfg.settings
   const num = (label, key, lo, hi, help) => h('label', { class: 'f' }, h('span', {}, label), h('input', { type: 'number', min: lo, max: hi, value: s[key], onchange: e => { const v = Math.round(+e.target.value); if (v >= lo && v <= hi) change(() => { s[key] = v }); else { e.target.value = s[key]; toast(`Use a number from ${lo} to ${hi}.`) } } }), h('span', { class: 'help' }, help))
   const ck = (label, key, help) => h('label', { class: 'ck' }, h('input', { type: 'checkbox', checked: s[key], onchange: e => { change(() => { s[key] = e.target.checked }); if (key === 'sound' && e.target.checked) chime(false) } }), h('span', {}, label, help && h('span', { class: 'help', style: 'margin-top:0' }, help)))
-  const file = h('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: async () => {
-    try {
-      const v = JSON.parse(await file.files[0].text())
-      if (!Array.isArray(v.devices) || !Array.isArray(v.maps)) throw 0
-      const d = { devices: [], links: [], zones: [], maps: [], settings: s, ...v, rev: S.cfg.rev }
-      for (const x of d.devices) { x.tcp ||= []; x.pos ||= {} }
-      change(c => { Object.assign(c, { maps: d.maps, devices: d.devices, links: d.links, zones: d.zones }); S.map = d.maps[0].id })
-      S.sel = { kind: '', ids: new Set() }; view('map'); fit(); toast(`${many(d.devices.length, 'device')} loaded`, 'Undo', doUndo)
-    } catch { toast('That is not a Fanar map file.') }
-    file.value = ''
-  } })
+  const file = h('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: async () => { openMapFile(await file.files[0].text()); file.value = '' } })
   const theme = pref('theme') === 'day' || pref('theme') === 'night' ? pref('theme') : 'auto'
   const card = (name, lead, ...kids) => h('section', { class: 'card' }, h('h3', {}, name), lead && h('p', { class: 'dim' }, lead), ...kids)
   const server = S.mode === 'server', admin = !server || S.me?.role === 'admin'
@@ -497,7 +566,15 @@ const looking = () => S.mode === 'server' && S.me?.role === 'viewer' && (toast('
 S.on.add = () => { if (looking()) return; if (S.wall) wall(false); addDevice(view) }
 S.on.view = v => view(v)
 S.on.help = howItWorks
-S.on.edit = on => { if (on && looking()) return; S.edit = on; S.tool = ''; if (S.view !== 'map' || S.wall) { S.wall && wall(false); S.view = 'map'; $('#stage').hidden = false; $('#table').hidden = true } if (!on && S.sel.kind !== 'dev') S.sel = { kind: '', ids: new Set() }; if (!on && S.sel.ids.size > 1) S.sel = { kind: '', ids: new Set() }; all() }
+S.on.edit = on => { if (on && looking()) return; S.edit = on; S.tool = ''; if (S.view !== 'map' || S.wall) { S.wall && wall(false); S.view = 'map'; $('#stage').hidden = false; $('#table').hidden = true } if (!on && S.sel.kind !== 'dev') S.sel = { kind: '', ids: new Set() }; all() }
+S.on.menu = (what, x, y) => menu(x, y, menuFor(what), $('#svg'))
+S.on.join = id => startJoin(id)
+S.on.addAt = (type, p) => addAt(type, ...p)
+S.on.wall = on => wall(on)
+S.on.newMapAt = p => {
+  const k = { id: uid(), name: `New map ${S.cfg.maps.length + 1}`, parent: S.map, at: p.map(v => Math.round(v / 10) * 10) }
+  change(c => c.maps.push(k)); toast(`${k.name} added. Click its box to open it and rename it.`, 'Undo', doUndo)
+}
 
 // ---------- Search and keys ----------
 
@@ -532,12 +609,17 @@ q.addEventListener('keydown', e => {
   }
 })
 addEventListener('keydown', e => {
-  if (e.key === 'Escape') { e.target.value = ''; e.target.blur(); if (S.view !== 'map') table() }
-  if (e.key === 'Enter' && e.target.value.trim()) { const l = found(); if (l.length === 1) { view('map'); goTo(l[0].id) } else { S.filter = ''; view('list') } }
-})
-addEventListener('keydown', e => {
-  if (dlg.open) return
+  if (dlg.open || menuOpen()) return
   const typing = e.target.matches?.('input,textarea,select')
+  // Shift F10 or the menu key: the right-click menu for what is selected.
+  if ((e.key === 'F10' && e.shiftKey) || e.key === 'ContextMenu') {
+    if (typing || !S.cfg) return
+    e.preventDefault()
+    if (S.view === 'list') { const r = (document.activeElement?.closest?.('#table tr[data-id]') || $('#table')).getBoundingClientRect(); if (S.sel.kind === 'dev' && S.sel.ids.size) menu(r.left + 40, r.bottom, menuFor({ kind: 'dev', ids: [...S.sel.ids] }), $('#table')); return }
+    if (S.view !== 'map') return
+    const [x, y] = selPoint()
+    return S.on.menu(S.sel.kind === 'dev' && S.sel.ids.size ? { kind: 'dev', ids: [...S.sel.ids] } : { kind: 'map', p: centre() }, x, y)
+  }
   if (e.key === 'Escape') {
     if (S.wall) return wall(false)
     if (typing) return e.target.blur()
@@ -550,7 +632,8 @@ addEventListener('keydown', e => {
   const ctrl = e.ctrlKey || e.metaKey, k = e.key.toLowerCase(), code = e.code // code works with an Arabic layout too
   if (ctrl && S.edit && code === 'KeyZ') { e.preventDefault(); return e.shiftKey ? doRedo() : doUndo() }
   if (ctrl && S.edit && code === 'KeyY') { e.preventDefault(); return doRedo() }
-  if (ctrl && S.edit && code === 'KeyA') { e.preventDefault(); return pickSel('dev', mapDevs().map(d => d.id)) }
+  if (ctrl && code === 'KeyA' && (S.view === 'map' || S.view === 'list')) { e.preventDefault(); return pickSel('dev', S.view === 'list' ? listOrder : mapDevs().map(d => d.id)) }
+  if (ctrl && S.edit && code === 'KeyD') { e.preventDefault(); if (S.sel.kind === 'dev' && S.sel.ids.size) duplicate(S.sel.ids); return }
   if (ctrl || e.altKey) return
   if (k === '?') return howItWorks()
   if (k === '/' || (code === 'Slash' && !e.shiftKey)) { e.preventDefault(); return $('#q').focus() }
@@ -560,13 +643,67 @@ addEventListener('keydown', e => {
   if (code === 'KeyW') return wall(!S.wall)
   if (k === '+' || k === '=') return zoom(1.25)
   if (k === '-') return zoom(1 / 1.25)
+  // Delete in the Devices list, for what is ticked there.
+  if (S.view === 'list' && (k === 'delete' || k === 'backspace') && S.sel.kind === 'dev' && S.sel.ids.size && canEdit()) return remove()
   if (!S.edit) return
   if (code === 'KeyV') return setTool('')
   if (code === 'KeyC') return setTool('link')
   if (code === 'KeyA') return setTool('zone')
   if (k === 'delete' || k === 'backspace') return remove()
-  const step = { arrowleft: [-10, 0], arrowright: [10, 0], arrowup: [0, -10], arrowdown: [0, 10] }[k]
+  // Arrows nudge by 10, with Shift by 50.
+  const n = e.shiftKey ? 50 : 10, step = { arrowleft: [-n, 0], arrowright: [n, 0], arrowup: [0, -n], arrowdown: [0, n] }[k]
   if (step && S.sel.kind === 'dev') { e.preventDefault(); change(() => { for (const id of S.sel.ids) { const p = dev(id)?.pos[S.map]; if (p) { p[0] += step[0]; p[1] += step[1] } } }, { keepPanel: true }) }
+})
+
+// Ctrl C copies the selected devices: their names and addresses as text for a
+// spreadsheet, and the devices themselves for Ctrl V on a map.
+const textPicked = () => !!getSelection()?.toString()
+document.addEventListener('copy', e => {
+  if (!S.cfg || dlg.open || e.target.matches?.('input,textarea') || textPicked()) return
+  if ((S.view === 'map' || S.view === 'list') && S.sel.kind === 'dev' && S.sel.ids.size) copy(S.sel.ids, e)
+})
+// Ctrl V while editing a map pastes copied devices where the pointer is. Text
+// with IP addresses in it, such as rows from a spreadsheet, opens Paste a
+// list with the rows in it.
+document.addEventListener('paste', e => {
+  if (!S.cfg || dlg.open || e.target.matches?.('input,textarea,select') || !canEdit()) return
+  const text = e.clipboardData?.getData('text/plain') || '', ips = /\d{1,3}(?:\.\d{1,3}){3}/.test(text)
+  if (S.view === 'map' && S.edit && clipSize() && (text === clipText() || !ips)) { e.preventDefault(); return pasteAt(lastAt) }
+  if (ips && (S.view === 'map' || S.view === 'list')) { e.preventDefault(); S.on.paste(text.slice(0, 200000)) }
+})
+
+// ---------- Files dropped on the window ----------
+
+// A map file replaces the map (after asking), a CSV or text list opens Paste
+// a list, and a PNG or JPEG goes under the map you are looking at. Nothing is
+// sent anywhere but to Fanar, and Fanar checks each one as when you pick it.
+const veil = h('div', { id: 'drop', hidden: true }, h('div', {}, h('b', {}, 'Drop the file'), h('span', {}, 'A Fanar map file, a CSV or text list of devices, or a PNG or JPEG to put under this map')))
+document.body.append(veil)
+let veilTimer
+const files = e => [...(e.dataTransfer?.types || [])].includes('Files')
+addEventListener('dragover', e => {
+  if (!files(e) || !S.cfg || dlg.open) return
+  e.preventDefault()
+  e.dataTransfer.dropEffect = canEdit() ? 'copy' : 'none'
+  if (canEdit()) { veil.hidden = false; clearTimeout(veilTimer); veilTimer = setTimeout(() => { veil.hidden = true }, 300) }
+})
+addEventListener('drop', async e => {
+  if (!files(e)) return
+  e.preventDefault(); veil.hidden = true
+  if (!S.cfg || dlg.open) return
+  if (!canEdit()) return toast('Only an operator or an admin can change the map.')
+  const f = e.dataTransfer.files[0], kind = f && fileKind(f.name, f.type)
+  if (!kind) return toast('Fanar takes a map file (.json), a list of devices (.csv or .txt), or a picture (.png or .jpg).')
+  if (kind === 'picture') {
+    if (S.view !== 'map') view('map')
+    const m = S.cfg.maps.find(m => m.id === S.map)
+    if (m.bg && !confirm(`Change the picture under ${m.name}?`)) return
+    return setBackdrop(m, f)
+  }
+  if (f.size > 5 << 20) return toast('That file is too big. Up to 5 MB.')
+  const text = await f.text()
+  if (kind === 'map') return openMapFile(text, true)
+  S.on.paste(text.slice(0, 200000))
 })
 
 // ---------- Go ----------

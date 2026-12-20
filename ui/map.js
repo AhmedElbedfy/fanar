@@ -1,6 +1,7 @@
 // The map: drawing, moving, joining.
 import { S, h, svg, icon, ICON, KINDS, $, ib, btn, stat, dev, title, mapDevs, worst, tally, kidsOf, devsWithin, mapOf, many, ms, span, now, uid, change, begin, commit, pickSel, one, loops, kindName, monitored, toast, doUndo, doRedo, canUndo, canRedo, inMaint } from './util.js'
 import { linkRate, rateText, rateTip, discover } from './snmp.js'
+import { moveTo } from './pick.js'
 
 const root = $('#svg'), world = $('#world'), gb = $('#gb'), gr = $('#gr'), gz = $('#gz'), gl = $('#gl'), gn = $('#gn'), go = $('#go'), stage = $('#stage')
 const R = 20
@@ -240,7 +241,7 @@ export function join(a, b) {
   change(c => c.links.push({ id: uid(), a, b, dep: !loops(a, b), label: '' }))
 }
 
-function addAt(type, x, y, from) {
+export function addAt(type, x, y, from) {
   const d = newDevice(type, x, y)
   change(c => { c.devices.push(d); if (from) c.links.push({ id: uid(), a: from, b: d.id, dep: true, label: '' }) })
   pickSel('dev', [d.id])
@@ -404,7 +405,9 @@ export function tidy() {
 
 // ---------- Pointer ----------
 
-let act = null, space = false
+let act = null, space = false, press = 0, pressAt = -1e9
+// Where the pointer last was on the map, for Ctrl V.
+export let lastAt = null
 const nodeOf = e => e.target.closest?.('[data-id]')?.dataset.id
 const under = e => document.elementFromPoint(e.clientX, e.clientY)?.closest?.('#gn [data-id]')?.dataset.id
 
@@ -412,8 +415,11 @@ const under = e => document.elementFromPoint(e.clientX, e.clientY)?.closest?.('#
 const fingers = new Map()
 const spread = () => { const [a, b] = [...fingers.values()]; return { d: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, m: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] } }
 root.addEventListener('pointerdown', e => {
+  clearTimeout(press)
   if (e.pointerType === 'touch') {
     fingers.set(e.pointerId, [e.clientX, e.clientY])
+    // A long press opens the menu, as a right-click does with a mouse.
+    if (fingers.size === 1) { const t = { target: e.target, clientX: e.clientX, clientY: e.clientY }; press = setTimeout(() => { if (fingers.size === 1 && !act?.moved) menuAt(t, true) }, 550) }
     if (fingers.size === 2) {
       if (act?.moved && (act.kind === 'node' || act.kind === 'zmove' || act.kind === 'size' || act.kind === 'region')) commit({ keepPanel: true })
       act = { kind: 'pinch', ...spread() }; root.classList.remove('pan'); go.replaceChildren()
@@ -445,11 +451,14 @@ root.addEventListener('pointerdown', e => {
   if (S.edit && zone && S.sel.kind === 'zone' && S.sel.ids.has(zone)) {
     act = { ...base, kind: e.target.classList.contains('knob') ? 'size' : 'zmove', id: zone }; return
   }
-  if (S.edit && e.shiftKey) { act = { ...base, kind: 'box' }; return }
+  // Shift-drag draws a box to select devices, while editing or not. With
+  // Ctrl too it adds them to what is already selected.
+  if (e.shiftKey) { act = { ...base, kind: 'box', add: e.ctrlKey || e.metaKey }; return }
   act = { ...pan, zone: S.edit && zone }
 })
 
 root.addEventListener('pointermove', e => {
+  if (e.pointerType !== 'touch' || !act) lastAt = at(e)
   if (fingers.has(e.pointerId)) fingers.set(e.pointerId, [e.clientX, e.clientY])
   if (act?.kind === 'pinch') {
     if (fingers.size < 2) return
@@ -464,14 +473,16 @@ root.addEventListener('pointermove', e => {
   if (!act.moved && Math.hypot(dx, dy) < 4 && act.kind !== 'join') return
   const first = !act.moved
   act.moved = true
+  clearTimeout(press)
   const ox = p[0] - act.p[0], oy = p[1] - act.p[1]
   switch (act.kind) {
     case 'pan': { const c = cam(); c.x = act.cx + dx; c.y = act.cy + dy; delete c.fresh; root.classList.add('pan'); camera(); break }
     case 'node':
       if (!S.edit) break
-      if (first) { begin(); act.list = [...S.sel.ids].map(dev).filter(d => d?.pos[S.map]).map(d => [d, ...d.pos[S.map]]) }
+      if (first) { begin(); act.list = [...S.sel.ids].map(dev).filter(d => d?.pos[S.map]).map(d => [d, ...d.pos[S.map]]); for (const [d] of act.list) nodes.get(d.id)?.classList.add('drag'); root.classList.add('dragging') }
       for (const [d, x, y] of act.list) { d.pos[S.map] = [snap(x + ox), snap(y + oy)]; placeNode(d) }
-      rewire(act.list.map(v => v[0].id)); break
+      rewire(act.list.map(v => v[0].id))
+      aim(dropAt(e)); break
     case 'region': {
       const m = mapOf(act.id)
       if (first) { begin(); act.at = [...m.at] }
@@ -501,6 +512,7 @@ root.addEventListener('pointermove', e => {
 })
 
 root.addEventListener('pointerup', e => {
+  clearTimeout(press)
   fingers.delete(e.pointerId)
   if (act?.kind === 'pinch') { if (fingers.size < 2) { act = null; keepCams() } return }
   if (!act) return
@@ -514,11 +526,13 @@ root.addEventListener('pointerup', e => {
     return
   }
   act = null
-  root.classList.remove('pan'); go.replaceChildren()
+  root.classList.remove('pan', 'dragging'); go.replaceChildren()
   switch (a.kind) {
     case 'pan': if (a.moved) keepCams(); else if (a.region) S.on.openMap?.(a.region); else if (a.zone) pickSel('zone', [a.zone]); else pickSel('', []); break
     case 'place': { const t = S.tool.slice(4); if (!e.shiftKey) setTool(''); addAt(t, ...p); break }
-    case 'node': if (a.moved && S.edit) commit({ keepPanel: true }); else if (a.was && !a.add && S.sel.ids.size > 1) pickSel('dev', [a.id]); break
+    case 'node':
+      if (a.drop) { dropOn(a, a.drop, e.ctrlKey || e.metaKey || e.altKey); break }
+      if (a.moved && S.edit) commit({ keepPanel: true }); else if (a.was && !a.add && S.sel.ids.size > 1) pickSel('dev', [a.id]); break
     case 'zmove': case 'size': if (a.moved) commit({ keepPanel: true }); break
     case 'region': if (a.moved) commit({ keepPanel: true }); else S.on.openMap?.(a.id); break
     case 'zone': {
@@ -529,10 +543,76 @@ root.addEventListener('pointerup', e => {
       change(c => c.zones.push(z)); pickSel('zone', [z.id])
       const f = $('#panel input[name=label]'); f?.focus(); f?.select(); break
     }
-    case 'box': if (a.q) { const r = rect(a.p, a.q); pickSel('dev', mapDevs().filter(d => { const [x, y] = d.pos[S.map]; return x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h }).map(d => d.id)) }
+    case 'box': if (a.q) {
+      const r = rect(a.p, a.q), ids = mapDevs().filter(d => { const [x, y] = d.pos[S.map]; return x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h }).map(d => d.id)
+      pickSel('dev', a.add && S.sel.kind === 'dev' ? [...new Set([...S.sel.ids, ...ids])] : ids)
+    }
   }
 })
-root.addEventListener('pointercancel', e => { fingers.delete(e.pointerId); if (act?.kind === 'pinch') { act = null; return } stop() })
+root.addEventListener('pointercancel', e => { clearTimeout(press); fingers.delete(e.pointerId); if (act?.kind === 'pinch') { act = null; return } stop() })
+
+// Right-click, or a long press on a touch screen: the menu for what is under
+// the pointer. A device that is not selected becomes the selection first, so
+// the menu always acts on what is highlighted.
+root.addEventListener('contextmenu', e => { e.preventDefault(); clearTimeout(press); menuAt(e) })
+function menuAt(e, long) {
+  if (!long && performance.now() - pressAt < 800) return // a long press can also fire contextmenu
+  if (long) pressAt = performance.now()
+  if (act?.moved && act.kind !== 'join') return
+  if (act?.kind === 'join') stop()
+  if (act?.kind === 'node' && act.moved) return
+  act = null; root.classList.remove('pan')
+  const t = e.target, p = at(e), id = t.closest?.('[data-id]')?.dataset.id, link = t.closest?.('[data-link]')?.dataset.link, zone = t.closest?.('[data-zone]')?.dataset.zone, region = t.closest?.('[data-region]')?.dataset.region
+  let what
+  if (id) { if (!(S.sel.kind === 'dev' && S.sel.ids.has(id))) pickSel('dev', [id]); what = { kind: 'dev', ids: [...S.sel.ids] } }
+  else if (region) what = { kind: 'region', id: region }
+  else if (link) { if (S.edit) pickSel('link', [link]); what = { kind: 'link', id: link } }
+  else if (zone) what = { kind: 'zone', id: zone, p }
+  else what = { kind: 'map', p }
+  S.on.menu?.(what, e.clientX, e.clientY)
+}
+
+// Where the menu for the selection opens from the keyboard (Shift F10).
+export function selPoint() {
+  const id = S.sel.kind === 'dev' && [...S.sel.ids].find(i => nodes.has(i))
+  const r = (id ? nodes.get(id) : root).getBoundingClientRect()
+  return id ? [r.right - 6, r.top + r.height / 2] : [r.left + r.width / 2, r.top + r.height / 2]
+}
+
+// ---------- Dropping devices on another map ----------
+
+// While devices are dragged, a map box on this map or a map tab at the top
+// takes them: they move to that map, or with Ctrl also show there.
+function dropAt(e) {
+  const el = document.elementFromPoint(e.clientX, e.clientY)
+  const r = el?.closest?.('#gr [data-region]')
+  if (r) return { map: r.dataset.region, el: r }
+  const t = el?.closest?.('#tabs [data-map]')
+  if (t && t.dataset.map !== S.map) return { map: t.dataset.map, el: t }
+  return null
+}
+function aim(to) {
+  if (act.drop?.el !== to?.el) { act.drop?.el.classList.remove('drop'); to?.el.classList.add('drop') }
+  act.drop = to
+  hint()
+}
+function dropOn(a, to, keep) {
+  to.el.classList.remove('drop')
+  const ids = a.list.map(v => v[0].id), m = mapOf(to.map)
+  for (const [d, x, y] of a.list) d.pos[S.map] = [x, y] // back where they were on this map
+  moveTo(S.cfg, ids, to.map, { from: S.map, keep })
+  if (!keep) S.sel = { kind: '', ids: new Set() }
+  commit()
+  hint()
+  toast(`${ids.length === 1 ? title(dev(ids[0])) : many(ids.length, 'device')} ${keep ? 'also shown on' : 'moved to'} ${m?.name || 'the map'}`, 'Undo', doUndo)
+}
+
+// Starts a cable from this device; the next click picks the other end.
+export function startJoin(id) {
+  if (!dev(id)?.pos[S.map]) return
+  act = { kind: 'join', from: id, sticky: true, sx: 0, sy: 0, p: dev(id).pos[S.map], moved: true }
+  hint()
+}
 root.addEventListener('dblclick', e => { if (under(e) && !S.edit) S.on.edit(true) })
 root.addEventListener('wheel', e => { e.preventDefault(); const b = root.getBoundingClientRect(); zoom(Math.exp(-e.deltaY * (e.ctrlKey ? .01 : e.deltaMode ? .05 : .0016)), e.clientX - b.left, e.clientY - b.top) }, { passive: false })
 
@@ -541,8 +621,9 @@ const box = (a, b) => { const r = rect(a, b); go.replaceChildren(svg('rect', { c
 function rewire(ids) { const s = new Set(ids); for (const l of S.cfg.links) if (s.has(l.a) || s.has(l.b)) placeLink(l) }
 export function stop() {
   const had = !!act
-  act = null; go.replaceChildren(); root.classList.remove('pan')
-  for (const g of nodes.values()) g.classList.remove('aim')
+  act?.drop?.el.classList.remove('drop')
+  act = null; go.replaceChildren(); root.classList.remove('pan', 'dragging')
+  for (const g of nodes.values()) g.classList.remove('aim', 'drag')
   hint()
   return had
 }
@@ -552,7 +633,8 @@ export function stop() {
 export function setTool(t) { S.tool = t; stop(); tools(); hint() }
 function hint() {
   const t = S.tool, el = $('#hint')
-  const text = !S.edit ? '' : act?.kind === 'join' && act.sticky ? 'Now click the device to connect it to' : t === 'link' ? 'Click the upstream device first, then the one behind it' : t === 'zone' ? 'Drag a box around an area' : t.startsWith('add:') ? `Click the map to place the ${kindName(t.slice(4)).replace(/^[A-Z](?=[a-z])/, c => c.toLowerCase())}` : ''
+  const to = act?.kind === 'node' && act.drop && mapOf(act.drop.map)
+  const text = !S.edit ? '' : to ? `Let go to move ${act.list.length === 1 ? 'it' : 'them'} to ${to.name}. Hold Ctrl to also keep ${act.list.length === 1 ? 'it' : 'them'} here.` : act?.kind === 'join' && act.sticky ? 'Now click the device to connect it to' : t === 'link' ? 'Click the upstream device first, then the one behind it' : t === 'zone' ? 'Drag a box around an area' : t.startsWith('add:') ? `Click the map to place the ${kindName(t.slice(4)).replace(/^[A-Z](?=[a-z])/, c => c.toLowerCase())}` : ''
   el.hidden = !text; el.textContent = text
   root.classList.toggle('cross', !!t)
 }
@@ -565,7 +647,7 @@ export function tools() {
   const tool = (ic, t, label) => ib(ic, label, () => setTool(S.tool === t ? '' : t), { 'aria-pressed': String(S.tool === t) })
   el.replaceChildren(
     h('div', { class: 'row' }, tool('arrow', '', 'Select and move (V)'), tool('link', 'link', 'Connect devices (C)'), tool('zone', 'zone', 'Draw an area (A)'),
-      ib('undo', 'Undo (Ctrl+Z)', doUndo, { disabled: !canUndo() })),
+      ib('undo', 'Undo (Ctrl+Z)', doUndo, { disabled: !canUndo() }), ib('redo', 'Redo (Ctrl+Y)', doRedo, { disabled: !canRedo() })),
     h('hr'),
     h('div', { class: 'kinds' }, KINDS.map(([k, n]) => {
       const t = 'add:' + k

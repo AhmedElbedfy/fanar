@@ -1,6 +1,6 @@
 # ui
 
-Stamp: 1.12.0
+Stamp: 1.13.0
 
 The window: plain HTML, CSS and JavaScript modules with no build step and no outside requests. `embed.go` puts them inside `fanar.exe`.
 
@@ -9,9 +9,12 @@ The window: plain HTML, CSS and JavaScript modules with no build step and no out
 | File | Job |
 |---|---|
 | `index.html` | The page shell |
-| `app.js` | Start, top bar, sections (Map, Devices, Alerts, Settings), settings, the About card, the scan dialog (subnets and patterns, with a count first) |
-| `map.js` | Drawing and editing the map: devices, cables, zones, zoom, tidy |
-| `panel.js` | The device panel: state, checks, graphs, maintenance; the edit forms, including `areaToMap` and `splitAreas` (an area becomes a map of its own) |
+| `app.js` | Start, top bar, sections (Map, Devices, Alerts, Settings), settings, the About card, the scan dialog (subnets and patterns, with a count first); selecting rows in Devices; the keys; copy and paste events; files dropped on the window; dragging map tabs |
+| `map.js` | Drawing and editing the map: devices, cables, zones, zoom, tidy; the pointer (Shift-drag box, long press and right-click open a menu through `S.on.menu`, dragging devices onto a map box or tab moves them there) |
+| `panel.js` | The device panel: state, checks, graphs, maintenance; the edit forms, including `areaToMap` and `splitAreas` (an area becomes a map of its own); `bulk()` for several devices, editing or not; `setBackdrop` |
+| `menu.js` | The right-click menu: `menu(x, y, items, back)`, submenus, keys, closes on a click outside |
+| `acts.js` | What the menus and the panel for several devices do (check now, maintenance, pause, move to a map, copy, paste, duplicate, cable direction) and the menu for each thing: `menuFor({ kind, … })`; `canEdit()` |
+| `pick.js` | Pure helpers with no page or network: `range` (Shift-click), `place` (menu position), `fileKind` (dropped files), `clipOf` and `paste` (what a copy keeps), `moveTo`, `reorder`. Tests in `pick.test.mjs`: `node --test ui/pick.test.mjs` |
 | `add.js` | The add-device guide and How Fanar works |
 | `snmp.js` | SNMP profiles, graphs (`lines`, also used by isp.js), traffic on cables, Draw the map for me |
 | `ports.js` | The ports like the front of a switch, and the All ports table |
@@ -41,4 +44,11 @@ The window: plain HTML, CSS and JavaScript modules with no build step and no out
 - In server mode `S.mode` is `server` and `S.me` is the signed-in account. Viewers get no Edit, Add or Acknowledge buttons; viewers and operators get a short Settings page. The server checks every role anyway, so hiding a button is only for comfort.
 
 - Device names and notes come from users and from SNMP, so treat them as untrusted text.
+- A menu item is `'-'`, `{ head }` or `{ label, icon, key, on, sub, danger, off }`; falsy entries and extra lines are dropped. Check `Array.isArray(i.sub)`, never `i.sub`: every string has a `.sub` method.
+- Menus and the panel for several devices change things only through `change()` (one undo step, saved with `PUT /api/config`, checked and audited on the server), `/api/check` and `/api/ack`. They add no route. `canEdit()` hides changes from viewers; the server refuses them anyway.
+- What changes the drawing (move to map, duplicate, delete, cable direction) is offered only while editing the map, or from the Devices list. Watching actions (check now, acknowledge, maintenance, pause) work anywhere.
+- A copy never keeps the address, web page, ISP links, renewal dates or asset details (`clipOf` in `pick.js`), so a paste never checks the same thing twice.
+- Only `http(s)://` pages open from a menu (`webOf`).
+- `S.on.edit(false)` keeps a selection of several devices: the panel for several works outside Edit.
+- The Devices list's first column is the tick box, so the phone rules that hide columns count from 2.
 - Check on a phone-width window too. Below 760 px the window opens on Alerts, the map has `#mappick` instead of tabs, and two-finger touches pinch-zoom (`fingers` in `map.js`).

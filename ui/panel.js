@@ -4,10 +4,11 @@ import { reveal, flash, tidy, join, draw, centre } from './map.js'
 import { snmpPanel, snmpPick, discover, profName } from './snmp.js'
 import { ispPanel, ispForm } from './isp.js'
 import { expiryPanel, datesForm } from './expiry.js'
-import { ackRow } from './alerts.js'
 import { assetPanel, assetForm } from './assets.js'
 import { backupPanel, backupForm } from './backup.js'
 import { noteRow, outagePanel } from './incidents.js'
+import { canEdit, checkNow, maint, pause, unacked, moveDevs, mapTree, copy, duplicate } from './acts.js'
+import { ack, canAck, ackRow } from './alerts.js'
 
 const el = $('#panel')
 let range = '24h', hist = null, histFor = ''
@@ -16,7 +17,7 @@ export function panel() {
   const { kind } = S.sel, id = one()
   el.scrollTop = 0
   el.classList.toggle('has', !!(S.edit || S.sel.ids.size)) // on a phone the panel shows only for a selection
-  if (S.edit && kind === 'dev' && S.sel.ids.size > 1) return el.replaceChildren(...bulk())
+  if (kind === 'dev' && S.sel.ids.size > 1) return el.replaceChildren(...bulk())
   if (S.edit && kind === 'dev' && dev(id)) return el.replaceChildren(...form(dev(id)))
   if (S.edit && kind === 'link') { const l = S.cfg.links.find(l => l.id === id); if (l) return el.replaceChildren(...linkForm(l)) }
   if (S.edit && kind === 'zone') { const z = S.cfg.zones.find(z => z.id === id); if (z) return el.replaceChildren(...zoneForm(z)) }
@@ -382,17 +383,40 @@ export function remove() {
   toast(kind === 'dev' ? many(n, 'device') + ' deleted' : kind === 'link' ? 'Connection deleted' : 'Area deleted', 'Undo', S.on.undo)
 }
 
+// Several devices at once: from Shift or Ctrl clicks, a Shift-drag box on
+// the map, or ticks in the Devices list. What is for watching (check now,
+// acknowledge) is there for everyone; changes are for operators and admins,
+// and the layout tools only while editing the map.
 function bulk() {
-  const list = [...S.sel.ids].map(dev).filter(Boolean), paused = list.every(d => d.paused)
+  const list = [...S.sel.ids].map(dev).filter(Boolean), paused = list.every(d => d.paused), edit = canEdit(), shape = edit && (S.edit || S.view === 'list')
+  const t = tally(list), down = unacked(list), inM = list.filter(d => maintActive(d.maint))
   const rest = S.cfg.devices.filter(o => !S.sel.ids.has(o.id)).sort((a, b) => title(a).localeCompare(title(b), 'en', { numeric: true }))
   const line = (axis) => change(() => { const ps = list.map(d => d.pos[S.map]).filter(Boolean), v = Math.round(ps.reduce((s, p) => s + p[axis], 0) / ps.length / 10) * 10; for (const p of ps) p[axis] = v })
+  const counts = Object.entries(t).filter(([, n]) => n).sort((a, b) => STATUS[a[0]][1] - STATUS[b[0]][1]).map(([s, n]) => h('span', { class: 'st' }, dot(s), `${n} ${STATUS[s][0].toLowerCase()}`))
+  const onMap = S.view === 'map', maps = mapTree(onMap ? S.map : '')
+  const toMap = (label, keep) => field(label, h('select', { onchange: e => { const v = e.target.value; e.target.value = ''; if (v) moveDevs(list.map(d => d.id), v, keep) } }, h('option', { value: '' }, 'Choose a map'), maps.map(([m, depth]) => h('option', { value: m.id }, '\u2003'.repeat(depth) + m.name))))
   return [h('div', { class: 'sec' }, top(many(list.length, 'device'), 'selected'),
-    h('div', { class: 'row', style: 'margin-top:14px' }, btn(paused ? 'Resume checks' : 'Pause checks', () => { change(() => list.forEach(d => { d.paused = !paused })); panel() }), btn('Line up in a row', () => line(1)), btn('Line up in a column', () => line(0))),
+    h('div', { class: 'counts' }, counts),
+    h('div', { class: 'row', style: 'margin-top:12px' },
+      btn('Check now', () => checkNow(list), '', 'clock'),
+      down.length && canAck() ? btn(down.length > 1 ? `Acknowledge ${down.length}` : 'Acknowledge', () => ack(down.map(d => d.id)), '', 'check') : '',
+      btn('Copy', () => copy(list.map(d => d.id)), '', 'paste'),
+      edit && S.edit && onMap ? btn('Duplicate', () => duplicate(list.map(d => d.id))) : ''),
+    edit ? h('div', { class: 'row', style: 'margin-top:8px' },
+      inM.length ? btn(`End maintenance${inM.length < list.length ? ` for ${inM.length}` : ''}`, () => maint(inM, null)) : '',
+      h('select', { 'aria-label': 'Start maintenance for them', onchange: e => { const v = e.target.value; e.target.value = ''; if (v !== '') maint(list, +v) } }, h('option', { value: '' }, 'Start maintenance'), MAINT_FOR.map(([sec, txt]) => h('option', { value: sec }, sec ? 'For ' + txt : txt))),
+      btn(paused ? 'Resume checks' : 'Pause checks', () => pause(list, !paused))) : '',
+    S.view === 'list' && !S.edit ? h('p', { class: 'dim small', style: 'margin-top:10px' }, 'Shift-click picks a run of rows, Ctrl-click one more. Right-click for the same actions.') : ''),
+  shape ? h('div', { class: 'sec' }, h('h3', {}, 'Change them'),
+    S.edit && onMap ? h('div', { class: 'row' }, btn('Line up in a row', () => line(1)), btn('Line up in a column', () => line(0))) : '',
     field('Connect all to an upstream device', h('select', { onchange: e => { const a = e.target.value; if (a) change(c => { for (const d of list) if (!c.links.some(l => (l.a === a && l.b === d.id) || (l.b === a && l.a === d.id))) c.links.push({ id: uid(), a, b: d.id, dep: !loops(a, d.id), label: '' }) }) } }, h('option', { value: '' }, 'Choose a device'), rest.map(o => h('option', { value: o.id }, title(o))))),
     field('Change type to', h('select', { onchange: e => { const t = e.target.value; if (t) change(() => list.forEach(d => { d.type = t })) } }, h('option', { value: '' }, 'Keep as they are'), KINDS.map(([k, n]) => h('option', { value: k }, n)))),
     S.snmp?.profiles?.length ? field('Ask them over SNMP with', h('select', { onchange: e => { const v = e.target.value; if (v !== '-') { change(() => list.forEach(d => { d.snmp = v })); toast(v ? `${many(list.length, 'device')} now asked with ${profName(v)}` : 'SNMP turned off for them') } } },
       h('option', { value: '-' }, 'Keep as they are'), h('option', { value: '' }, 'No SNMP'), S.snmp.profiles.map(p => h('option', { value: p.id }, p.name))), 'For example, every branch FortiGate with the same community.') : '',
-    h('div', { style: 'margin-top:18px' }, btn(`Delete ${many(list.length, 'device')}`, () => remove(), 'warnout')))]
+    maps.length ? toMap(onMap ? 'Move them to another map' : 'Move them to one map', false) : '',
+    maps.length ? toMap('Also show them on', true) : '',
+    h('div', { style: 'margin-top:18px' }, btn(`Delete ${many(list.length, 'device')}`, () => remove(), 'warnout'))) : '',
+  h('div', { class: 'sec' }, h('h3', {}, 'Selected'), h('div', { class: list.length > 7 ? 'many' : '' }, list.slice(0, 200).map(d => h('div', { class: 'conn' }, dot(stat(d)), h('button', { class: 'lk', type: 'button', dir: 'auto', title: 'Show only this one', onclick: () => go(d.id) }, title(d)), h('span', { class: 'r' }, d.addr || kindName(d.type)), ib('x', 'Leave it out', () => pickSel('dev', [d.id], true))))), list.length > 200 ? h('p', { class: 'dim' }, `and ${list.length - 200} more`) : '')]
 }
 
 function linkForm(l) {
@@ -462,7 +486,9 @@ function mapForm() {
     field('Map name', h('input', { type: 'text', value: m.name, dir: 'auto', onkeydown: enter, onchange: e => change(() => { m.name = e.target.value.trim() || m.name }, quiet) })),
     h('div', { style: 'display:grid;gap:7px;margin-top:16px' }, btn('Add a device', () => S.on.add(), '', 'plus'), btn('Paste a list of devices', () => S.on.paste(), '', 'paste'), btn('Scan a subnet', () => S.on.scan(), '', 'scan'), btn('Draw the map for me', discover, '', 'auto'), btn('Tidy up the layout', tidy, '', 'tidy'))),
   h('div', { class: 'sec' }, h('h3', {}, 'Good to know'), h('div', {},
-    key('Drag +', 'Connect two devices'), key('Shift Drag', 'Select several'), key('Arrows', 'Nudge'), key('Del', 'Delete'), key('Ctrl Z', 'Undo'), key('F', 'Show the whole map'), key('E', 'Finish editing'))),
+    key('Right-click', 'Actions for what is under it'), key('Drag +', 'Connect two devices'), key('Shift Drag', 'Select several'), key('Ctrl Click', 'Add one to the selection'), key('Drag', 'Onto a map box or tab: move there'),
+    key('Ctrl C', 'Copy'), key('Ctrl V', 'Paste'), key('Ctrl D', 'Duplicate'), key('Arrows', 'Nudge; Shift for more'), key('Del', 'Delete'), key('Ctrl Z', 'Undo'), key('Ctrl Y', 'Redo'), key('F', 'Show the whole map'), key('E', 'Finish editing')),
+    h('p', { class: 'help' }, 'Drop a map file, a CSV list or a PNG or JPEG anywhere on the window to load it, add the devices, or put the picture under this map.')),
   mapPlace(m), areasForm(m), backdropForm(m),
   S.cfg.maps.length > 1 ? h('div', { class: 'sec' }, btn('Delete this map', () => {
     const kids = kidsOf(m.id).length
@@ -518,21 +544,24 @@ function freeSpot(id) {
 }
 
 // A picture under the map: a country outline, a floor plan, a rack photo.
+// Puts a PNG or JPEG under map m: picked in Edit map, or dropped on the
+// window. Fanar decodes and draws it again, so only the picture is kept.
+export async function setBackdrop(m, f) {
+  if (!f) return
+  if (!/^image\/(png|jpeg)$/.test(f.type) && !/\.(png|jpe?g)$/i.test(f.name)) return toast('Use a PNG or JPEG picture.')
+  if (f.size > 6 << 20) return toast('The picture can be up to 6 MB.')
+  const data = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(f) })
+  toast('Uploading the picture…')
+  try {
+    const v = await api('POST', 'backdrop', { map: m.id, data })
+    const k = 1600 / Math.max(v.w, v.h) // the long side 1600 wide, about two screens
+    change(() => { m.bg = { ext: v.ext, w: Math.round(v.w * k), h: Math.round(v.h * k), x: m.bg?.x || 0, y: m.bg?.y || 0, fade: m.bg?.fade ?? 30, v: v.v } }, quiet)
+    toast('Picture added under the map', 'Undo', S.on.undo); draw()
+  } catch (e) { toast(e.message) }
+}
+
 function backdropForm(m) {
-  const file = h('input', { type: 'file', accept: 'image/png,image/jpeg', hidden: true, onchange: async () => {
-    const f = file.files[0]
-    file.value = ''
-    if (!f) return
-    if (f.size > 6 << 20) return toast('The picture can be up to 6 MB.')
-    const data = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(f) })
-    toast('Uploading the picture…')
-    try {
-      const v = await api('POST', 'backdrop', { map: m.id, data })
-      const k = 1600 / Math.max(v.w, v.h) // the long side 1600 wide, about two screens
-      change(() => { m.bg = { ext: v.ext, w: Math.round(v.w * k), h: Math.round(v.h * k), x: m.bg?.x || 0, y: m.bg?.y || 0, fade: m.bg?.fade ?? 30, v: v.v } }, quiet)
-      toast('Picture added under the map'); draw()
-    } catch (e) { toast(e.message) }
-  } })
+  const file = h('input', { type: 'file', accept: 'image/png,image/jpeg', hidden: true, onchange: () => { const f = file.files[0]; file.value = ''; setBackdrop(m, f) } })
   const b = m.bg
   const num = (label, key, lo, hi, help) => field(label, h('input', { type: 'number', min: lo, max: hi, value: key === 'size' ? Math.round(b.w) : b[key], onchange: e => {
     const v = +e.target.value

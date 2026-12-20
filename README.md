@@ -2,7 +2,7 @@
 
 A small network monitor for one PC. Draw the network, see what is up and what is down.
 
-Version 1.12.0. What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
+Version 1.13.0. What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
 
 ![The map with the main firewall down, using made-up test data](docs/preview.png)
 
@@ -50,6 +50,18 @@ Closing the window does not stop monitoring. To stop it, right-click the lightho
 - **Settings** sets how often to check, how many missed checks make a device down, how long to wait and what counts as slow. Each value says what it does. **Appearance** has **Auto**, which follows Windows, **Light** and **Dark**.
 
 **Keys:** `N` add a device, `/` search, `?` how Fanar works, `E` edit the map, `W` wall screen, `F` fit the map.
+
+### Right-click, several at once, drag and drop
+
+- **Right-click** a device, a cable, an area, a map box, a map tab, the map itself or a row in **Devices** for what you can do there: **Check now**, **Acknowledge**, **Start maintenance**, **Pause checks**, **Move to map**, **Copy**, **Duplicate**, **Delete** and more. On a phone or tablet, press and hold. From the keyboard, **Shift F10** or the menu key opens it for what is selected, and the arrow keys, Enter and Escape work inside it.
+- **Several at once:** on the map, **Ctrl-click** or **Shift-click** adds a device, **Shift-drag** draws a box around devices (with **Ctrl** too it adds to what is selected) and **Ctrl A** selects every device on the map. In **Devices**, click a row, **Shift-click** another for every row between, **Ctrl-click** to add or remove one, or tick the boxes. The panel on the right then acts on all of them: check now, acknowledge, maintenance, pause, and for operators and admins change the type, the SNMP profile or the upstream device, move them to another map or delete them.
+- **Drag devices onto another map:** while editing, drag devices onto a map box on the map or onto a map tab at the top, and they move there, keeping their shape. Hold **Ctrl** as you let go to also keep them where they are.
+- **Copy and paste:** **Ctrl C** copies the selected devices: the names and addresses go to the clipboard for a spreadsheet, and **Ctrl V** while editing a map pastes the devices where the pointer is. **Ctrl D** duplicates them beside the originals. Copies keep the checks, SNMP profile, notes and the cables between them, but not the address, web page, ISP links, renewal dates, asset details or maintenance, so two devices never check the same address by mistake. Rows with IP addresses copied from Excel and pasted on the map or in **Devices** open **Paste a list** with them.
+- **Drop a file on the window:** a map file saved from Fanar (it asks before it replaces the map), a CSV or text list of devices (it opens **Paste a list**), or a PNG or JPEG (it goes under the map you are looking at).
+- **Drag a map tab** sideways to put the maps in another order.
+- **While editing:** **Ctrl Z** undoes and **Ctrl Y** redoes, also from the buttons beside the tools, and the arrow keys nudge the selection, by more with **Shift**.
+
+Everything these do goes through the same checks as the buttons: viewers in server mode get only what changes nothing, such as **Check now** and **Copy**, each change is checked on the server and written to the audit log, and **Ctrl Z** undoes it.
 
 ## What the states mean
 
@@ -303,7 +315,7 @@ An area you drew on a map (in **Edit**, a labelled box around devices) can becom
 ## Colors and version
 
 - The counters at the top are grey at zero. **Down** turns red only when a device is down, with a soft red background and dark red text; **Warning** turns amber the same way. Text in red, amber and green reads at 4.5:1 or better in both themes.
-- The running version shows at the bottom of the side bar and in **Settings > About**: `v1.12.0` for a release from GitHub, or `1.12.0 dev (commit abc1234)` for a build of your own from `build.bat`. The helpdesk status page doesn't show it.
+- The running version shows at the bottom of the side bar and in **Settings > About**: `v1.13.0` for a release from GitHub, or `1.13.0 dev (commit abc1234)` for a build of your own from `build.bat`. The helpdesk status page doesn't show it.
 
 ## Scan a subnet or a pattern
 
@@ -618,7 +630,7 @@ Each feature has its own folder with its own tests and a short `NOTES.md`. [AGEN
 | `internal/service` | The Windows service: install, uninstall, run |
 | `internal/secrets` | Seals keys with Windows DPAPI |
 | `internal/tray` | Tray icon, menu and notifications on Windows |
-| `ui/` | The window: `app.js` (top bar, sections, settings), `map.js`, `panel.js` (device panel), `add.js` (add-device guide and How Fanar works), `snmp.js` (SNMP profiles, graphs, traffic on cables, Draw the map for me), `ports.js` (the ports like the front of a switch), `isp.js` (ISP links), `expiry.js` (renewals), `alerts.js` (quiet hours, escalation, email, Wazuh, Acknowledge, the uptime report), `assets.js` (asset details and CSV import), `backup.js` (configuration backups), `incidents.js` (notes on outages), `keep.js` (the status page and backup settings), `status.html` and `status.js` (the helpdesk status page), `util.js` |
+| `ui/` | The window: `app.js` (top bar, sections, settings), `map.js`, `panel.js` (device panel), `add.js` (add-device guide and How Fanar works), `snmp.js` (SNMP profiles, graphs, traffic on cables, Draw the map for me), `ports.js` (the ports like the front of a switch), `isp.js` (ISP links), `expiry.js` (renewals), `alerts.js` (quiet hours, escalation, email, Wazuh, Acknowledge, the uptime report), `assets.js` (asset details and CSV import), `backup.js` (configuration backups), `incidents.js` (notes on outages), `menu.js` (right-click menus), `acts.js` (what the menus and the panel for several devices do), `pick.js` (selecting, copying and moving devices, with `pick.test.mjs`), `keep.js` (the status page and backup settings), `status.html` and `status.js` (the helpdesk status page), `util.js` |
 | `tools/notescheck` | Checks that each folder's `NOTES.md` was stamped after its last code change |
 | `res/` | Icons and Windows version info. `rsrc_windows_amd64.syso` is built from `fanar.rc` |
 | `examples/` | The sample map |
@@ -630,8 +642,8 @@ Each feature has its own folder with its own tests and a short `NOTES.md`. [AGEN
 Set `Version` in `internal/core/version.go` (and in `res/fanar.rc` and `res/fanar.manifest`, then rebuild `rsrc_windows_amd64.syso`), commit, then push a matching tag:
 
 ```bash
-git tag v1.12.0
-git push origin v1.12.0
+git tag v1.13.0
+git push origin v1.13.0
 ```
 
 To rebuild `rsrc_windows_amd64.syso` with LLVM on any system:

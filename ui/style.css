@@ -626,12 +626,12 @@ pre.diff .gap{color:var(--ink2);display:block}
   dialog .db{padding:6px 14px 14px}
   dialog .dh{padding:14px 12px 4px 16px}
   dialog .df{flex-wrap:wrap}
-  body[data-view=list] #table table :is(th,td):nth-child(4),
-  body[data-view=list] #table table :is(th,td):nth-child(6),
+  body[data-view=list] #table table :is(th,td):nth-child(5),
   body[data-view=list] #table table :is(th,td):nth-child(7),
-  body[data-view=list] #table table :is(th,td):nth-child(9),
+  body[data-view=list] #table table :is(th,td):nth-child(8),
   body[data-view=list] #table table :is(th,td):nth-child(10),
-  body[data-view=list] #table table :is(th,td):nth-child(11){display:none}
+  body[data-view=list] #table table :is(th,td):nth-child(11),
+  body[data-view=list] #table table :is(th,td):nth-child(12){display:none}
   #table .tb{gap:6px}
   .now .cards{grid-template-columns:1fr}
   #panel.has{box-shadow:0 -6px 20px #0003}
@@ -644,4 +644,42 @@ pre.diff .gap{color:var(--ink2);display:block}
   #nav button{min-height:52px}
   .li{min-height:44px}
   label.ck{min-height:36px}
+  .menu .mi{min-height:42px}
 }
+
+/* Right-click menus (1.13.0). One menu at a time; submenus open beside it. */
+.menus{position:fixed;inset:0;pointer-events:none;z-index:70}
+.menu{position:fixed;pointer-events:auto;min-width:210px;max-width:min(340px,92vw);max-height:calc(100vh - 12px);overflow-y:auto;background:var(--paper);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shade);padding:5px;scrollbar-width:thin}
+.menu .mi{display:flex;align-items:center;gap:9px;width:100%;text-align:left;padding:6px 9px;border-radius:6px;white-space:nowrap}
+.menu .mi:focus,.menu .mi[aria-expanded=true]{background:var(--paper2);outline:none}
+.menu .mi:focus-visible{box-shadow:inset 0 0 0 2px var(--chart)}
+.menu .mi .i{width:16px;height:16px;flex:none;color:var(--ink2)}
+.menu .mi .i svg{width:16px;height:16px}
+.menu .mi .ml{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.menu .mi kbd{margin-left:16px;padding:2px 4px}
+.menu .mi .mmore{color:var(--ink2);margin-left:12px;font-size:15px;line-height:1}
+.menu .mi.danger,.menu .mi.danger .i{color:var(--down)}
+.menu .mi[aria-disabled=true]{opacity:.45;cursor:default}
+.menu .msep{height:1px;background:var(--line);margin:5px 4px}
+.menu .mhead{padding:5px 9px 6px;font-weight:600;color:var(--ink2);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:320px}
+
+/* Dragging devices onto another map: a map box or a tab lights up. */
+#svg.dragging .link,#svg.dragging .node.drag,#svg.dragging .zone{pointer-events:none}
+.region.drop .rbox{stroke:var(--draw);stroke-width:3;fill:var(--drawsoft)}
+#tabs button.drop{background:var(--drawsoft);color:var(--draw);box-shadow:inset 0 0 0 2px var(--draw)}
+#tabs button.moving{opacity:.55}
+#tabs button.dropl{box-shadow:inset 3px 0 0 var(--draw)}
+#tabs button.dropr{box-shadow:inset -3px 0 0 var(--draw)}
+
+/* Several rows in the Devices list. */
+table.devs .pk{width:34px;padding-right:0}
+table.devs .pk input{margin:0;vertical-align:middle}
+table.devs tr.sel td{background:color-mix(in srgb,var(--chart) 15%,transparent)}
+.tb .picked{display:flex;align-items:center;gap:8px;color:var(--draw);font-weight:600}
+#panel .counts{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:8px;color:var(--ink2)}
+
+/* A file held over the window. */
+#drop{position:fixed;inset:0;z-index:80;background:#14304a55;display:grid;place-items:center;pointer-events:none}
+#drop>div{background:var(--paper);border:2px dashed var(--draw);border-radius:14px;padding:22px 28px;max-width:min(460px,90vw);text-align:center;box-shadow:var(--shade);display:grid;gap:6px}
+#drop b{font-family:var(--disp);font-size:17px}
+#drop span{color:var(--ink2)}
