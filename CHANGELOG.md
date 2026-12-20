@@ -2,6 +2,18 @@
 
 One entry per version. Newest first.
 
+## 1.13.0 (2026-12-20)
+
+Right-click menus, selecting several devices anywhere, and drag and drop.
+
+- **Right-click menus** on devices, cables, areas, map boxes, map tabs, the map itself and the rows of Devices, with the actions that fit each one: check now, acknowledge, maintenance, pause, edit, connect, move or also show on another map, copy, duplicate, open the device's web page, delete. A long press opens them on a phone or tablet, and Shift F10 or the menu key from the keyboard; arrows, Enter and Escape work inside. Viewers get only what they may do.
+- **Several devices at once, outside Edit too:** Ctrl or Shift click, Shift-drag a box (with Ctrl it adds), Ctrl A. In Devices: Shift-click for a run of rows, Ctrl-click, tick boxes, a box to tick every row shown, Shift with the arrow keys, and Delete. One panel for the selection: check now, acknowledge, maintenance, pause, and for operators and admins change type, SNMP profile or upstream, move to a map, line up, delete.
+- **Drag and drop:** drag devices onto a map box or a map tab to move them to that map (Ctrl keeps them here too); drag map tabs to reorder them; drop a Fanar map file, a CSV or text list of devices, or a PNG or JPEG picture onto the window.
+- **Copy, paste and duplicate:** Ctrl C copies devices (and their names and addresses as text), Ctrl V pastes them at the pointer, Ctrl D duplicates them. Copies have no address, web page, ISP links, renewal dates or asset details, so nothing is checked twice by mistake. Spreadsheet rows with IP addresses pasted on the map open Paste a list.
+- **Redo** button beside Undo, Ctrl Y, and Shift with the arrows to nudge further.
+- **Fixed:** pressing Enter in a box of the device edit panel sent you to the Devices page and ended editing, and Escape emptied the box you were typing in. A leftover listener for the search box listened to every box; the search box keeps its own.
+- Only `http://` and `https://` web pages open from a menu. The window's own logic for selecting, copying and moving devices has tests (`node --test ui/pick.test.mjs`), run in CI.
+
 ## 1.12.0 (2026-12-19)
 
 A map for each area, scans by pattern, clearer status colors, and the version in the window.
