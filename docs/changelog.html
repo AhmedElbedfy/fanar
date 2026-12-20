@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="en" data-theme="day">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Changelog · Fanar docs</title>
+<meta name="description" content="What changed in each version of Fanar.">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfdfd" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0c1c2a" media="(prefers-color-scheme: dark)">
+<link rel="icon" type="image/svg+xml" href="assets/icon.svg">
+<link rel="preload" href="assets/fonts/alexandria-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/ibm-plex-sans-arabic-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="assets/docs.css">
+<script src="assets/theme.js"></script>
+<script defer src="assets/search-index.js"></script>
+<script defer src="assets/docs.js"></script>
+</head>
+<body class="p-changelog">
+<a class="skip" href="#text">Skip to the text</a>
+<header class="top">
+  <button class="ib only-narrow" id="menu" type="button" aria-label="Open the list of pages" aria-controls="side" aria-expanded="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  <a class="brand" href="index.html"><img src="assets/app-icon.svg" alt="" width="30" height="30"><b>Fanar</b><span class="tag">Docs</span></a>
+  <a class="ver" href="changelog.html" title="What changed in each version">v1.13.0</a>
+  <div class="find" id="find">
+    <label class="box"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><input id="q" type="search" placeholder="Search the docs" aria-label="Search the docs" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="hits" aria-autocomplete="list"><kbd>/</kbd></label>
+    <div id="hits" role="listbox" aria-label="Search results" hidden></div>
+  </div>
+  <div class="seg theme-seg wide-only" role="group" aria-label="Appearance">
+    <button type="button" data-t="auto" aria-pressed="true" title="Follow the system">Auto</button><button type="button" data-t="light" aria-pressed="false">Light</button><button type="button" data-t="dark" aria-pressed="false">Dark</button>
+  </div>
+  <a class="ib" href="https://github.com/AhmedElbedfy/fanar" aria-label="Fanar's source on GitHub" title="Source on GitHub"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 19c-4.3 1.4-4.3-2.5-6-3m12 5v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3 0 0 0-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21"/></svg></a>
+  <i class="ruler" aria-hidden="true"></i>
+</header>
+<div class="shell">
+  <nav class="side" id="side" aria-label="Pages">
+    <div class="grp">
+      <p class="gname">Get started</p>
+      <ul>
+        <li><a href="index.html"><i class="lamp" aria-hidden="true"></i>Overview</a></li>
+        <li><a href="install.html"><i class="lamp" aria-hidden="true"></i>Install and update</a></li>
+        <li><a href="first-run.html"><i class="lamp" aria-hidden="true"></i>First run and the window</a></li>
+      </ul>
+    </div>
+    <div class="grp">
+      <p class="gname">Monitoring</p>
+      <ul>
+        <li><a href="maps.html"><i class="lamp" aria-hidden="true"></i>Maps and devices</a></li>
+        <li><a href="checks.html"><i class="lamp" aria-hidden="true"></i>Checks and states</a></li>
+        <li><a href="snmp.html"><i class="lamp" aria-hidden="true"></i>SNMP, ports and traffic</a></li>
+        <li><a href="alerts.html"><i class="lamp" aria-hidden="true"></i>Alerts and reports</a></li>
+      </ul>
+    </div>
+    <div class="grp">
+      <p class="gname">For a team</p>
+      <ul>
+        <li><a href="server.html"><i class="lamp" aria-hidden="true"></i>Server mode</a></li>
+        <li><a href="accounts.html"><i class="lamp" aria-hidden="true"></i>Users, roles and sign-in</a></li>
+      </ul>
+    </div>
+    <div class="grp">
+      <p class="gname">Keeping it safe</p>
+      <ul>
+        <li><a href="security.html"><i class="lamp" aria-hidden="true"></i>Security</a></li>
+        <li><a href="backup.html"><i class="lamp" aria-hidden="true"></i>Backups and data</a></li>
+      </ul>
+    </div>
+    <div class="grp">
+      <p class="gname">Help</p>
+      <ul>
+        <li><a href="troubleshooting.html"><i class="lamp" aria-hidden="true"></i>Troubleshooting</a></li>
+        <li><a href="faq.html"><i class="lamp" aria-hidden="true"></i>Questions and answers</a></li>
+        <li><a href="develop.html"><i class="lamp" aria-hidden="true"></i>Build and contribute</a></li>
+        <li><a href="changelog.html" aria-current="page"><i class="lamp" aria-hidden="true"></i>Changelog</a></li>
+      </ul>
+    </div>
+    <div class="seg theme-seg only-narrow" role="group" aria-label="Appearance">
+      <button type="button" data-t="auto" aria-pressed="true">Auto</button><button type="button" data-t="light" aria-pressed="false">Light</button><button type="button" data-t="dark" aria-pressed="false">Dark</button>
+    </div>
+    <p class="side-foot">Fanar v1.13.0 · <a href="changelog.html">What's new</a></p>
+  </nav>
+  <div class="scrim" id="scrim" hidden></div>
+  <main class="main" id="text" tabindex="-1">
+    <article class="doc">
+      <header class="doc-head">
+        <p class="crumb">Help</p>
+        <h1>Changelog</h1>
+        <p class="desc">What changed in each version of Fanar.</p>
+      </header>
+      <p class="lede">Newest first. This page is made from <a href="https://github.com/AhmedElbedfy/fanar/blob/main/CHANGELOG.md"><code>CHANGELOG.md</code></a> in the repository.</p>
+<h2 id="v1-13-0" class="ver latest">1.13.0 <span class="date">2026-12-20</span> <span class="pill">newest</span></h2>
+<p>Right-click menus, selecting several devices anywhere, and drag and drop.</p>
+<ul class="changes">
+<li><strong>Right-click menus</strong> on devices, cables, areas, map boxes, map tabs, the map itself and the rows of Devices, with the actions that fit each one: check now, acknowledge, maintenance, pause, edit, connect, move or also show on another map, copy, duplicate, open the device&#39;s web page, delete. A long press opens them on a phone or tablet, and Shift F10 or the menu key from the keyboard; arrows, Enter and Escape work inside. Viewers get only what they may do.</li>
+<li><strong>Several devices at once, outside Edit too:</strong> Ctrl or Shift click, Shift-drag a box (with Ctrl it adds), Ctrl A. In Devices: Shift-click for a run of rows, Ctrl-click, tick boxes, a box to tick every row shown, Shift with the arrow keys, and Delete. One panel for the selection: check now, acknowledge, maintenance, pause, and for operators and admins change type, SNMP profile or upstream, move to a map, line up, delete.</li>
+<li><strong>Drag and drop:</strong> drag devices onto a map box or a map tab to move them to that map (Ctrl keeps them here too); drag map tabs to reorder them; drop a Fanar map file, a CSV or text list of devices, or a PNG or JPEG picture onto the window.</li>
+<li><strong>Copy, paste and duplicate:</strong> Ctrl C copies devices (and their names and addresses as text), Ctrl V pastes them at the pointer, Ctrl D duplicates them. Copies have no address, web page, ISP links, renewal dates or asset details, so nothing is checked twice by mistake. Spreadsheet rows with IP addresses pasted on the map open Paste a list.</li>
+<li><strong>Redo</strong> button beside Undo, Ctrl Y, and Shift with the arrows to nudge further.</li>
+<li><strong>Fixed:</strong> pressing Enter in a box of the device edit panel sent you to the Devices page and ended editing, and Escape emptied the box you were typing in. A leftover listener for the search box listened to every box; the search box keeps its own.</li>
+<li>Only <code>http://</code> and <code>https://</code> web pages open from a menu. The window&#39;s own logic for selecting, copying and moving devices has tests (<code>node --test ui/pick.test.mjs</code>), run in CI.</li>
+</ul>
+<h2 id="v1-12-0" class="ver">1.12.0 <span class="date">2026-12-19</span></h2>
+<p>A map for each area, scans by pattern, clearer status colors, and the version in the window.</p>
+<ul class="changes">
+<li><strong>A map for each area:</strong> an area on a map can become a map of its own, one at a time or all at once. Its devices, smaller areas and map boxes move to the new map at the same places, the old map shows one box for it, connected devices outside it show on the new map too, and alerts stay grouped by area. Ctrl Z undoes it.</li>
+<li><strong>Down at zero is quiet:</strong> the Down counter at the top is red only when something is down; at zero it is grey like the others. A counter that is lit now has a soft background with dark text, and the red, amber and green used for text are darker in the light theme, so they read at 4.5:1 or better on the page and on the map.</li>
+<li><strong>Which version is running:</strong> shown at the bottom of the side bar and in Settings &gt; About: <code>v1.12.0</code> for a release, or <code>1.12.0 dev (commit …)</code> for a build of your own. It comes from the release tag and from git, not typed by hand. The helpdesk status page doesn&#39;t show it.</li>
+<li><strong>Scan a pattern:</strong> besides a subnet, a scan takes patterns such as <code>192.168.x.200-210</code> (the same addresses in every subnet), <code>10.1-40.0.254</code> or lists like <code>10.20.1,5,9.1</code>, several at once. The window shows the number of addresses first, more than 1,024 asks before it starts, one scan covers at most 16,384, and pings are paced to 200 a second. Admins only in server mode, and audited.</li>
+</ul>
+<h2 id="v1-11-1" class="ver">1.11.1 <span class="date">2026-12-19</span></h2>
+<ul class="changes">
+<li>The &#34;Find a device&#34; box at the top no longer spills over the Add device button. The field now fits inside its box at every window width, and the box, with its rounded corners, shows that it has focus.</li>
+</ul>
+<h2 id="v1-11-0" class="ver">1.11.0 <span class="date">2026-12-19</span></h2>
+<p>Admin names, several admins, Active Directory sign-in, and locks on every way in.</p>
+<ul class="changes">
+<li><strong>Admin names:</strong> the first admin gets any name at setup, and any local account can be renamed in Settings &gt; People. Sessions and the audit trail follow the account&#39;s id, which the audit log now records.</li>
+<li><strong>Several admins:</strong> as many as you need. Accounts can be turned off and on. Fanar always keeps one local admin that can sign in: the last one can&#39;t be removed, turned off or demoted, and a directory admin doesn&#39;t count.</li>
+<li><strong>Active Directory sign-in:</strong> LDAPS or StartTLS only, with the certificate checked; a read-only bind account whose password is sealed with DPAPI; Active Directory groups give Admin, Operator or Viewer, groups inside groups included if you want; local accounts keep working and always win a clash of names. Two-step login applies. A test button shows the role someone would get. Written on Go&#39;s standard library: no new modules.</li>
+<li><strong>Locks on every way in:</strong> wrong local or directory passwords, two-step codes and backup passphrases all count. Accounts lock, names with no account lock the same way, and an address with too many wrong tries for any names is blocked. The numbers can be set in Settings &gt; Security, inside safe bounds. Admins unlock accounts and end blocks; every lock, block and unlock is in the audit log. The server itself is never blocked, and <code>fanar user unlock NAME</code> and <code>fanar user list</code> work on the server.</li>
+<li>Wazuh rules for blocked addresses and directory setting changes.</li>
+<li>The release build no longer fails when a release for the tag was already made by hand on GitHub: it adds <code>fanar.exe</code> and its checksum to that release. It also always builds with the newest Go.</li>
+</ul>
+<h2 id="v1-10-0" class="ver">1.10.0 <span class="date">2026-12-19</span></h2>
+<p>A status page for the helpdesk, and backup and restore of Fanar itself.</p>
+<ul class="changes">
+<li><strong>Status page:</strong> in server mode, <code>/status.html</code> shows each map and whether its devices are up, to anyone on the office network without signing in, once an admin turns it on. Optionally with device names. Never addresses, reasons or settings.</li>
+<li><strong>Backup and restore of Fanar:</strong> one file with everything Fanar keeps, encrypted with a passphrase (Argon2id and AES-256-GCM). Keys are opened inside the file and sealed again on restore, so a backup moves to a new server. A restore is checked first, changes nothing if anything is wrong, is finished at the next start, and keeps the data as it was. Admins only; every backup and restore is in the audit log.</li>
+<li>Wazuh rules for backups and restores of Fanar.</li>
+</ul>
+<h2 id="v1-9-0" class="ver">1.9.0 <span class="date">2026-12-19</span></h2>
+<p>The phone view and notes on outages.</p>
+<ul class="changes">
+<li><strong>Phone view:</strong> on a narrow screen Fanar opens on Alerts, the map has a map list at the top with maps inside maps indented, two fingers pinch to zoom and move, the device panel and dialogs slide up from the bottom, the Devices table keeps the main columns, and buttons are larger on touch screens. Fanar can be added to the home screen.</li>
+<li><strong>Notes on outages:</strong> write what happened and what was done on any outage, and pick a cause. Shown on the Alerts page, in the device panel under Outages and notes, in a list of the last 30 days with Export CSV, and in the uptime report and its PDF. Operators and admins write; the writer or an admin deletes; both go to the audit log.</li>
+<li>New file in the data folder: <code>incidents.json</code>.</li>
+</ul>
+<h2 id="v1-8-0" class="ver">1.8.0 <span class="date">2026-12-19</span></h2>
+<p>Maps inside maps, asset details and nightly configuration backups.</p>
+<ul class="changes">
+<li><strong>Maps inside maps:</strong> a map can sit inside another, up to six deep, such as Egypt, Cairo, Branch 7, the rack. Each one shows on its parent as a box with the state of everything inside it; click it to open, and the names at the top lead back. A map can have a picture under it (PNG or JPEG), which Fanar draws again from its pixels.</li>
+<li><strong>Asset details:</strong> serial number, model, firmware, warranty, asset tag and place for each device. Read over SNMP (ENTITY-MIB and FortiGate) where the device shares them, typed in, or imported from a CSV file matched by IP or name. Warranty dates are warned about like renewals.</li>
+<li><strong>Configuration backups:</strong> each night, over SSH with a read-only login, FortiGate <code>show</code> and Cisco <code>show running-config</code>. Versions are kept only when something changed, encrypted with AES-256-GCM under a DPAPI-sealed key, compared line by line, and shown with secrets masked. The device&#39;s SSH key is saved at the first backup, which an admin starts, and checked every time. Admins only; a raw download goes to the audit log. Logins can use a key Fanar makes, so the device never learns a secret.</li>
+<li>Wazuh rules for changed configurations, failed backups and raw downloads.</li>
+<li>New files in the data folder: <code>backup.json</code>, <code>backups\</code> and <code>backdrops\</code>.</li>
+<li>Uses <code>golang.org/x/crypto/ssh</code>, part of a module Fanar already uses. No new modules.</li>
+</ul>
+<h2 id="v1-7-0" class="ver">1.7.0 <span class="date">2026-12-19</span></h2>
+<p>Smarter alerts, email, a Wazuh link and an uptime report.</p>
+<ul class="changes">
+<li><strong>Quiet hours:</strong> Telegram, Discord and email alerts wait between two times you set, and one summary goes out when they end. A big outage (as many devices at once as you choose) still goes out. The window and the Windows notification show everything as before.</li>
+<li><strong>Acknowledge and escalation:</strong> a down device has an Acknowledge button on the Alerts page and in its panel, with Acknowledge all. Everyone sees who took it. An outage nobody acknowledged alerts once more, marked as escalated, after the minutes you set. In server mode operators and admins can acknowledge; it goes to the audit log.</li>
+<li><strong>One alert for an area:</strong> when most of an area on the map goes down together, one line such as &#34;Branch 7: 3 devices are down&#34; instead of one per device. On by default.</li>
+<li><strong>Email:</strong> alerts, escalations and the weekly report by SMTP, with STARTTLS or TLS. For Microsoft 365: a relay connector with no password, or sign-in as a Microsoft 365 app (OAuth, client secret). A password works too, but Microsoft turns SMTP basic auth off by default from the end of December 2026. The password or secret is sealed like the other keys and never sent without TLS.</li>
+<li><strong>Uptime report:</strong> on the Alerts page for yesterday, 7 or 30 days, with a PDF to download. Optionally every week on the day and hour you pick, to every alert service that is on: text to Telegram and Discord, PDF to email and Telegram.</li>
+<li><strong>Wazuh and syslog:</strong> events and, in server mode, the audit log go out as JSON syslog lines over UDP or TCP. <code>docs/wazuh</code> has a decoder and rules.</li>
+<li>New files in the data folder: <code>forward.json</code> and <code>report.json</code>. <code>alerts.json</code> can now hold email settings.</li>
+<li>No new libraries. The PDF is written by Fanar itself.</li>
+</ul>
+<h2 id="v1-6-0" class="ver">1.6.0 <span class="date">2026-12-19</span></h2>
+<p>Monitoring: switch ports, ISP links and renewals.</p>
+<ul class="changes">
+<li><strong>Ports:</strong> the SNMP part of the device panel draws the ports like the front of a switch, with up, down, turned off and errors in colour. Fanar now also reads each port&#39;s errors and dropped packets per minute, counts the times it went up or down in 24 hours, and shows when it last changed. <strong>All ports</strong> opens a table that sorts.</li>
+<li><strong>ISP links:</strong> each device can have up to 8 links. Fanar sends a burst of pings to each one every round and keeps loss, latency and jitter for 31 days. A link that stays poor or stops answering sends an alert, unless the device itself is down. A new <strong>ISP links</strong> page lists every link, and the device panel has a graph for each.</li>
+<li><strong>Renewals:</strong> Fanar reads TLS certificates from devices once a day, FortiGate licenses over SNMP, and renewal dates typed in Edit, and alerts 30 days ahead (you choose), 7 days ahead and when something has expired. The Alerts page lists what runs out soon.</li>
+<li>Settings: round length and pings per round for ISP links, and the days to warn before a renewal. Only admins change them, like the other settings.</li>
+<li>New files in the data folder: <code>isp-history.bin</code> and <code>expiry.json</code>. Nothing in them is secret.</li>
+</ul>
+<h2 id="v1-5-0" class="ver">1.5.0 <span class="date">2026-12-19</span></h2>
+<p>Server mode: one Fanar on a Windows Server for a team, on the office network only.</p>
+<ul class="changes">
+<li><code>fanar service install</code> adds a Windows service that starts on boot and runs as LocalService, with a locked-down data folder and a firewall rule for the local subnet. Also <code>uninstall</code>, <code>start</code>, <code>stop</code> and <code>status</code>.</li>
+<li>HTTPS with TLS 1.2 or newer, using your certificate or one Fanar makes. Only the networks in <code>server.json</code> may connect.</li>
+<li>Fanar&#39;s own accounts with three roles: admin (everything), operator (also edits the map and maintenance) and viewer (looks, and asks for a check now). New accounts start as viewer, and the admin can change roles any time. Roles are checked on the server for every request, and role changes and operator edits go to the audit log.</li>
+<li>Argon2id passwords, lockout after 5 wrong tries, per-address limits, and sessions with CSRF tokens and idle and absolute timeouts.</li>
+<li>Optional two-step login with an authenticator app, which an admin can require and reset. Active Directory shows as coming later.</li>
+<li>An audit log of sign-ins, failures, locks, account changes and settings changes, in the window, in <code>audit.jsonl</code> and optionally to syslog.</li>
+<li>Keys (Telegram, Discord, SNMP, two-step login) are sealed with Windows DPAPI on Windows, in both modes. Older files still load.</li>
+<li>PC mode works as before, and now also refuses any connection that isn&#39;t from this PC.</li>
+<li>Needs Go 1.26 to build. Adds <code>golang.org/x/crypto</code> and <code>golang.org/x/sys</code>.</li>
+</ul>
+<h2 id="v1-4-0" class="ver">1.4.0 <span class="date">2026-12-18</span></h2>
+<p>No change in what Fanar does. The code is reorganised so that people and AI helpers can work on one feature at a time.</p>
+<ul class="changes">
+<li>One folder per feature under <code>internal/</code> (core, checks, monitor, alerts, snmp, discovery, server, tray, app), and the window in <code>ui/</code>.</li>
+<li>Each folder has its own tests and a <code>NOTES.md</code> with a version stamp. CI fails when a folder&#39;s code changed after its notes were last stamped (<code>go run ./tools/notescheck</code>).</li>
+<li>New guides: AGENTS.md for AI helpers, with a threat model, CONTRIBUTING.md, SECURITY.md and this changelog.</li>
+<li>CI also runs govulncheck and gitleaks, and builds with the newest Go release.</li>
+</ul>
+<h2 id="v1-3-0" class="ver">1.3.0 <span class="date">2026-12-18</span></h2>
+<ul class="changes">
+<li>SNMP profiles (v2c and v3) with the secrets kept in their own file.</li>
+<li>Graphs of CPU, memory and traffic, and traffic shown on the cables.</li>
+<li>Draw the map for me: finds devices on a subnet and joins them with LLDP and CDP.</li>
+</ul>
+<h2 id="v1-2-0" class="ver">1.2.0 <span class="date">2026-12-18</span></h2>
+<ul class="changes">
+<li>Alerts to Telegram and Discord, with a test button and masked keys.</li>
+<li>Maintenance mode for a device or a whole map.</li>
+<li>Missed checks, timeout and strictness per device.</li>
+</ul>
+<h2 id="v1-1-0" class="ver">1.1.0 <span class="date">2026-12-18</span></h2>
+<ul class="changes">
+<li>A clearer window: sections, a device panel, an add-device guide, and How Fanar works.</li>
+</ul>
+<h2 id="v1-0-0" class="ver">1.0.0 <span class="date">2026-12-16</span></h2>
+<ul class="changes">
+<li>First release: draw the network, ping, TCP and web checks, unreachable behind a down device, flapping held to one alert, history, tray icon and one-line install.</li>
+</ul>
+
+      <footer class="doc-foot">
+        <nav class="pn" aria-label="Previous and next page">
+          <a class="prev" href="develop.html"><span>Previous</span><b>Build and contribute</b></a>
+          
+        </nav>
+        <p class="edit"><a href="https://github.com/AhmedElbedfy/fanar/blob/main/CHANGELOG.md">See this page's source on GitHub</a> · Fanar v1.13.0</p>
+      </footer>
+    </article>
+    <aside class="toc" aria-label="On this page">
+      <p class="toc-h">On this page</p>
+      <ul>
+        <li class="l2"><a href="#v1-13-0">1.13.0 2026-12-20 newest</a></li>
+        <li class="l2"><a href="#v1-12-0">1.12.0 2026-12-19</a></li>
+        <li class="l2"><a href="#v1-11-1">1.11.1 2026-12-19</a></li>
+        <li class="l2"><a href="#v1-11-0">1.11.0 2026-12-19</a></li>
+        <li class="l2"><a href="#v1-10-0">1.10.0 2026-12-19</a></li>
+        <li class="l2"><a href="#v1-9-0">1.9.0 2026-12-19</a></li>
+        <li class="l2"><a href="#v1-8-0">1.8.0 2026-12-19</a></li>
+        <li class="l2"><a href="#v1-7-0">1.7.0 2026-12-19</a></li>
+        <li class="l2"><a href="#v1-6-0">1.6.0 2026-12-19</a></li>
+        <li class="l2"><a href="#v1-5-0">1.5.0 2026-12-19</a></li>
+        <li class="l2"><a href="#v1-4-0">1.4.0 2026-12-18</a></li>
+        <li class="l2"><a href="#v1-3-0">1.3.0 2026-12-18</a></li>
+        <li class="l2"><a href="#v1-2-0">1.2.0 2026-12-18</a></li>
+        <li class="l2"><a href="#v1-1-0">1.1.0 2026-12-18</a></li>
+        <li class="l2"><a href="#v1-0-0">1.0.0 2026-12-16</a></li>
+      </ul>
+      <p class="top-link"><a href="#text">Back to top</a></p>
+    </aside>
+  </main>
+</div>
+</body>
+</html>

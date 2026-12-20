@@ -26,6 +26,8 @@ jobs:
         run: go test -race ./...
       - name: Feature notes are up to date
         run: go run ./tools/notescheck
+      - name: Docs site matches docs-src (go run ./tools/docsgen to fix)
+        run: go run ./tools/docsgen -check
       - name: Window logic (Node's own test runner, no packages)
         run: node --test ui/pick.test.mjs
       - name: Build for Windows

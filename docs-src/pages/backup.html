@@ -1,0 +1,162 @@
+<p class="lede">Two kinds of backup: a backup of Fanar itself, to move it or bring it back, and nightly backups of your devices' configurations. Plus where every file lives.</p>
+
+<h2 id="data-folder">Where the data is</h2>
+<div class="tbl"><table>
+  <thead><tr><th>How Fanar runs</th><th>Data folder</th></tr></thead>
+  <tbody>
+    <tr><td>Installed with the one-line install</td><td><span class="path">%LOCALAPPDATA%\Programs\Fanar\data</span></td></tr>
+    <tr><td>PC mode, any other folder</td><td>The <span class="path">data</span> folder beside <code>fanar.exe</code></td></tr>
+    <tr><td>Server mode, as a service</td><td><span class="path">C:\ProgramData\Fanar</span></td></tr>
+    <tr><td>Started with <code>-data DIR</code></td><td>That folder</td></tr>
+  </tbody>
+</table></div>
+<p>Updating Fanar never touches this folder.</p>
+
+<h2 id="snapshot">Back up and restore Fanar</h2>
+<p>One file holds everything Fanar keeps: maps, settings, accounts, keys, history, events, notes, ISP and SNMP history, and configuration backups. Admins make it in <span class="ui">Settings</span>, <span class="ui">Back up and restore Fanar</span>.</p>
+<div class="dia">
+  <svg viewBox="0 0 720 270" role="img" aria-label="Make a backup: your passphrase is stretched with Argon2id and the file is encrypted with AES-256-GCM. Restore: Fanar checks the passphrase, the file, every name, the map and an admin account; if anything is wrong nothing changes; otherwise it waits in restore-pending and is finished at the next start, keeping the old data in before-restore.">
+    <text class="d-t h" x="14" y="26">Make a backup file</text>
+    <rect class="d-paper" x="14" y="40" width="130" height="50" rx="9"/><text class="d-t b d-mid" x="79" y="62">Data folder</text><text class="d-t s d-mid" x="79" y="79">keys opened</text>
+    <path class="d-wire flow" d="M144 65h30"/>
+    <rect class="d-soft-draw" x="174" y="40" width="170" height="50" rx="9"/><text class="d-t b d-mid" x="259" y="62">Your passphrase</text><text class="d-t s d-mid" x="259" y="79">Argon2id, AES-256-GCM</text>
+    <path class="d-wire flow" d="M344 65h30"/>
+    <rect class="d-soft-up" x="374" y="40" width="150" height="50" rx="9"/><text class="d-t b d-mid" x="449" y="62">One file</text><text class="d-t s d-mid" x="449" y="79">up to 256 MB</text>
+    <text class="d-t h" x="14" y="128">Restore from a file</text>
+    <rect class="d-paper" x="14" y="142" width="200" height="62" rx="9"/><text class="d-t b" x="28" y="164">Checked first</text><text class="d-t s" x="28" y="182">passphrase, nothing changed,</text><text class="d-t s" x="28" y="197">names, map, an admin account</text>
+    <path class="d-wire flow" d="M214 173h30"/>
+    <rect class="d-soft-chart" x="244" y="142" width="160" height="62" rx="9"/><text class="d-t b" x="258" y="164">Waits</text><text class="d-t m" x="258" y="184">restore-pending</text>
+    <path class="d-wire flow" d="M404 173h30"/>
+    <rect class="d-soft-up" x="434" y="142" width="272" height="62" rx="9"/><text class="d-t b" x="448" y="164">Finished at the next start</text><text class="d-t s" x="448" y="182">old data kept in before-restore-&lt;date&gt;</text><text class="d-t s" x="448" y="197">keys sealed again for this account</text>
+    <path class="d-wire down" d="M114 204v22"/>
+    <rect class="d-soft-down" x="14" y="226" width="250" height="34" rx="9"/><text class="d-t b" x="28" y="248">Anything wrong?</text><text class="d-t s" x="150" y="248">Nothing changes.</text>
+  </svg>
+</div>
+<h3 id="make">Make a backup file</h3>
+<p>Choose a passphrase of at least 12 characters. Fanar stretches it with Argon2id and encrypts the file with AES-256-GCM. Keys that Fanar seals with DPAPI only open on the machine that sealed them, so the file holds them opened, inside the encryption; that is what lets the backup move to a new server.</p>
+<div class="call sec"><i data-icon="key"></i><div><p><span class="t">The file is only as safe as the passphrase</span>It holds every key Fanar keeps. Keep the file and the passphrase apart. Without the passphrase nobody can open the file, including you. The passphrase is never written anywhere.</p></div></div>
+
+<h3 id="restore">Restore from a file</h3>
+<ol class="steps">
+  <li><b>Fanar checks the file</b>The passphrase, that nothing in it was changed, that every name stays inside the data folder, that the map passes its own checks, and in server mode that it has an admin account. If anything is wrong, nothing changes.</li>
+  <li><b>It waits in restore-pending</b>As a Windows service, Fanar stops by itself and Windows starts it again in about 10 seconds. Otherwise, restart Fanar.</li>
+  <li><b>It is finished at the start</b>The data as it was moves to <span class="path">before-restore-&lt;date&gt;</span> in the data folder, and keys are sealed again for the account that runs Fanar. The audit log carries on; the backup's own audit log is kept beside it as <code>audit-from-backup.jsonl</code>.</li>
+</ol>
+<p>Every backup and restore, and every refused one, goes to the audit log with who and from where. The server's own log and the first-admin setup code are not included in a backup.</p>
+
+<h2 id="config">Configuration backups of your devices</h2>
+<p>Each night, Fanar can save the configuration of the devices you choose, compare it with the night before, and keep each version that changed. Only admins can turn it on, see the versions or download them.</p>
+<div class="tbl"><table>
+  <thead><tr><th>Device</th><th>What Fanar types over SSH, then <code>exit</code></th></tr></thead>
+  <tbody>
+    <tr><td>FortiGate</td><td><code>show</code></td></tr>
+    <tr><td>Cisco IOS</td><td><code>terminal length 0</code>, <code>terminal width 0</code>, <code>show running-config</code></td></tr>
+  </tbody>
+</table></div>
+<p>A FortiGate's pager is answered with a space if the login can't turn it off. Nothing that changes the device is ever typed.</p>
+
+<h3 id="read-only-login">Make a read-only login</h3>
+<p>Give Fanar a login that can read the configuration and nothing else, allowed only from the server that runs Fanar. Best is a key that Fanar makes: you put its public half on the device, so the device never learns a secret it could reuse.</p>
+<div class="tabs">
+  <section data-tab="FortiGate">
+<pre data-lang="fortios"><code>config system accprofile
+    edit "fanar-read"
+        set secfabgrp read
+        set ftviewgrp read
+        set authgrp read
+        set sysgrp read
+        set netgrp read
+        set loggrp read
+        set fwgrp read
+        set vpngrp read
+        set utmgrp read
+        set wifi read
+    next
+end
+config system admin
+    edit "fanar-backup"
+        set accprofile "fanar-read"
+        set trusthost1 &lt;Fanar server IP&gt; 255.255.255.255
+        set ssh-public-key1 "&lt;the public key from Fanar&gt;"
+        set password &lt;a long random password&gt;
+    next
+end</code></pre>
+    <p>With a read-only profile, the device shows secrets as ENC values only. Fanar masks them again in the window.</p>
+  </section>
+  <section data-tab="Cisco IOS">
+<pre data-lang="cisco ios"><code>aaa new-model
+aaa authorization exec default local
+parser view FANAR-READ
+ secret &lt;a long random secret&gt;
+ commands exec include terminal length
+ commands exec include terminal width
+ commands exec include show running-config
+!
+username fanar-backup view FANAR-READ secret &lt;a long random password&gt;
+ip ssh pubkey-chain
+ username fanar-backup
+  key-string
+   &lt;the public key from Fanar&gt;
+  exit
+!
+ip access-list standard FANAR-SSH
+ permit &lt;Fanar server IP&gt;
+ permit &lt;your admin network&gt; &lt;wildcard&gt;
+line vty 0 15
+ access-class FANAR-SSH in
+ transport input ssh</code></pre>
+    <div class="call warn"><i data-icon="warn"></i><div>
+      <p><code>access-class</code> applies to every SSH session on those lines, so keep your own admin network in <code>FANAR-SSH</code>, or add Fanar's address to the list your lines already use. Otherwise you lock yourself out of SSH.</p>
+      <p><code>aaa new-model</code> changes how every line signs in. On a switch that doesn't use AAA yet, make the change in a maintenance window with a console session open. Creating a parser view needs the root view: <code>enable view</code> first.</p>
+    </div></div>
+  </section>
+</div>
+<p>Test it by signing in as that user and typing the commands.</p>
+
+<h3 id="turn-on">Turn it on</h3>
+<ol class="steps">
+  <li><b>Add a login in Fanar</b>In <span class="ui">Settings</span>, <span class="ui">Configuration backups</span>, press <span class="ui">Add a login</span>. Let Fanar make its own key and put the public key it shows on the device user, or type a password.</li>
+  <li><b>Turn it on for a device</b>In the device's <span class="ui">Edit</span>, under <span class="ui">Configuration backup</span>, turn it on and pick FortiGate or Cisco and the login.</li>
+  <li><b>Run the first backup yourself</b>In the device's panel, press <span class="ui">Back up now</span>. This first backup, started by you, saves the device's SSH host key. If the key ever changes, Fanar stops before signing in and alerts you; if the device was replaced, press <span class="ui">Trust its new key</span>.</li>
+  <li><b>Pick the hour</b>In Settings: 2:00 by default. Backups run four at a time.</li>
+</ol>
+
+<h3 id="versions">Versions and changes</h3>
+<ul>
+  <li>In the device's panel, <span class="ui">Versions</span> lists each saved version with the lines added and removed. <span class="ui">What changed</span> shows the difference with the version before it; <span class="ui">Whole configuration</span> shows it all.</li>
+  <li>Passwords, pre-shared keys, secrets and SNMP communities are masked there. <span class="ui">Download, with secrets</span> gives the file as the device printed it, and writes who downloaded it to the audit log.</li>
+  <li>A version is saved only when the configuration changed; a FortiGate writes new ENC values every time, and Fanar doesn't count those as a change. The last 60 versions of each device are kept.</li>
+  <li>A failed backup alerts once, until one works again. A changed configuration is logged, and sent to Wazuh when the link is on, but sends no alert.</li>
+</ul>
+<div class="call sec"><i data-icon="lock"></i><div><p>Each version is encrypted with AES-256-GCM in <span class="path">backups\&lt;device&gt;\</span>, under a key kept in <code>backup.json</code> and sealed with Windows DPAPI, like the logins' passwords and keys.</p></div></div>
+
+<h2 id="files">Every file in the data folder</h2>
+<div class="tbl"><table>
+  <thead><tr><th>File</th><th>Content</th><th>Secret?</th></tr></thead>
+  <tbody>
+    <tr><td><code>fanar.json</code></td><td>Maps, devices, settings</td><td>No, safe to share</td></tr>
+    <tr><td><code>backup\</code></td><td>The map as it was, for the last 14 days it changed</td><td>No</td></tr>
+    <tr><td><code>alerts.json</code></td><td>Telegram, Discord and email settings with their keys</td><td><span class="pill draw">sealed</span></td></tr>
+    <tr><td><code>snmp.json</code></td><td>SNMP profiles: communities, SNMPv3 users and passwords</td><td><span class="pill draw">sealed</span></td></tr>
+    <tr><td><code>backup.json</code></td><td>Configuration backup logins, devices, their SSH host keys, the key for the backup files</td><td><span class="pill draw">sealed</span></td></tr>
+    <tr><td><code>backups\</code></td><td>Configuration versions</td><td><span class="pill draw">encrypted</span></td></tr>
+    <tr><td><code>users.json</code></td><td>Server mode accounts, password hashes, two-step keys, Active Directory settings</td><td><span class="pill draw">sealed</span></td></tr>
+    <tr><td><code>server.json</code></td><td>Server mode: port, allowed networks, host names, certificate paths, syslog</td><td>No</td></tr>
+    <tr><td><code>tls\</code></td><td>Fanar's own certificate and its private key, in server mode</td><td><span class="pill draw">private key</span></td></tr>
+    <tr><td><code>setup-code.txt</code></td><td>The code for the first admin; deleted once the admin exists</td><td><span class="pill draw">until used</span></td></tr>
+    <tr><td><code>audit.jsonl</code></td><td>Server mode audit log</td><td>No secrets</td></tr>
+    <tr><td><code>fanar.log</code></td><td>Server mode log, with the certificate fingerprint</td><td>No</td></tr>
+    <tr><td><code>forward.json</code></td><td>The Wazuh or syslog server</td><td>No</td></tr>
+    <tr><td><code>report.json</code></td><td>When the last weekly report was sent</td><td>No</td></tr>
+    <tr><td><code>incidents.json</code></td><td>Notes on outages, for 400 days</td><td>No</td></tr>
+    <tr><td><code>events.jsonl</code></td><td>The log</td><td>No</td></tr>
+    <tr><td><code>history.bin</code></td><td>Latency and uptime: every check for 2 hours, 5-minute averages for 8 days, daily totals for 400 days</td><td>No</td></tr>
+    <tr><td><code>snmp-history.bin</code></td><td>SNMP graphs: every poll for 2 hours, 5-minute averages for 24 hours</td><td>No</td></tr>
+    <tr><td><code>isp-history.bin</code></td><td>ISP links: every round for 24 hours, 15-minute totals for 31 days</td><td>No</td></tr>
+    <tr><td><code>expiry.json</code></td><td>Which renewal alerts were already sent</td><td>No</td></tr>
+    <tr><td><code>backdrops\</code></td><td>Pictures under maps</td><td>No</td></tr>
+    <tr><td><code>restore-pending\</code></td><td>A checked restore, finished at the next start</td><td><span class="pill draw">holds keys</span></td></tr>
+    <tr><td><code>before-restore-&lt;date&gt;\</code></td><td>The data as it was before a restore</td><td><span class="pill draw">holds keys</span></td></tr>
+  </tbody>
+</table></div>
+<div class="call tip"><i data-icon="check"></i><div><p>To go back to an earlier map, quit Fanar and replace <code>fanar.json</code> with a copy from the <span class="path">backup</span> folder. Fanar refuses to start on a map it can't read, and says which file and why, so a damaged file is never overwritten.</p></div></div>

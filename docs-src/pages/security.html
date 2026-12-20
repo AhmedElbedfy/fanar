@@ -1,0 +1,95 @@
+<p class="lede">Fanar is built to be safe by default: it only reads from your devices, it keeps every key sealed and out of sight, and it opens up to nobody you didn't allow. This page is the short version of the threat model in <a href="https://github.com/AhmedElbedfy/fanar/blob/main/AGENTS.md#threat-model">AGENTS.md</a>.</p>
+
+<h2 id="principles">Four promises</h2>
+<div class="cards">
+  <div class="card up"><span class="ci"><i data-icon="eye"></i></span><b>Read only</b><span>Ping, TCP connects, a web page's status, SNMP GET and WALK. Never SNMP SET. SSH only for backups an admin turned on, typing only <code>show</code>.</span></div>
+  <div class="card chart"><span class="ci"><i data-icon="search"></i></span><b>Only what you start</b><span>Scans run only when you press Start, on what you type: a /20 at most for a subnet, 16,384 addresses for a pattern.</span></div>
+  <div class="card draw"><span class="ci"><i data-icon="key"></i></span><b>Keys stay sealed</b><span>Sealed with Windows DPAPI in their own files, never in the map, backups, logs or the window except as the last 4 characters.</span></div>
+  <div class="card land"><span class="ci"><i data-icon="lock"></i></span><b>Closed by default</b><span>PC mode answers this PC only. Server mode answers only the networks you allow, over HTTPS, after sign-in.</span></div>
+</div>
+
+<h2 id="outbound">What Fanar sends, and where</h2>
+<p>No telemetry, no update check, no calls home. These are all the connections Fanar makes, and each happens only because of something you set up:</p>
+<div class="tbl"><table>
+  <thead><tr><th>To</th><th>What</th><th>When</th></tr></thead>
+  <tbody>
+    <tr><td>Your devices</td><td>Ping, TCP connect and close, HTTP(S) GET of the page you gave</td><td>Every check, for devices on your map</td></tr>
+    <tr><td>Your devices</td><td>SNMP GET, GETNEXT, GETBULK on UDP 161</td><td>Devices with an SNMP profile</td></tr>
+    <tr><td>Your devices</td><td>TLS handshake to read the certificate's end date, then close</td><td>Once a day, for HTTPS checks</td></tr>
+    <tr><td>Your devices</td><td>SSH with a read-only login, fixed <code>show</code> commands</td><td>Nightly, only for backups an admin turned on</td></tr>
+    <tr><td>ISP link addresses</td><td>Bursts of pings</td><td>Each round, for links you added</td></tr>
+    <tr><td>Your DNS server</td><td>Name lookups of the addresses found</td><td>Scans and Draw the map for me</td></tr>
+    <tr><td><code>api.telegram.org</code></td><td>Alert text and time, over HTTPS</td><td>If you add a Telegram bot</td></tr>
+    <tr><td><code>discord.com</code></td><td>Alert text and time, over HTTPS</td><td>If you add a Discord webhook</td></tr>
+    <tr><td>Your mail server</td><td>Alerts and the report, over TLS 1.2 or newer</td><td>If you set up email</td></tr>
+    <tr><td><code>login.microsoftonline.com</code></td><td>A token request for the Microsoft 365 app</td><td>If you use OAuth email</td></tr>
+    <tr><td>Your syslog or Wazuh server</td><td>Events and audit lines, without secrets</td><td>If you turn it on</td></tr>
+    <tr><td>Your domain controllers</td><td>LDAPS or StartTLS, read only</td><td>If you turn on Active Directory sign-in</td></tr>
+  </tbody>
+</table></div>
+<p>How Fanar works (<kbd>?</kbd> in the window) says the same in Fanar's own words, with your current settings.</p>
+
+<h2 id="secrets">Where the keys are kept</h2>
+<div class="tbl"><table>
+  <thead><tr><th>Key</th><th>File in the data folder</th></tr></thead>
+  <tbody>
+    <tr><td>Telegram token, Discord webhook, email password or client secret</td><td><code>alerts.json</code></td></tr>
+    <tr><td>SNMP communities and SNMPv3 passwords</td><td><code>snmp.json</code></td></tr>
+    <tr><td>Two-step login keys, the Active Directory read account's password</td><td><code>users.json</code></td></tr>
+    <tr><td>Backup logins (password or SSH key), the key for backup files</td><td><code>backup.json</code></td></tr>
+  </tbody>
+</table></div>
+<ul>
+  <li>Each key is sealed with Windows DPAPI, so it opens only for the same Windows account on the same machine. That is why you enter keys again after moving a map to a server, unless you move a server with a <a href="backup.html#snapshot">backup file</a>.</li>
+  <li>In PC mode the files take the permissions of the data folder: in the usual place, inside your Windows user folder, only your account, the PC's administrators and Windows itself can open them. Don't run Fanar from a shared folder. In server mode the whole data folder opens only for SYSTEM, Administrators and the service's LocalService account.</li>
+  <li>Never in <code>fanar.json</code>, its daily backups, a map you download, the event log, the audit log or errors. The window gets only that a key is saved and its last four characters.</li>
+  <li>Passwords of accounts are stored only as Argon2id hashes.</li>
+</ul>
+
+<h2 id="pc-mode">PC mode</h2>
+<ul>
+  <li>The window is served on <code>127.0.0.1</code> only; connections from anywhere else are refused.</li>
+  <li>The API refuses requests from other sites, other host names and HTML forms: Host and Origin checks, <code>Sec-Fetch-Site</code>, JSON-only writes. That stops a web page open in the same browser from changing Fanar (CSRF) and DNS rebinding.</li>
+  <li>The page has a strict Content Security Policy, and device names, notes and SNMP text are always shown as text, never as HTML.</li>
+</ul>
+
+<h2 id="server-mode">Server mode</h2>
+<div class="tbl"><table>
+  <thead><tr><th>Threat</th><th>Defence</th></tr></thead>
+  <tbody>
+    <tr><td>Anyone on the internet or another network</td><td>Source address must be in <code>allow</code> (never <code>0.0.0.0/0</code>); Windows Firewall rule for the local subnet only; optional <code>hosts</code> list</td></tr>
+    <tr><td>Someone on the office network reading traffic</td><td>HTTPS only, TLS 1.2 or newer, HSTS; the certificate fingerprint is printed so people can check the browser warning</td></tr>
+    <tr><td>Guessed or stolen passwords</td><td>Argon2id, 12-character minimum, <a href="accounts.html#lockout">lockouts and address blocks</a>, the same error for a wrong name or password, optional or required two-step login</td></tr>
+    <tr><td>Stolen or forged requests</td><td>Random 256-bit session token stored hashed; <code>__Host-</code> cookie, HttpOnly, Secure, SameSite=Strict; a CSRF token on every change; 30-minute idle and 12-hour absolute timeouts</td></tr>
+    <tr><td>A role doing more than it should</td><td>Default-deny route table checked on the server for every request; refusals are audited</td></tr>
+    <tr><td>A fake domain controller</td><td>LDAPS or StartTLS only, certificate checked, read-only bind</td></tr>
+    <tr><td>A flaw in Fanar used against Windows</td><td>The service runs as LocalService, without admin rights</td></tr>
+    <tr><td>Someone claiming the empty server</td><td>A one-time setup code that only someone at the server can read</td></tr>
+    <tr><td>Not knowing who did what</td><td>An audit log of sign-ins, failures, locks and every change, optionally to syslog or Wazuh</td></tr>
+  </tbody>
+</table></div>
+
+<h2 id="files">Files and pictures</h2>
+<ul>
+  <li><strong>Pictures under maps:</strong> PNG or JPEG only, at most 6000 by 6000, decoded and drawn again so nothing hidden in the file is kept, and served as an image with <code>nosniff</code>.</li>
+  <li><strong>Files dropped on the window:</strong> only <code>.json</code>, <code>.csv</code>, <code>.txt</code>, <code>.png</code> and <code>.jpg</code>, up to 5 MB (6 MB for pictures). A map file replaces the map only after asking and goes through the same checks as any edit. Viewers can't drop.</li>
+  <li><strong>The map file:</strong> written atomically, copied daily, and Fanar refuses to start on a map it can't read rather than overwrite it.</li>
+</ul>
+
+<h2 id="releases">Releases you can check</h2>
+<ul>
+  <li>Nobody uploads <code>fanar.exe</code> by hand: GitHub Actions builds it from the tagged code after every test passes.</li>
+  <li>Each release has <code>fanar.exe.sha256</code>, and <code>install.ps1</code> refuses a download that doesn't match. <a href="install.html#by-hand">Check it by hand</a> the same way.</li>
+  <li>CI runs <code>govulncheck</code> for known vulnerabilities in Go and the libraries, and <code>gitleaks</code> for secrets committed by mistake, on every pull request.</li>
+  <li>Three outside libraries only: <code>gosnmp</code>, <code>golang.org/x/crypto</code> and <code>golang.org/x/sys</code>.</li>
+</ul>
+
+<h2 id="report">Report a problem</h2>
+<div class="call sec"><i data-icon="shield"></i><div><p>Please report security problems privately, through GitHub's <span class="ui">Report a vulnerability</span> button on the <a href="https://github.com/AhmedElbedfy/fanar/security">Security tab</a> of the repository, not in a public issue. Say what you found, how to reproduce it, and which version. Only the newest release gets fixes.</p></div></div>
+
+<h2 id="not-yet">Not covered yet</h2>
+<ul>
+  <li>Rotating <code>audit.jsonl</code>.</li>
+  <li>Linux or Docker installs of server mode.</li>
+  <li>Code signing of <code>fanar.exe</code>, so SmartScreen may warn about a copy downloaded in a browser.</li>
+</ul>

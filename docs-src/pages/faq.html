@@ -1,0 +1,22 @@
+<h2 id="general">General</h2>
+<details><summary>What does "Fanar" mean?</summary><div><p>Fanar (فنار) is Arabic for lighthouse: it stands where it can see everything, and its light tells you at a glance what is safe.</p></div></details>
+<details><summary>Is it a replacement for PRTG or Zabbix?</summary><div><p>For a small or medium network, often yes: up and down, ports, traffic, alerts and uptime reports, with no database or agents. It doesn't do everything those tools do: no agents on servers, no custom scripts, no long-term metrics store. It is light on purpose.</p></div></details>
+<details><summary>How many devices can it watch?</summary><div><p>Fanar has no fixed limit on devices. It is built to stay light, and it sets itself a memory limit so it never grows large.</p></div></details>
+<details><summary>Does it need a database, Java, .NET or a browser plug-in?</summary><div><p>No. It is one program with the window built in. Its data is plain files in one folder.</p></div></details>
+<details><summary>Does it send anything to the internet?</summary><div><p>Only what you turn on: Telegram, Discord, your mail server, and Microsoft's sign-in for OAuth email. No telemetry and no update check. See <a href="security.html#outbound">What Fanar sends</a>.</p></div></details>
+<details><summary>Can it change my devices?</summary><div><p>No. SNMP only reads, and it never sends SET. The only sign-in to a device is a configuration backup an admin turned on, with a read-only login that types <code>show</code> commands.</p></div></details>
+
+<h2 id="using">Using it</h2>
+<details><summary>Why is a device "unreachable" and not "down"?</summary><div><p>Because a device upstream of it is down, so Fanar can't tell whether this one is. You get one alert for the upstream device. See <a href="checks.html#unreachable">Down or unreachable</a>.</p></div></details>
+<details><summary>What is the difference between maintenance and pause?</summary><div><p>In maintenance, Fanar keeps checking and logging but sends no alerts and counts no downtime. A paused device isn't checked at all.</p></div></details>
+<details><summary>Can I put my floor plan under the map?</summary><div><p>Yes: a PNG or JPEG of up to 6 MB, in <span class="ui">Edit</span>, under <span class="ui">Picture under the map</span>.</p></div></details>
+<details><summary>Can I share my map file?</summary><div><p>Yes. <code>fanar.json</code> and a map you download never hold keys, passwords or SNMP communities. They do hold your device names and addresses, so share it only with people who may see those.</p></div></details>
+<details><summary>Can I use it on a phone?</summary><div><p>In server mode, yes: open it in the phone's browser on the office Wi-Fi or VPN. See <a href="first-run.html#phone">On a phone</a>.</p></div></details>
+<details><summary>Is there an Arabic window?</summary><div><p>The window is in English. Device names, areas and notes can be Arabic: the fonts, Alexandria and IBM Plex Sans Arabic, cover both.</p></div></details>
+
+<h2 id="team">For a team</h2>
+<details><summary>Can my team use the Fanar on my PC?</summary><div><p>No. PC mode answers this PC only. Use <a href="server.html">server mode</a> on a Windows Server.</p></div></details>
+<details><summary>Does server mode run on Linux or Docker?</summary><div><p>Not yet. On Linux you can try it in the foreground with <code>fanar -server -data ./data</code>.</p></div></details>
+<details><summary>Can I put Fanar on the internet?</summary><div><p>No, and please don't with a port forward or a reverse proxy. Use your VPN to reach it from outside.</p></div></details>
+<details><summary>What do people need to sign in with Active Directory?</summary><div><p>Their Windows name and password, and to be in one of the groups the admin picked. See <a href="accounts.html#ad">Active Directory sign-in</a>.</p></div></details>
+<details><summary>How do I move from my PC to the server?</summary><div><p>Download the map on the PC, load it on the server, and enter the alert and SNMP keys again there. See <a href="server.html#move-map">Move your map from a PC</a>. A <a href="backup.html#snapshot">Fanar backup file</a> is the way to move a server, keys and all, to a new server.</p></div></details>

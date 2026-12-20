@@ -1,0 +1,68 @@
+<p class="lede">Fanar is one program, <code>fanar.exe</code>. It needs Windows 10 or 11 for PC mode, or Windows Server for <a href="server.html">server mode</a>. There is nothing else to install: no database, no runtime, no browser plug-in.</p>
+
+<h2 id="one-line">Install with one line</h2>
+<p>On Windows 10 or 11, open PowerShell and paste this. No admin rights are needed:</p>
+<pre data-lang="powershell"><code>irm https://raw.githubusercontent.com/AhmedElbedfy/fanar/main/install.ps1 | iex</code></pre>
+<p>The script does five things, in this order:</p>
+<ol class="steps">
+  <li><b>Finds the newest release</b>It asks GitHub for the newest Fanar release and its two files: <code>fanar.exe</code> and <code>fanar.exe.sha256</code>.</li>
+  <li><b>Downloads and checks it</b>It downloads both and compares the program's SHA-256 with the published one. If they differ, it stops and installs nothing.</li>
+  <li><b>Puts it in your user folder</b>It moves <code>fanar.exe</code> to <span class="path">%LOCALAPPDATA%\Programs\Fanar</span>.</li>
+  <li><b>Adds it to the Start menu</b>A shortcut named Fanar.</li>
+  <li><b>Starts it</b>The map opens in its own window, and a lighthouse icon appears near the clock.</li>
+</ol>
+<div class="call note"><i data-icon="info"></i><div><p>The one-line install downloads from GitHub without signing in, so it works only while the repository is public. While it is private, sign in to GitHub, <a href="#by-hand">install by hand</a> from the Releases page, or <a href="develop.html#build">build it yourself</a>.</p></div></div>
+<div class="call tip"><i data-icon="check"></i><div><p>If Fanar is already running, the script stops and asks you to quit it first: right-click the lighthouse near the clock and choose <span class="ui">Quit and stop monitoring</span>, then run the line again.</p></div></div>
+
+<h2 id="by-hand">Install by hand</h2>
+<ol class="steps">
+  <li><b>Download both files</b>From the newest release on the <a href="https://github.com/AhmedElbedfy/fanar/releases">Releases page</a>, download <code>fanar.exe</code> and <code>fanar.exe.sha256</code>.</li>
+  <li><b>Put it in a folder you can write to</b>For example <span class="path">C:\Tools\Fanar</span>. Fanar keeps its data in a <span class="path">data</span> folder beside the program, so not <span class="path">C:\Program Files</span>.</li>
+  <li><b>Check the download before you run it</b>Open PowerShell in that folder and run both lines. The two values must be the same.
+<pre data-lang="powershell"><code>(Get-FileHash .\fanar.exe -Algorithm SHA256).Hash.ToLower()
+Get-Content .\fanar.exe.sha256</code></pre></li>
+  <li><b>Run it</b>Double-click <code>fanar.exe</code>.</li>
+</ol>
+<div class="call stop"><i data-icon="stop"></i><div><p><span class="t">If the checksum doesn't match</span>Delete the file and don't run it. Download it again from the Releases page.</p></div></div>
+
+<h3 id="smartscreen">"Windows protected your PC"</h3>
+<p><code>fanar.exe</code> is not code-signed, so Windows SmartScreen may warn the first time you run a copy you downloaded in a browser. The install line checks the checksum and usually doesn't get this warning. For a copy you downloaded by hand, check the checksum as shown above, then choose <span class="ui">More info</span> and <span class="ui">Run anyway</span>.</p>
+
+<h2 id="start">Start Fanar</h2>
+<ol class="steps">
+  <li><b>Run it</b>From the Start menu, or by double-clicking <code>fanar.exe</code>. The map opens in its own window and the lighthouse appears near the clock.</li>
+  <li><b>Add your first devices</b>Choose <span class="ui">Add a device</span>, <span class="ui">Paste a list</span>, <span class="ui">Draw it for me</span>, <span class="ui">Scan a subnet</span> or <span class="ui">Open a sample</span>. See <a href="maps.html#add">Maps and devices</a>.</li>
+  <li><b>Read How Fanar works</b>Press <kbd>?</kbd> or the question mark at the top: what it checks, how often, what each color means and what it never does.</li>
+</ol>
+<div class="call note"><i data-icon="info"></i><div><p><span class="t">Closing the window does not stop monitoring</span>Fanar keeps checking from the tray. To stop it, right-click the lighthouse and choose <span class="ui">Quit and stop monitoring</span>.</p></div></div>
+
+<h3 id="startup">Start with Windows</h3>
+<ol class="steps">
+  <li><b>Open the startup folder</b>Press <kbd>Win</kbd> + <kbd>R</kbd>, type <code>shell:startup</code> and press Enter.</li>
+  <li><b>Add a shortcut</b>Put a shortcut to <code>fanar.exe</code> in that folder.</li>
+  <li><b>Optional: start it hidden</b>In the shortcut's Properties, add <code> -hidden</code> to the end of <span class="ui">Target</span>, so Fanar starts in the tray without opening the window.</li>
+</ol>
+
+<h2 id="options">Options</h2>
+<p>Add these after <code>fanar.exe</code> on a command line or in a shortcut's Target:</p>
+<pre data-lang="text"><code>fanar.exe -hidden          start in the tray only
+fanar.exe -port 9000       use another local port (default 8470)
+fanar.exe -data D:\Fanar   use another data folder</code></pre>
+<p>The window is served on <code>127.0.0.1</code> only, so other PCs can't open it. To share Fanar with your team, use <a href="server.html">server mode</a>.</p>
+
+<h2 id="update">Update</h2>
+<p>Two ways, and both keep your maps, settings and history:</p>
+<ul>
+  <li><strong>With the install line:</strong> quit Fanar from the tray, then run the same line again. It downloads the newest release, checks it and starts it.</li>
+  <li><strong>By hand:</strong> quit Fanar, replace <code>fanar.exe</code>, and start it again. The <span class="path">data</span> folder stays as it is.</li>
+</ul>
+<p>For a server, run <code>service install</code> again with the new <code>fanar.exe</code>. See <a href="server.html#update">Update the server</a>.</p>
+<p>Which version you run is at the bottom of the side bar and in <span class="ui">Settings &gt; About</span>: <code>v@VERSION@</code> for a release from GitHub, or <code>@VERSION@ dev (commit abc1234)</code> for a build of your own.</p>
+
+<h2 id="remove">Remove Fanar</h2>
+<ol class="steps">
+  <li><b>Quit it</b>Right-click the lighthouse and choose <span class="ui">Quit and stop monitoring</span>.</li>
+  <li><b>Keep a copy of your map, if you want it</b>Copy the <span class="path">data</span> folder somewhere safe, or <a href="backup.html#snapshot">make a backup file</a>.</li>
+  <li><b>Delete the folder</b>For the one-line install, delete <span class="path">%LOCALAPPDATA%\Programs\Fanar</span> and the Fanar shortcut in the Start menu, and remove any shortcut you put in <code>shell:startup</code>.</li>
+</ol>
+<p>To remove the server version, see <a href="server.html#uninstall">Uninstall the service</a>.</p>

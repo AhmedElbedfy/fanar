@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="en" data-theme="day">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Alerts and reports · Fanar docs</title>
+<meta name="description" content="Telegram, Discord, email and Windows alerts, quiet hours, escalation, the weekly uptime report, outage notes and Wazuh.">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfdfd" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0c1c2a" media="(prefers-color-scheme: dark)">
+<link rel="icon" type="image/svg+xml" href="assets/icon.svg">
+<link rel="preload" href="assets/fonts/alexandria-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/ibm-plex-sans-arabic-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="assets/docs.css">
+<script src="assets/theme.js"></script>
+<script defer src="assets/search-index.js"></script>
+<script defer src="assets/docs.js"></script>
+</head>
+<body class="p-alerts">
+<a class="skip" href="#text">Skip to the text</a>
+<header class="top">
+  <button class="ib only-narrow" id="menu" type="button" aria-label="Open the list of pages" aria-controls="side" aria-expanded="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  <a class="brand" href="index.html"><img src="assets/app-icon.svg" alt="" width="30" height="30"><b>Fanar</b><span class="tag">Docs</span></a>
+  <a class="ver" href="changelog.html" title="What changed in each version">v1.13.0</a>
+  <div class="find" id="find">
+    <label class="box"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><input id="q" type="search" placeholder="Search the docs" aria-label="Search the docs" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="hits" aria-autocomplete="list"><kbd>/</kbd></label>
+    <div id="hits" role="listbox" aria-label="Search results" hidden></div>
+  </div>
+  <div class="seg theme-seg wide-only" role="group" aria-label="Appearance">
+    <button type="button" data-t="auto" aria-pressed="true" title="Follow the system">Auto</button><button type="button" data-t="light" aria-pressed="false">Light</button><button type="button" data-t="dark" aria-pressed="false">Dark</button>
+  </div>
+  <a class="ib" href="https://github.com/AhmedElbedfy/fanar" aria-label="Fanar's source on GitHub" title="Source on GitHub"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 19c-4.3 1.4-4.3-2.5-6-3m12 5v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3 0 0 0-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21"/></svg></a>
+  <i class="ruler" aria-hidden="true"></i>
+</header>
+<div class="shell">
+  <nav class="side" id="side" aria-label="Pages">
+    <div class="grp">
+      <p class="gname">Get started</p>
+      <ul>
+        <li><a href="index.html"><i class="lamp" aria-hidden="true"></i>Overview</a></li>
+        <li><a href="install.html"><i class="lamp" aria-hidden="true"></i>Install and update</a></li>
+        <li><a href="first-run.html"><i class="lamp" aria-hidden="true"></i>First run and the window</a></li>
+      </ul>
+    </div>
+    <div class="grp">
+      <p class="gname">Monitoring</p>
+      <ul>
+        <li><a href="maps.html"><i class="lamp" aria-hidden="true"></i>Maps and devices</a></li>
+        <li><a href="checks.html"><i class="lamp" aria-hidden="true"></i>Checks and states</a></li>
+        <li><a href="snmp.html"><i class="lamp" aria-hidden="true"></i>SNMP, ports and traffic</a></li>
+        <li><a href="alerts.html" aria-current="page"><i class="lamp" aria-hidden="true"></i>Alerts and reports</a></li>
+      </ul>
+    </div>
+    <div class="grp">
+      <p class="gname">For a team</p>
+      <ul>
+        <li><a href="server.html"><i class="lamp" aria-hidden="true"></i>Server mode</a></li>
+        <li><a href="accounts.html"><i class="lamp" aria-hidden="true"></i>Users, roles and sign-in</a></li>
+      </ul>
+    </div>
+    <div class="grp">
+      <p class="gname">Keeping it safe</p>
+      <ul>
+        <li><a href="security.html"><i class="lamp" aria-hidden="true"></i>Security</a></li>
+        <li><a href="backup.html"><i class="lamp" aria-hidden="true"></i>Backups and data</a></li>
+      </ul>
+    </div>
+    <div class="grp">
+      <p class="gname">Help</p>
+      <ul>
+        <li><a href="troubleshooting.html"><i class="lamp" aria-hidden="true"></i>Troubleshooting</a></li>
+        <li><a href="faq.html"><i class="lamp" aria-hidden="true"></i>Questions and answers</a></li>
+        <li><a href="develop.html"><i class="lamp" aria-hidden="true"></i>Build and contribute</a></li>
+        <li><a href="changelog.html"><i class="lamp" aria-hidden="true"></i>Changelog</a></li>
+      </ul>
+    </div>
+    <div class="seg theme-seg only-narrow" role="group" aria-label="Appearance">
+      <button type="button" data-t="auto" aria-pressed="true">Auto</button><button type="button" data-t="light" aria-pressed="false">Light</button><button type="button" data-t="dark" aria-pressed="false">Dark</button>
+    </div>
+    <p class="side-foot">Fanar v1.13.0 · <a href="changelog.html">What's new</a></p>
+  </nav>
+  <div class="scrim" id="scrim" hidden></div>
+  <main class="main" id="text" tabindex="-1">
+    <article class="doc">
+      <header class="doc-head">
+        <p class="crumb">Monitoring</p>
+        <h1>Alerts and reports</h1>
+        <p class="desc">Telegram, Discord, email and Windows alerts, quiet hours, escalation, the weekly uptime report, outage notes and Wazuh.</p>
+      </header>
+      <p class="lede">When a device goes down, Fanar tells you on the screen and, if you turn them on, in Telegram, Discord and email. A few rules keep the number of messages sensible.</p>
+
+<h2 id="flow">How an alert travels</h2>
+<div class="dia">
+  <svg viewBox="0 0 720 260" role="img" aria-label="A device change passes through maintenance, flapping and area rules. The window, sound and Windows notification always show it. Telegram, Discord and email also pass through quiet hours, and escalate when nobody acknowledges. Syslog and Wazuh get every event.">
+    <rect class="d-soft-down" x="14" y="104" width="112" height="52" rx="10"/>
+    <text class="d-t b d-mid" x="70" y="126">A device</text><text class="d-t s d-mid" x="70" y="144">goes down</text>
+    <path class="d-wire flow" d="M126 130h26"/>
+    <rect class="d-paper" x="152" y="66" width="148" height="128" rx="10"/>
+    <text class="d-t b" x="166" y="88">Rules</text>
+    <text class="d-t s" x="166" y="112">In maintenance? none</text>
+    <text class="d-t s" x="166" y="132">Flapping? one alert</text>
+    <text class="d-t s" x="166" y="152">Behind a dead link?</text>
+    <text class="d-t s" x="166" y="168">  only the link alerts</text>
+    <text class="d-t s" x="166" y="186">Most of an area? one line</text>
+    <path class="d-wire flow" d="M300 130h20M320 130V48h28M320 130h28M320 130v86h28"/>
+    <rect class="d-soft-up" x="348" y="24" width="176" height="48" rx="10"/>
+    <text class="d-t b" x="362" y="44">On the screen</text><text class="d-t s" x="362" y="62">window, sound, Windows popup</text>
+    <rect class="d-soft-chart" x="348" y="106" width="176" height="48" rx="10"/>
+    <text class="d-t b" x="362" y="126">Quiet hours?</text><text class="d-t s" x="362" y="144">held, then one summary</text>
+    <rect class="d-soft-draw" x="348" y="192" width="176" height="48" rx="10"/>
+    <text class="d-t b" x="362" y="212">Wazuh and syslog</text><text class="d-t s" x="362" y="230">every event, as JSON</text>
+    <path class="d-wire flow" d="M524 130h24"/>
+    <rect class="d-paper" x="548" y="92" width="158" height="76" rx="10"/>
+    <text class="d-t b" x="562" y="114">Telegram</text><text class="d-t b" x="562" y="134">Discord</text><text class="d-t b" x="562" y="154">Email</text>
+    <text class="d-t s d-end" x="700" y="194">not acknowledged in time?</text>
+    <text class="d-t s d-end" x="700" y="212">one more, marked escalated</text>
+  </svg>
+</div>
+<p>The window, the sound and the Windows notification always show everything at once. Quiet hours hold only Telegram, Discord and email.</p>
+
+<h2 id="telegram">Telegram</h2>
+<ol class="steps">
+  <li><b>Make a bot</b>In Telegram, open <strong>@BotFather</strong>, send <code>/newbot</code> and follow its steps. It gives you a bot token like <code>123456789:AA...</code>.</li>
+  <li><b>Start a chat with it</b>Open your new bot and press <span class="ui">Start</span>. For a group, add the bot to the group. For a channel, make the bot an admin.</li>
+  <li><b>Find the chat id</b>Send the bot a message, then open this address in a browser, with your token in place of <code>&lt;token&gt;</code>, and copy the number after <code>"chat":{"id":</code>. Group ids start with a minus. For a public channel you can use <code>@channelname</code>.
+<pre data-lang="url"><code>https://api.telegram.org/bot&lt;token&gt;/getUpdates</code></pre></li>
+  <li><b>Paste both in Fanar</b>Open <span class="ui">Settings</span>, paste the token and the chat id under <span class="ui">Telegram</span>, press <span class="ui">Save</span>, then <span class="ui">Send test alert</span>.</li>
+</ol>
+<div class="call warn"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 2.5 20h19z"/><path d="M12 10v4M12 17h.01"/></svg><div><p>The address in step 3 holds your bot token, so it stays in the browser's history. Use a private window, or clear it from the history afterwards.</p></div></div>
+
+<h2 id="discord">Discord</h2>
+<ol class="steps">
+  <li><b>Make a webhook</b>In Discord, open <span class="ui">Server Settings</span>, then <span class="ui">Integrations</span>, then <span class="ui">Webhooks</span>, and press <span class="ui">New Webhook</span>.</li>
+  <li><b>Pick the channel</b>Choose the channel for alerts and press <span class="ui">Copy Webhook URL</span>.</li>
+  <li><b>Paste it in Fanar</b>Open <span class="ui">Settings</span>, paste it under <span class="ui">Discord</span>, press <span class="ui">Save</span>, then <span class="ui">Send test alert</span>.</li>
+</ol>
+<p><code>@everyone</code> and <code>@here</code> in a device name never ping anyone in Discord.</p>
+
+<h2 id="email">Email</h2>
+<p>Fanar sends the same alerts by email over SMTP, to a list of addresses, with an extra list for escalations and one for the weekly report. Open <span class="ui">Settings</span>, then <span class="ui">Alerts</span>, then <span class="ui">Email</span>, fill it in, press <span class="ui">Save</span>, then <span class="ui">Send test email</span>.</p>
+<h3 id="m365">Microsoft 365</h3>
+<p>Pick one of three ways:</p>
+<div class="tabs">
+  <section data-tab="Relay connector (simplest)">
+    <p>No password at all. In the Exchange admin center, add an inbound connector from your organization's email server that accepts mail from the IP address of the PC or server that runs Fanar. Then in Fanar:</p>
+    <div class="tbl"><table><tbody>
+      <tr><td>Server</td><td><code>yourdomain-com.mail.protection.outlook.com</code> (your MX record)</td></tr>
+      <tr><td>Port</td><td>25</td></tr>
+      <tr><td>Security</td><td>STARTTLS</td></tr>
+      <tr><td>Sign-in</td><td>No sign-in</td></tr>
+      <tr><td>From</td><td>An address in your domain</td></tr>
+    </tbody></table></div>
+  </section>
+  <section data-tab="Microsoft 365 app (OAuth)">
+    <p>In Entra ID, register an app, add the <strong>Office 365 Exchange Online</strong> application permission <code>SMTP.SendAsApp</code>, and grant admin consent. In Exchange Online PowerShell, register the app's service principal and give it <strong>SendAs</strong> on the From mailbox. Then in Fanar:</p>
+    <div class="tbl"><table><tbody>
+      <tr><td>Server</td><td><code>smtp.office365.com</code></td></tr>
+      <tr><td>Port</td><td>587</td></tr>
+      <tr><td>Security</td><td>STARTTLS</td></tr>
+      <tr><td>Sign-in</td><td>Microsoft 365 app</td></tr>
+      <tr><td>Also</td><td>The tenant (id or <code>yourdomain.onmicrosoft.com</code>), the application (client) id and a client secret</td></tr>
+    </tbody></table></div>
+    <p>Fanar asks Microsoft for a token, keeps it in memory only, and signs in with it.</p>
+  </section>
+  <section data-tab="User name and password">
+    <p>Basic authentication. Microsoft turns SMTP basic auth off by default in existing tenants at the end of December 2026 and will remove it later. Use it only for another mail server, or while your tenant still allows it.</p>
+  </section>
+</div>
+<div class="call sec"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><div><p>Fanar refuses to send a password or secret without TLS, checks the server's certificate, and uses TLS 1.2 or newer. The password or client secret is sealed with DPAPI in <code>alerts.json</code>, like the other keys. Errors are shown without it.</p></div></div>
+
+<h2 id="keys">How the alert keys are kept</h2>
+<div class="call sec"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M16 7l3 3M14 9l2 2"/></svg><div><ul>
+  <li>The bot token and the webhook address are keys: whoever has one can post as your bot or into your channel. Treat them like passwords.</li>
+  <li>They are saved in <code>alerts.json</code> in the data folder, sealed with Windows DPAPI, never in <code>fanar.json</code>, its daily backups or a map you download. A map file is safe to share.</li>
+  <li>The window never gets a key back, only that one is saved and its last four characters. A key box left empty keeps the saved key.</li>
+  <li>Messages hold only the alert text and the time, sent over HTTPS.</li>
+  <li><span class="ui">Remove</span> deletes the key from this PC. To stop a key working everywhere, also delete the bot in @BotFather or the webhook in Discord.</li>
+</ul></div></div>
+
+<h2 id="rules">Quiet hours, acknowledge and escalation</h2>
+<p>Open <span class="ui">Settings</span>, then <span class="ui">Quiet hours and escalation</span>. Only admins change these in server mode.</p>
+<div class="cards">
+  <div class="card chart"><span class="ci"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><b>Quiet hours</b><span>Hold Telegram, Discord and email between two times, by the clock of the machine that runs Fanar, for example 22:00 to 07:00. When they end, one message lists what happened and what is still down.</span></div>
+  <div class="card warn"><span class="ci"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></span><b>Big outages still go out</b><span><span class="ui">Send anyway when this many go down at once</span>: with 5, five devices going down together still alert at 3 a.m. 0 holds everything.</span></div>
+  <div class="card up"><span class="ci"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg></span><b>Acknowledge</b><span>On the Alerts page and in the panel, or <span class="ui">Acknowledge all</span>. Shows who took it, goes to the logs, and stops escalation for that outage.</span></div>
+  <div class="card draw"><span class="ci"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span><b>Escalate after</b><span>One more alert, marked as escalated, when a device is still down after that many minutes and nobody acknowledged it. Email also goes to the escalation list.</span></div>
+</div>
+<ul>
+  <li>Escalation: 0 turns it off, and the shortest is 5 minutes. Time in quiet hours and in maintenance does not count, a device that keeps going down and up does not escalate, and each outage escalates once.</li>
+  <li>In server mode only operators and admins can acknowledge. It changes nothing on the device.</li>
+  <li><strong>One alert for a whole area.</strong> Areas are the boxes you draw on the map. When most of an area goes down in the same few seconds, Telegram, Discord and email get one line, such as "Branch 7: 3 devices are down", instead of one per device. A device in two areas counts in the smaller one. On by default.</li>
+</ul>
+
+<h2 id="report">Weekly uptime report</h2>
+<p>Open <span class="ui">Settings</span>, then <span class="ui">Weekly uptime report</span>, turn it on and pick the day and the hour. Fanar adds up the last 7 full days from its own history and sends it to every alert service that is on: the text to Telegram and Discord, and a PDF to email (the report list, or the alert list) and Telegram.</p>
+<p>It shows uptime overall and for each area, the devices that were down longest, each ISP link, and the notes on outages. Time in maintenance does not count as down. Anyone can see the same report on the <span class="ui">Alerts</span> page with <span class="ui">Uptime report</span>, for yesterday, the last 7 days or the last 30, and download the PDF. An admin can press <span class="ui">Send it now</span>.</p>
+
+<h2 id="notes">Notes on outages</h2>
+<p>Anyone who deals with an outage can write what happened and what was done, and pick a cause: power, ISP link, hardware, configuration change, planned work or other.</p>
+<ul>
+  <li>On the <span class="ui">Alerts</span> page, a down device has <span class="ui">Add a note</span>; once it has notes, the button says <span class="ui">Notes</span> with how many.</li>
+  <li>In a device's panel, <span class="ui">Outages and notes</span> lists its last outages, how long each lasted, the cause and the notes.</li>
+  <li><span class="ui">Outage notes</span> on the Alerts page lists every note of the last 30 days, with <span class="ui">Export CSV</span>.</li>
+  <li>In server mode, operators and admins write notes and everyone signed in reads them. A note can be deleted by the person who wrote it or by an admin. Both go to the audit log. Notes are kept in <code>incidents.json</code> for 400 days.</li>
+</ul>
+
+<h2 id="wazuh">Wazuh and syslog</h2>
+<p>Fanar can send each event (devices down and up, ISP links, renewals, maintenance, acknowledgements, escalations) and, in server mode, each audit log entry (sign-ins, failures, lockouts, changes) to a Wazuh manager or any syslog server, over UDP or TCP. Open <span class="ui">Settings</span>, then <span class="ui">Wazuh and syslog</span>. Only admins can change it.</p>
+<p>Each line is RFC 3164 syslog, facility local0, with JSON after <code>fanar:</code>:</p>
+<pre data-lang="syslog"><code>&lt;132&gt;Dec 19 09:14:02 fanar-host fanar: {"fanar":"event","kind":"dev","device":"Branch 7 POS","to":"down","reason":"no answer","level":"alert",...}</code></pre>
+<h3 id="wazuh-setup">On the Wazuh manager</h3>
+<ol class="steps">
+  <li><b>Accept Fanar's lines</b>In <span class="path">/var/ossec/etc/ossec.conf</span>, add a listener that accepts the Fanar server's address (here <code>192.0.2.10</code>):
+<pre data-lang="xml"><code>&lt;remote&gt;
+  &lt;connection&gt;syslog&lt;/connection&gt;
+  &lt;port&gt;514&lt;/port&gt;
+  &lt;protocol&gt;udp&lt;/protocol&gt;
+  &lt;allowed-ips&gt;192.0.2.10&lt;/allowed-ips&gt;
+&lt;/remote&gt;</code></pre></li>
+  <li><b>Add the decoder and the rules</b>Download <a href="wazuh/fanar_decoders.xml"><code>fanar_decoders.xml</code></a> and <a href="wazuh/fanar_rules.xml"><code>fanar_rules.xml</code></a> to the manager, then copy them in place. The rules use ids 100800 to 100849; change them if yours use any of these.
+<pre data-lang="bash"><code>sudo cp fanar_decoders.xml /var/ossec/etc/decoders/
+sudo cp fanar_rules.xml /var/ossec/etc/rules/</code></pre></li>
+  <li><b>Restart and test</b>Restart the manager, press <span class="ui">Send a test line</span> in Fanar, and check a line with the log test tool.
+<pre data-lang="bash"><code>sudo systemctl restart wazuh-manager
+sudo /var/ossec/bin/wazuh-logtest</code></pre></li>
+</ol>
+<div class="call note"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v5h1"/></svg><div><p>The <code>syslog</code> setting in <code>server.json</code> still works and sends the audit log as plain text lines; the Wazuh link here adds the events and uses JSON that the decoder reads. Use one or the other for the audit log, or you get each entry twice.</p></div></div>
+<div class="call sec"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/></svg><div><p>Passwords, keys and codes are never in the lines: each line is built from a fixed list of fields. Syslog over UDP or TCP is not encrypted, so keep the syslog server on the office network. When 500 lines wait because the server can't be reached, Fanar drops new ones until there is room, so a long syslog outage never slows monitoring. The log in the window keeps everything.</p></div></div>
+
+      <footer class="doc-foot">
+        <nav class="pn" aria-label="Previous and next page">
+          <a class="prev" href="snmp.html"><span>Previous</span><b>SNMP, ports and traffic</b></a>
+          <a class="next" href="server.html"><span>Next</span><b>Server mode</b></a>
+        </nav>
+        <p class="edit"><a href="https://github.com/AhmedElbedfy/fanar/blob/main/docs-src/pages/alerts.html">See this page's source on GitHub</a> · Fanar v1.13.0</p>
+      </footer>
+    </article>
+    <aside class="toc" aria-label="On this page">
+      <p class="toc-h">On this page</p>
+      <ul>
+        <li class="l2"><a href="#flow">How an alert travels</a></li>
+        <li class="l2"><a href="#telegram">Telegram</a></li>
+        <li class="l2"><a href="#discord">Discord</a></li>
+        <li class="l2"><a href="#email">Email</a></li>
+        <li class="l3"><a href="#m365">Microsoft 365</a></li>
+        <li class="l2"><a href="#keys">How the alert keys are kept</a></li>
+        <li class="l2"><a href="#rules">Quiet hours, acknowledge and escalation</a></li>
+        <li class="l2"><a href="#report">Weekly uptime report</a></li>
+        <li class="l2"><a href="#notes">Notes on outages</a></li>
+        <li class="l2"><a href="#wazuh">Wazuh and syslog</a></li>
+        <li class="l3"><a href="#wazuh-setup">On the Wazuh manager</a></li>
+      </ul>
+      <p class="top-link"><a href="#text">Back to top</a></p>
+    </aside>
+  </main>
+</div>
+</body>
+</html>

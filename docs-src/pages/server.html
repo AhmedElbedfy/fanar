@@ -1,0 +1,123 @@
+<p class="lede">One Fanar on a Windows Server, opened from any browser on the office network, with an account for each person. It is the same <code>fanar.exe</code> as on a PC, run as a Windows service.</p>
+
+<div class="tbl"><table>
+  <thead><tr><th></th><th>PC mode</th><th>Server mode</th></tr></thead>
+  <tbody>
+    <tr><td>Who can open it</td><td>This PC only</td><td>The office networks you allow</td></tr>
+    <tr><td>Connection</td><td><code>http://127.0.0.1:8470</code></td><td>HTTPS, TLS 1.2 or newer, port 8443</td></tr>
+    <tr><td>Sign-in</td><td>None</td><td>Your own account, with optional two-step login</td></tr>
+    <tr><td>Runs as</td><td>You, with a tray icon</td><td>A Windows service that starts on boot</td></tr>
+  </tbody>
+</table></div>
+
+<h2 id="what-install-does">What the install does</h2>
+<div class="dia">
+  <svg viewBox="0 0 720 250" role="img" aria-label="service install copies fanar.exe to C:\Program Files\Fanar, makes C:\ProgramData\Fanar that only administrators and the service can open, adds the Fanar service running as LocalService, adds a firewall rule for port 8443 from the local subnet, and starts it.">
+    <rect class="d-soft-up" x="14" y="98" width="170" height="54" rx="10"/>
+    <text class="d-t m d-mid" x="99" y="121">fanar.exe service</text><text class="d-t m d-mid" x="99" y="139">install</text>
+    <path class="d-wire flow" d="M184 125h22M206 125V34h22M206 125V88h22M206 125v18h22M206 125v72h22"/>
+    <rect class="d-paper" x="228" y="14" width="478" height="40" rx="9"/>
+    <text class="d-t b" x="244" y="39">Copies the program</text><text class="d-t m" x="430" y="39">C:\Program Files\Fanar\fanar.exe</text>
+    <rect class="d-paper" x="228" y="68" width="478" height="40" rx="9"/>
+    <text class="d-t b" x="244" y="93">Makes the data folder</text><text class="d-t m" x="430" y="93">C:\ProgramData\Fanar</text>
+    <text class="d-t s" x="430" y="123">only admins, SYSTEM and the service</text>
+    <rect class="d-paper" x="228" y="130" width="478" height="40" rx="9"/>
+    <text class="d-t b" x="244" y="155">Adds the service</text><text class="d-t s" x="430" y="155">"Fanar", starts on boot, runs as LocalService</text>
+    <rect class="d-paper" x="228" y="184" width="478" height="40" rx="9"/>
+    <text class="d-t b" x="244" y="209">Opens the firewall</text><text class="d-t s" x="430" y="209">TCP 8443, from the local subnet only</text>
+    <text class="d-t s" x="14" y="242">Then it starts the service, and restarts it after 10 seconds if it ever stops by itself.</text>
+  </svg>
+</div>
+
+<h2 id="install">Install it on Windows Server</h2>
+<ol class="steps">
+  <li><b>Copy fanar.exe to the server</b>Download it from the Releases page and <a href="install.html#by-hand">check its SHA-256</a> first.</li>
+  <li><b>Install the service</b>Open PowerShell with <span class="ui">Run as administrator</span> in that folder, and run:
+<pre data-lang="powershell"><code>.\fanar.exe service install | Out-Host</code></pre>
+    It prints the program and data folders, the address, and where the setup code is. <code>| Out-Host</code> makes PowerShell wait for the command and show what it says.</li>
+  <li><b>Read the setup code</b>Open <span class="path">C:\ProgramData\Fanar\setup-code.txt</span> on the server and copy the code. Only someone at the server can read it, so nobody else on the network can claim the empty server. The code changes each time Fanar starts, and the file is deleted once the admin exists.
+<pre data-lang="powershell"><code>Get-Content C:\ProgramData\Fanar\setup-code.txt</code></pre></li>
+  <li><b>Open Fanar in a browser</b>Go to <code>https://SERVER-NAME:8443/</code>. The browser warns about the certificate the first time, because Fanar made it itself. <a href="#certificate">Check the fingerprint</a> before you continue.</li>
+  <li><b>Create the first admin</b>Enter the setup code, then choose a name and a password of at least 12 characters.</li>
+  <li><b>Add people</b>In <span class="ui">Settings &gt; People</span>, add an account for each person and pick a role. Or <a href="accounts.html#ad">turn on Active Directory sign-in</a>.</li>
+</ol>
+
+<h3 id="move-map">Move your map from a PC</h3>
+<p>In PC mode, use <span class="ui">Settings &gt; Your map &gt; Download the map</span>; in server mode, use <span class="ui">Load a map file</span>. Then enter the Telegram, Discord, email and SNMP keys again there, because Windows seals them to the account that saved them. To move a whole server, keys and accounts included, to a new server, use a <a href="backup.html#snapshot">Fanar backup file</a>.</p>
+
+<h2 id="certificate">The certificate</h2>
+<p>Unless you give it your own, Fanar makes a self-signed certificate (ECDSA P-256) and keeps it in <span class="path">C:\ProgramData\Fanar\tls</span>. It makes a new one when the old one has less than 30 days left. Every start writes its SHA-256 fingerprint to <span class="path">fanar.log</span>, so you can compare it with what the browser shows before you accept the warning:</p>
+<pre data-lang="powershell"><code>Select-String -Path C:\ProgramData\Fanar\fanar.log -Pattern 'certificate SHA-256' | Select-Object -Last 1</code></pre>
+<p>In the browser, click the warning's details, open the certificate and compare its SHA-256 fingerprint. They must be the same.</p>
+<div class="call tip"><i data-icon="check"></i><div><p><span class="t">Better: your company's certificate</span>Put a certificate and key in PEM form from your company's certificate authority on the server, and give their paths as <code>cert</code> and <code>key</code> in <code>server.json</code>. Keep both files in a folder inside <span class="path">C:\ProgramData\Fanar</span>, as in the example below, so the service can read them and other users can't. Browsers that trust your CA then show no warning, and phones can add Fanar to the home screen without trusting it by hand.</p></div></div>
+
+<h2 id="settings">Settings on the server: server.json</h2>
+<p>Edit <span class="path">C:\ProgramData\Fanar\server.json</span> as an administrator, then restart the service. An example:</p>
+<pre data-lang="json"><code>{
+ "addr": ":8443",
+ "allow": ["10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"],
+ "hosts": ["fanar.corp.example"],
+ "cert": "C:\\ProgramData\\Fanar\\certs\\fanar.crt",
+ "key": "C:\\ProgramData\\Fanar\\certs\\fanar.key",
+ "syslog": "192.0.2.20:514"
+}</code></pre>
+<div class="tbl"><table>
+  <thead><tr><th>Key</th><th>What it does</th></tr></thead>
+  <tbody>
+    <tr><td><code>addr</code></td><td>The port, or an address and port, such as <code>:8443</code> or <code>192.0.2.10:8443</code>.</td></tr>
+    <tr><td><code>allow</code></td><td>The networks that may connect. Everything else is refused, and the whole internet (<code>0.0.0.0/0</code>) is never accepted. With no <code>server.json</code>, Fanar writes one that allows the private ranges: 127.0.0.0/8, 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, and the IPv6 ::1, fc00::/7 and fe80::/10.</td></tr>
+    <tr><td><code>hosts</code></td><td>The names people use, like <code>fanar.corp.example</code>, to refuse any other name. Empty allows any.</td></tr>
+    <tr><td><code>cert</code>, <code>key</code></td><td>Paths to your own certificate and key in PEM. Empty uses Fanar's own.</td></tr>
+    <tr><td><code>syslog</code></td><td><code>host:port</code> to send the audit log to a syslog server over UDP. See also <a href="alerts.html#wazuh">Wazuh and syslog</a>.</td></tr>
+  </tbody>
+</table></div>
+<p>Backslashes in JSON paths are written twice, as above. To restart:</p>
+<pre data-lang="powershell"><code>.\fanar.exe service stop | Out-Host
+.\fanar.exe service start | Out-Host</code></pre>
+<div class="call warn"><i data-icon="warn"></i><div><p><span class="t">Changing the port</span>The firewall rule is made from the port in <code>server.json</code> when you run <code>service install</code>. After you change <code>addr</code>, run <code>.\fanar.exe service install | Out-Host</code> again instead of stop and start, so the rule follows the new port.</p></div></div>
+
+<h2 id="firewall">The firewall rule</h2>
+<p>The install adds an inbound Windows Firewall rule named <strong>Fanar</strong>: TCP on Fanar's port, from the <strong>local subnet</strong> only, on the domain and private profiles. People on another subnet, a VPN or another branch can't connect until you widen it. For example, to also allow <code>198.51.100.0/24</code>:</p>
+<pre data-lang="powershell"><code>netsh advfirewall firewall set rule name="Fanar" new remoteip=localsubnet,198.51.100.0/24</code></pre>
+<p>Add the same network to <code>allow</code> in <code>server.json</code> too: both must let it in.</p>
+<div class="call warn"><i data-icon="warn"></i><div><p><code>service install</code> makes the rule again each time, so after an update run the <code>netsh</code> line again.</p></div></div>
+<div class="call stop"><i data-icon="stop"></i><div><p>Never publish Fanar to the internet with a port forward or a reverse proxy. It is built for the office network only.</p></div></div>
+
+<h2 id="commands">Commands</h2>
+<p>Run these in PowerShell as an administrator, in the folder with <code>fanar.exe</code>.</p>
+<pre data-lang="powershell"><code>.\fanar.exe service install | Out-Host     # install or update, and start
+.\fanar.exe service status | Out-Host
+.\fanar.exe service stop | Out-Host
+.\fanar.exe service start | Out-Host
+.\fanar.exe service uninstall | Out-Host   # keeps C:\ProgramData\Fanar
+.\fanar.exe user list | Out-Host           # the accounts, their roles, and which are locked
+.\fanar.exe user unlock NAME | Out-Host    # end a lock now
+.\fanar.exe user reset NAME | Out-Host     # new temporary password; add -totp to remove two-step login</code></pre>
+<p><code>service install</code> and the <code>user</code> commands also take <code>-data DIR</code> for a data folder other than <span class="path">C:\ProgramData\Fanar</span>. The <code>user</code> commands work while the service runs. See <a href="accounts.html#recover">Locked out</a>.</p>
+
+<h2 id="update">Update the server</h2>
+<ol class="steps">
+  <li><b>Download and check the new fanar.exe</b>From the Releases page, with <a href="install.html#by-hand">its SHA-256</a>.</li>
+  <li><b>Run the install again</b>From the folder with the new file, as an administrator. It stops the service, replaces the program, and starts it again. Your data, accounts and settings stay.
+<pre data-lang="powershell"><code>.\fanar.exe service install | Out-Host</code></pre></li>
+  <li><b>Check it</b>The version shows in <span class="ui">Settings &gt; About</span>. Run your <code>netsh</code> line again if you widened the firewall rule.</li>
+</ol>
+
+<h2 id="uninstall">Uninstall the service</h2>
+<pre data-lang="powershell"><code>.\fanar.exe service uninstall | Out-Host</code></pre>
+<p>This stops and removes the service and its firewall rule. It keeps <span class="path">C:\ProgramData\Fanar</span> (your maps, accounts and keys) and the program in <span class="path">C:\Program Files\Fanar</span>. To remove everything, <a href="backup.html#snapshot">make a backup file</a> first if you may need it, then, as an administrator:</p>
+<pre data-lang="powershell"><code>Remove-Item -Recurse -Force 'C:\Program Files\Fanar', 'C:\ProgramData\Fanar'</code></pre>
+<div class="call stop"><i data-icon="stop"></i><div><p>The second line deletes every map, account, key and history for good. There is no undo.</p></div></div>
+
+<h2 id="status-page">Status page for the helpdesk</h2>
+<p>Fanar can show a read-only page that anyone on the office network can open without signing in, for example on the helpdesk's screen: <code>https://SERVER-NAME:8443/status.html</code>.</p>
+<ul>
+  <li>An admin turns it on in <span class="ui">Settings</span>, <span class="ui">Status page for the helpdesk</span>, and can give it a title. It is off until then; while off, the page says so and shows nothing.</li>
+  <li>It lists each map, with maps inside maps indented, and how many of its devices are down. <span class="ui">List device names under each map</span> adds each device's name and state.</li>
+  <li>It never shows addresses, reasons, notes, settings or the version. The same office-network rule applies: other networks can't open it.</li>
+  <li>It updates every 30 seconds.</li>
+</ul>
+
+<h2 id="linux">Linux, Proxmox and Docker</h2>
+<p>These come later. On Linux you can try server mode in the foreground:</p>
+<pre data-lang="bash"><code>fanar -server -data ./data</code></pre>

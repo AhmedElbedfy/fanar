@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en" data-theme="day">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Users, roles and sign-in · Fanar docs</title>
+<meta name="description" content="Accounts, the Admin, Operator and Viewer roles, two-step login, lockouts, Active Directory sign-in and the audit log.">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfdfd" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0c1c2a" media="(prefers-color-scheme: dark)">
+<link rel="icon" type="image/svg+xml" href="assets/icon.svg">
+<link rel="preload" href="assets/fonts/alexandria-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/ibm-plex-sans-arabic-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="assets/docs.css">
+<script src="assets/theme.js"></script>
+<script defer src="assets/search-index.js"></script>
+<script defer src="assets/docs.js"></script>
+</head>
+<body class="p-accounts">
+<a class="skip" href="#text">Skip to the text</a>
+<header class="top">
+  <button class="ib only-narrow" id="menu" type="button" aria-label="Open the list of pages" aria-controls="side" aria-expanded="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  <a class="brand" href="index.html"><img src="assets/app-icon.svg" alt="" width="30" height="30"><b>Fanar</b><span class="tag">Docs</span></a>
+  <a class="ver" href="changelog.html" title="What changed in each version">v1.13.0</a>
+  <div class="find" id="find">
+    <label class="box"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><input id="q" type="search" placeholder="Search the docs" aria-label="Search the docs" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="hits" aria-autocomplete="list"><kbd>/</kbd></label>
+    <div id="hits" role="listbox" aria-label="Search results" hidden></div>
+  </div>
+  <div class="seg theme-seg wide-only" role="group" aria-label="Appearance">
+    <button type="button" data-t="auto" aria-pressed="true" title="Follow the system">Auto</button><button type="button" data-t="light" aria-pressed="false">Light</button><button type="button" data-t="dark" aria-pressed="false">Dark</button>
+  </div>
+  <a class="ib" href="https://github.com/AhmedElbedfy/fanar" aria-label="Fanar's source on GitHub" title="Source on GitHub"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 19c-4.3 1.4-4.3-2.5-6-3m12 5v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3 0 0 0-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21"/></svg></a>
+  <i class="ruler" aria-hidden="true"></i>
+</header>
+<div class="shell">
+  <nav class="side" id="side" aria-label="Pages">
+    <div class="grp">
+      <p class="gname">Get started</p>
+      <ul>
+        <li><a href="index.html"><i class="lamp" aria-hidden="true"></i>Overview</a></li>
+        <li><a href="install.html"><i class="lamp" aria-hidden="true"></i>Install and update</a></li>
+        <li><a href="first-run.html"><i class="lamp" aria-hidden="true"></i>First run and the window</a></li>
+      </ul>
+    </div>
+    <div class="grp">
+      <p class="gname">Monitoring</p>
+      <ul>
+        <li><a href="maps.html"><i class="lamp" aria-hidden="true"></i>Maps and devices</a></li>
+        <li><a href="checks.html"><i class="lamp" aria-hidden="true"></i>Checks and states</a></li>
+        <li><a href="snmp.html"><i class="lamp" aria-hidden="true"></i>SNMP, ports and traffic</a></li>
+        <li><a href="alerts.html"><i class="lamp" aria-hidden="true"></i>Alerts and reports</a></li>
+      </ul>
+    </div>
+    <div class="grp">
+      <p class="gname">For a team</p>
+      <ul>
+        <li><a href="server.html"><i class="lamp" aria-hidden="true"></i>Server mode</a></li>
+        <li><a href="accounts.html" aria-current="page"><i class="lamp" aria-hidden="true"></i>Users, roles and sign-in</a></li>
+      </ul>
+    </div>
+    <div class="grp">
+      <p class="gname">Keeping it safe</p>
+      <ul>
+        <li><a href="security.html"><i class="lamp" aria-hidden="true"></i>Security</a></li>
+        <li><a href="backup.html"><i class="lamp" aria-hidden="true"></i>Backups and data</a></li>
+      </ul>
+    </div>
+    <div class="grp">
+      <p class="gname">Help</p>
+      <ul>
+        <li><a href="troubleshooting.html"><i class="lamp" aria-hidden="true"></i>Troubleshooting</a></li>
+        <li><a href="faq.html"><i class="lamp" aria-hidden="true"></i>Questions and answers</a></li>
+        <li><a href="develop.html"><i class="lamp" aria-hidden="true"></i>Build and contribute</a></li>
+        <li><a href="changelog.html"><i class="lamp" aria-hidden="true"></i>Changelog</a></li>
+      </ul>
+    </div>
+    <div class="seg theme-seg only-narrow" role="group" aria-label="Appearance">
+      <button type="button" data-t="auto" aria-pressed="true">Auto</button><button type="button" data-t="light" aria-pressed="false">Light</button><button type="button" data-t="dark" aria-pressed="false">Dark</button>
+    </div>
+    <p class="side-foot">Fanar v1.13.0 · <a href="changelog.html">What's new</a></p>
+  </nav>
+  <div class="scrim" id="scrim" hidden></div>
+  <main class="main" id="text" tabindex="-1">
+    <article class="doc">
+      <header class="doc-head">
+        <p class="crumb">For a team</p>
+        <h1>Users, roles and sign-in</h1>
+        <p class="desc">Accounts, the Admin, Operator and Viewer roles, two-step login, lockouts, Active Directory sign-in and the audit log.</p>
+      </header>
+      <p class="lede">In server mode everyone signs in with their own account, either a Fanar account or their Windows (Active Directory) name. Fanar checks the role on the server for every request, not only in the window.</p>
+
+<h2 id="roles">Roles</h2>
+<div class="tbl"><table>
+  <thead><tr><th>What</th><th>Viewer</th><th>Operator</th><th>Admin</th></tr></thead>
+  <tbody>
+    <tr><td>See the maps, devices, graphs, alerts, reports and notes</td><td>✓</td><td>✓</td><td>✓</td></tr>
+    <tr><td>Check now, read certificates again, copy</td><td>✓</td><td>✓</td><td>✓</td></tr>
+    <tr><td>Their own password and two-step login</td><td>✓</td><td>✓</td><td>✓</td></tr>
+    <tr><td>Edit the map, pictures under maps</td><td></td><td>✓</td><td>✓</td></tr>
+    <tr><td>Start and end maintenance</td><td></td><td>✓</td><td>✓</td></tr>
+    <tr><td>Acknowledge, write notes on outages</td><td></td><td>✓</td><td>✓</td></tr>
+    <tr><td>Settings: checks, alerts, SNMP, quiet hours, Wazuh, reports</td><td></td><td></td><td>✓</td></tr>
+    <tr><td>Scan a subnet</td><td></td><td></td><td>✓</td></tr>
+    <tr><td>Accounts, security, Active Directory, the audit log</td><td></td><td></td><td>✓</td></tr>
+    <tr><td>Configuration backups, backup and restore of Fanar</td><td></td><td></td><td>✓</td></tr>
+  </tbody>
+</table></div>
+<p>New accounts start as Viewer. An admin can change a role at any time in <span class="ui">Settings &gt; People</span>. A request a role doesn't allow is refused on the server and written to the audit log.</p>
+
+<h2 id="accounts">Accounts</h2>
+<ul>
+  <li>The first account is an admin with any name you choose at setup, and you can rename it later. You can have as many admins as you need.</li>
+  <li>Fanar always keeps at least one local admin that can sign in: the last one can't be removed, turned off or given another role. A directory admin doesn't count.</li>
+  <li><span class="ui">Settings &gt; People</span> can rename an account, turn it off (it is signed out and can't sign in until turned on again), unlock it, and reset its password or its two-step login. The audit log records each person's account id, so their history stays together after a rename.</li>
+</ul>
+<div class="cards">
+  <div class="card draw"><span class="ci"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M16 7l3 3M14 9l2 2"/></svg></span><b>Passwords</b><span>At least 12 characters, stored only as Argon2id hashes in <code>users.json</code>, never as text.</span></div>
+  <div class="card chart"><span class="ci"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><b>Sessions</b><span>End after 30 minutes without use, and after 12 hours in any case. A password change signs you out everywhere.</span></div>
+  <div class="card up"><span class="ci"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M11 18.5h2"/></svg></span><b>Two-step login</b><span>An authenticator app code (TOTP). Each code works once. An admin can require it for everyone.</span></div>
+</div>
+
+<h2 id="two-step">Two-step login</h2>
+<ol class="steps">
+  <li><b>Set it up</b>In <span class="ui">Settings &gt; Your account</span>, start two-step login and scan the code with an authenticator app, such as Microsoft Authenticator or Google Authenticator.</li>
+  <li><b>Confirm it</b>Type the 6-digit code the app shows. From then on, Fanar asks for a code after your password.</li>
+  <li><b>Optional: require it</b>An admin can require two-step login for everyone. People without it are asked to set it up at their next sign-in.</li>
+</ol>
+<p>Someone who lost their phone: an admin removes their two-step login in <span class="ui">Settings &gt; People</span>, or, at the server, <code>.\fanar.exe user reset NAME -totp | Out-Host</code> gives a new temporary password and removes it.</p>
+
+<h2 id="lockout">Wrong tries</h2>
+<p>Every way in counts wrong tries: local passwords, Active Directory passwords, two-step codes, and the passphrase of a Fanar backup being restored.</p>
+<div class="tbl"><table>
+  <thead><tr><th>Rule</th><th>Default</th><th>Can be set to</th></tr></thead>
+  <tbody>
+    <tr><td>Wrong passwords or codes in a row that lock an account</td><td>5</td><td>3 to 10</td></tr>
+    <tr><td>Wrong tries from one address, for any names, that block it</td><td>20</td><td>10 to 200</td></tr>
+    <tr><td>How long a lock or a block lasts</td><td>15 minutes</td><td>5 to 240 minutes</td></tr>
+    <tr><td>Sign-in tries from one address</td><td>10 at once, then 1 every 6 seconds</td><td>fixed</td></tr>
+  </tbody>
+</table></div>
+<p>Change them in <span class="ui">Settings &gt; Security</span>. A name that has no account locks the same way, so a lock tells nobody whether a name exists, and the error is the same for a wrong name or a wrong password. A locked directory account is not sent to the directory again until the lock ends, so Fanar doesn't use up the domain's own lockout. Wrong backup passphrases lock restores for that admin only.</p>
+
+<h3 id="recover">Locked out</h3>
+<p>Admins unlock an account in <span class="ui">Settings &gt; People</span> and end every block with <span class="ui">Unblock all</span> in <span class="ui">Settings &gt; Security</span>. Every lock, block and unlock is in the audit log.</p>
+<p>If every admin is locked, the person at the server can still get in: the server itself (127.0.0.1) is never blocked, and these work even while the service runs, in PowerShell as an administrator:</p>
+<pre data-lang="powershell"><code>.\fanar.exe user list | Out-Host            # who is locked, and the exact names
+.\fanar.exe user unlock NAME | Out-Host     # end the lock now
+.\fanar.exe user reset NAME | Out-Host      # a new temporary password, chosen again at sign-in</code></pre>
+<p>Wrong tries from an address are forgotten when the service restarts.</p>
+
+<h2 id="ad">Active Directory sign-in</h2>
+<p>In <span class="ui">Settings &gt; Security &gt; Active Directory sign-in</span>, an admin can let people sign in with their Windows name and password. The role comes from Active Directory groups.</p>
+<div class="dia">
+  <svg viewBox="0 0 720 200" role="img" aria-label="A person signs in to Fanar with their Windows name. Fanar asks the domain controller over LDAPS or StartTLS, with the certificate checked, using a read-only account. The person's groups give the role: Fanar Admins, Fanar Operators or Fanar Viewers.">
+    <rect class="d-paper" x="14" y="66" width="150" height="66" rx="10"/>
+    <text class="d-t b d-mid" x="89" y="92">Browser</text><text class="d-t m d-mid" x="89" y="114">CORP\mona</text>
+    <path class="d-wire flow" d="M164 99h56"/><text class="d-t s d-mid" x="192" y="88">HTTPS</text>
+    <rect class="d-soft-up" x="220" y="60" width="150" height="78" rx="10"/>
+    <text class="d-t b d-mid" x="295" y="88">Fanar server</text><text class="d-t s d-mid" x="295" y="108">read-only bind account</text><text class="d-t s d-mid" x="295" y="124">sealed with DPAPI</text>
+    <path class="d-wire draw" d="M370 99h76"/><text class="d-t draw d-mid" x="408" y="86">LDAPS 636</text><text class="d-t s d-mid" x="408" y="118">or StartTLS 389</text>
+    <rect class="d-paper" x="446" y="60" width="140" height="78" rx="10"/>
+    <text class="d-t b d-mid" x="516" y="88">Domain</text><text class="d-t b d-mid" x="516" y="106">controller</text><text class="d-t s d-mid" x="516" y="124">certificate checked</text>
+    <path class="d-wire flow" d="M586 99h20M606 99V40h12M606 99h12M606 99v58h12"/>
+    <rect class="d-soft-draw" x="618" y="26" width="96" height="28" rx="14"/><text class="d-t s d-mid" x="666" y="45">Fanar Admins</text>
+    <rect class="d-soft-chart" x="618" y="85" width="96" height="28" rx="14"/><text class="d-t s d-mid" x="666" y="104">Operators</text>
+    <rect class="d-soft-up" x="618" y="143" width="96" height="28" rx="14"/><text class="d-t s d-mid" x="666" y="162">Viewers</text>
+    <text class="d-t s" x="14" y="190">Someone in none of the groups can't sign in. Local accounts keep working when the directory is down.</text>
+  </svg>
+</div>
+<ol class="steps">
+  <li><b>Make a read account</b>A normal domain user for Fanar to read with, such as <code>fanar-read</code>. It needs no extra rights.</li>
+  <li><b>Make or pick groups</b>Such as <strong>Fanar Admins</strong>, <strong>Fanar Operators</strong> and <strong>Fanar Viewers</strong>, or groups you already have. Someone in none of them can't sign in.</li>
+  <li><b>Fill in the directory</b>The domain controller's name, the search base (for example <code>DC=corp,DC=example,DC=com</code>), the read account and its password, and each group's DN. If Windows on the server doesn't already trust the domain controllers' certificates, paste your company CA in PEM form.</li>
+  <li><b>Test it</b>Save, then <span class="ui">Test</span> with someone's Windows name: Fanar says what role they would get.</li>
+  <li><b>Turn it on</b>Turn on <span class="ui">Let people sign in with Active Directory</span>.</li>
+</ol>
+<ul>
+  <li>People can type <code>name</code>, <code>CORP\name</code> or <code>name@corp.example.com</code>. The role follows the groups at each sign-in; groups inside groups count when <span class="ui">Count groups inside these groups</span> is on.</li>
+  <li>Local accounts always win: a directory name that is the same as a local account's can't sign in.</li>
+  <li>Two-step login and the lock rules apply to directory accounts too. Their name, role and password are managed in the directory; in Fanar you can turn them off, unlock them and remove their two-step login.</li>
+  <li>Someone removed from the groups is signed out when their session ends (at most 12 hours). Turn their account off in Fanar to sign them out at once.</li>
+</ul>
+<div class="call sec"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/></svg><div><p>Fanar talks to the directory only over LDAPS (port 636) or StartTLS (port 389), checks the certificate, and only reads. Plain LDAP is not offered. It never sends an empty password (which a directory could take as an anonymous sign-in), and it builds search filters from bytes so a name can't change them. The read account's password is sealed with DPAPI in <code>users.json</code> and is never shown again; people's own passwords are never stored in Fanar.</p></div></div>
+
+<h2 id="audit">The audit log</h2>
+<p><span class="ui">Settings &gt; Audit log</span> shows sign-ins, failures, locks, account changes, settings changes, acknowledgements and refused requests, with who, when and from which address. It is also in <span class="path">C:\ProgramData\Fanar\audit.jsonl</span>, and can go to a syslog server or <a href="alerts.html#wazuh">Wazuh</a>. Passwords, codes and keys are never written to it.</p>
+<div class="call note"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v5h1"/></svg><div><p><code>audit.jsonl</code> is not rotated yet, so it grows over time. Sending it to Wazuh or a syslog server keeps a copy elsewhere too.</p></div></div>
+
+      <footer class="doc-foot">
+        <nav class="pn" aria-label="Previous and next page">
+          <a class="prev" href="server.html"><span>Previous</span><b>Server mode</b></a>
+          <a class="next" href="security.html"><span>Next</span><b>Security</b></a>
+        </nav>
+        <p class="edit"><a href="https://github.com/AhmedElbedfy/fanar/blob/main/docs-src/pages/accounts.html">See this page's source on GitHub</a> · Fanar v1.13.0</p>
+      </footer>
+    </article>
+    <aside class="toc" aria-label="On this page">
+      <p class="toc-h">On this page</p>
+      <ul>
+        <li class="l2"><a href="#roles">Roles</a></li>
+        <li class="l2"><a href="#accounts">Accounts</a></li>
+        <li class="l2"><a href="#two-step">Two-step login</a></li>
+        <li class="l2"><a href="#lockout">Wrong tries</a></li>
+        <li class="l3"><a href="#recover">Locked out</a></li>
+        <li class="l2"><a href="#ad">Active Directory sign-in</a></li>
+        <li class="l2"><a href="#audit">The audit log</a></li>
+      </ul>
+      <p class="top-link"><a href="#text">Back to top</a></p>
+    </aside>
+  </main>
+</div>
+</body>
+</html>

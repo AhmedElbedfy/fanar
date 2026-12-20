@@ -1,0 +1,121 @@
+<p class="lede">Fanar checks each device on a timer, from the PC or server it runs on. A device's color comes from its checks and from the devices upstream of it.</p>
+
+<h2 id="kinds">The checks</h2>
+<div class="cards">
+  <div class="card up"><span class="ci"><i data-icon="pulse"></i></span><b>Ping</b><span>IPv4 ICMP echo. The base check of almost every device.</span></div>
+  <div class="card chart"><span class="ci"><i data-icon="ports"></i></span><b>TCP ports</b><span>Opens the connection and closes it again. It never signs in.</span></div>
+  <div class="card land"><span class="ci"><i data-icon="globe"></i></span><b>Web page</b><span>Working for any answer below HTTP 500. Self-signed certificates are accepted.</span></div>
+</div>
+<p>Any mix per device. Normally a failed port or web check on a device that still answers ping is a <strong>warning</strong>. Tick <span class="ui">Count it as down when any check fails</span> for a server whose service matters more than its ping.</p>
+
+<h3 id="defaults">Timing</h3>
+<div class="tbl"><table>
+  <thead><tr><th>Setting</th><th>Default</th><th>When to change it</th></tr></thead>
+  <tbody>
+    <tr><td>Check every</td><td>30 seconds</td><td>Shorter for a core device, longer for a quiet one</td></tr>
+    <tr><td>Wait for an answer</td><td>1500 ms</td><td>Raise it for a 4G or satellite link</td></tr>
+    <tr><td>Down after</td><td>3 missed checks in a row</td><td>Raise it for a link that drops a ping now and then</td></tr>
+  </tbody>
+</table></div>
+<p>The defaults are in <span class="ui">Settings</span>. Each device can have its own values in <span class="ui">Edit</span>.</p>
+
+<h2 id="unreachable">Down or unreachable</h2>
+<p>Fanar uses the cables you draw. When a device stops answering, Fanar looks upstream: if the path to it is dead too, the device is <strong>unreachable</strong>, not down, and sends no alert of its own. You get one alert for the firewall, not one for every switch behind it.</p>
+<div class="dia">
+  <svg viewBox="0 0 720 240" role="img" aria-label="The firewall is down and alerts. The core switch and two branch devices behind it are unreachable and send no alert. A server with a second upstream cable that still works stays up.">
+    <circle class="d-disc down" cx="90" cy="120" r="22"/>
+    <text class="d-t down d-mid d-halo" x="90" y="166">Firewall</text>
+    <text class="d-t s d-mid" x="90" y="184">down · 1 alert</text>
+    <path class="d-wire down" d="M112 120h116"/>
+    <path class="d-fill-down" d="m214 114 12 6-12 6z"/>
+    <circle class="d-disc unreach" cx="252" cy="120" r="22"/>
+    <text class="d-t s d-mid d-halo" x="252" y="166">Core switch</text>
+    <text class="d-t s d-mid" x="252" y="184">unreachable</text>
+    <path class="d-wire unreach" d="M272 108 404 52M274 120h130M272 132l132 56"/>
+    <circle class="d-disc unreach" cx="426" cy="46" r="18"/><text class="d-t s" x="452" y="50">Branch 7 router · unreachable</text>
+    <circle class="d-disc unreach" cx="426" cy="120" r="18"/><text class="d-t s" x="452" y="124">Access switch · unreachable</text>
+    <circle class="d-disc up" cx="426" cy="194" r="18"/><text class="d-t s" x="452" y="190">File server · up</text>
+    <text class="d-t s" x="452" y="208">its second cable still works</text>
+    <path class="d-wire up" d="M426 212v16h190V160"/>
+    <circle class="d-disc up" cx="616" cy="146" r="14"/><text class="d-t s d-mid" x="616" y="128">Backup link</text>
+  </svg>
+</div>
+<ul>
+  <li>Drawing a cable from A to B makes A upstream of B. The arrow shows the direction while editing.</li>
+  <li>A device with two upstream cables is unreachable only when both are down.</li>
+  <li>When no device answers at all, this PC is probably off the network: everything shows as <strong>not visible</strong>, and outages are not recorded.</li>
+</ul>
+
+<h2 id="flapping">Flapping</h2>
+<p>A link that keeps dropping and coming back would raise a popup and a sound every few minutes. Fanar alerts on the first two outages as usual. On the third within 30 minutes it sends one alert, "keeps going down and up", and then holds alerts for that device.</p>
+<div class="dia">
+  <svg viewBox="0 0 720 160" role="img" aria-label="A timeline: the first and second outage each alert; the third within 30 minutes sends one flapping alert; then alerts are held until the device stays up or down for 15 minutes.">
+    <path class="d-wire" d="M30 70h660"/>
+    <rect class="d-fill-down" x="80" y="58" width="22" height="24" rx="3"/><text class="d-t s d-mid" x="91" y="104">alert</text>
+    <rect class="d-fill-down" x="170" y="58" width="22" height="24" rx="3"/><text class="d-t s d-mid" x="181" y="104">alert</text>
+    <rect class="d-fill-warn" x="260" y="58" width="22" height="24" rx="3"/><text class="d-t b d-mid" x="271" y="126">"keeps going down and up"</text>
+    <rect class="d-soft-warn dash" x="300" y="52" width="200" height="36" rx="6"/><text class="d-t s d-mid" x="400" y="44">alerts held · still logged and counted</text>
+    <rect class="d-fill-down" x="330" y="58" width="16" height="24" rx="3"/><rect class="d-fill-down" x="388" y="58" width="16" height="24" rx="3"/><rect class="d-fill-down" x="440" y="58" width="16" height="24" rx="3"/>
+    <rect class="d-soft-up" x="510" y="52" width="150" height="36" rx="6"/><text class="d-t s d-mid" x="585" y="44">15 minutes steady</text>
+    <text class="d-t up d-mid" x="585" y="104">"steady again"</text>
+    <text class="d-t s" x="30" y="150">0 min</text><text class="d-t s d-mid" x="271" y="150">within 30 min of the first</text>
+  </svg>
+</div>
+<p>Every outage is still logged and counted in the uptime figures. The hold ends when the device stays up or down for 15 minutes. If it settles up, you get "steady again". If it settles down, you get a normal "is down" alert. On the map a flapping device has a dashed amber ring.</p>
+
+<h2 id="maintenance">Maintenance</h2>
+<p>Before planned work, start maintenance for one device (its panel, or <span class="ui">Edit</span>) or for a whole map (the panel when nothing is selected). Pick 1, 2, 4 or 8 hours, or until you end it.</p>
+<div class="two">
+  <div><h4><i data-icon="check"></i>Fanar still</h4><ul>
+    <li>checks every device and logs every change, so you can watch the work.</li>
+  </ul></div>
+  <div><h4><i data-icon="stop"></i>Fanar doesn't</h4><ul>
+    <li>send alerts: no notification, sound, Telegram, Discord or email,</li>
+    <li>count drops toward "keeps going down and up",</li>
+    <li>count the time as downtime in the uptime figures.</li>
+  </ul></div>
+</div>
+<p>The map shows those devices with a blue dotted ring, and a map in maintenance shows a blue bar with <span class="ui">End now</span>. When maintenance ends, a device that is still down sends one alert, so a change that went wrong does not stay hidden.</p>
+<div class="call note"><i data-icon="info"></i><div><p><strong>Pause</strong> is different: a paused device is not checked at all.</p></div></div>
+
+<h2 id="isp">ISP links</h2>
+<p>Give a branch device its ISP links in <span class="ui">Edit</span>, under <span class="ui">ISP links</span>: a name such as WAN1 and an address on the far side of the link, such as the provider's gateway or the link's public IP. A device can have up to 8 links. Each round, every 60 seconds by default, Fanar sends 5 pings to each link, one after another, and keeps:</p>
+<div class="tbl"><table>
+  <thead><tr><th>Number</th><th>What it is</th></tr></thead>
+  <tbody>
+    <tr><td>Lost</td><td>The share of the pings with no answer</td></tr>
+    <tr><td>Average</td><td>The average time of the pings that answered</td></tr>
+    <tr><td>Jitter</td><td>How much the time changes from one answer to the next</td></tr>
+  </tbody>
+</table></div>
+<div class="tbl"><table>
+  <thead><tr><th>State</th><th>When</th></tr></thead>
+  <tbody>
+    <tr><td class="st"><span><i class="dot s-warn"></i>Poor</span></td><td>Three rounds in a row lose more than 5% or average more than 150 ms. Each link can have its own limits.</td></tr>
+    <tr><td class="st"><span><i class="dot s-down"></i>Not answering</span></td><td>Three rounds with no answer at all</td></tr>
+    <tr><td class="st"><span><i class="dot s-up"></i>Good</span></td><td>Again after two good rounds</td></tr>
+  </tbody>
+</table></div>
+<p>Each change is in the log and sends one alert, except during maintenance, or when the device itself is down (that alert already says it). <span class="ui">ISP links</span> in the menu lists every link with its state, latency, loss and jitter now and over 24 hours. Click one for its graph: 24 hours of every round, or 7 or 30 days of averages, with lost pings as red bars.</p>
+<p>Rounds are kept for 24 hours and 15-minute totals for 31 days, in <code>isp-history.bin</code>. Settings has the round length (30 to 600 s) and the pings in each round (3 to 20).</p>
+<div class="call tip"><i data-icon="check"></i><div><p>Fanar sends the pings from where it runs, so a link's numbers are the path from this PC or server to that address.</p></div></div>
+
+<h2 id="renewals">Renewals: certificates, licenses and dates</h2>
+<p>Fanar warns before something runs out:</p>
+<div class="tbl"><table>
+  <thead><tr><th>What</th><th>How Fanar knows</th></tr></thead>
+  <tbody>
+    <tr><td>TLS certificates</td><td>Once a day it opens a TLS connection to each device's web page (if it starts with <code>https://</code>) and to its TCP checks on HTTPS ports (443, 8443, 10443 and other TLS ports), reads the certificate's end date, and closes the connection. It sends nothing else and does not judge whether the certificate is trusted.</td></tr>
+    <tr><td>FortiGate licenses</td><td>Read over SNMP with the device's profile (<code>fgLicContractTable</code>): FortiCare, firmware, web filter, IPS and the rest.</td></tr>
+    <tr><td>Anything else</td><td>Dates you type in <span class="ui">Edit</span>, under <span class="ui">Renewal dates</span>, such as a support contract, a warranty or a domain.</td></tr>
+  </tbody>
+</table></div>
+<div class="dia narrow">
+  <svg viewBox="0 0 720 96" role="img" aria-label="Three alerts for each renewal: 30 days ahead, 7 days ahead, and when it has expired.">
+    <path class="d-wire" d="M40 48h640"/>
+    <circle class="d-fill-warn" cx="120" cy="48" r="9"/><text class="d-t b d-mid" x="120" y="28">30 days ahead</text><text class="d-t s d-mid" x="120" y="78">1 to 180 in Settings</text>
+    <circle class="d-fill-warn" cx="420" cy="48" r="9"/><text class="d-t b d-mid" x="420" y="28">7 days ahead</text>
+    <rect class="d-fill-down" x="611" y="39" width="18" height="18" rx="3"/><text class="d-t down d-mid" x="620" y="28">expired</text>
+  </svg>
+</div>
+<p>A new date, as after a renewal, starts again. Which alerts were sent is kept in <code>expiry.json</code>, so a restart sends nothing twice. <span class="ui">Alerts</span> lists everything that runs out within the warning days, and <span class="ui">Read certificates again</span> reads them now. The device panel shows that device's own.</p>

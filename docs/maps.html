@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="en" data-theme="day">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Maps and devices · Fanar docs</title>
+<meta name="description" content="Add devices by hand, from a list, by scanning or from LLDP and CDP, and arrange them in maps inside maps.">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfdfd" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0c1c2a" media="(prefers-color-scheme: dark)">
+<link rel="icon" type="image/svg+xml" href="assets/icon.svg">
+<link rel="preload" href="assets/fonts/alexandria-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/ibm-plex-sans-arabic-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="assets/docs.css">
+<script src="assets/theme.js"></script>
+<script defer src="assets/search-index.js"></script>
+<script defer src="assets/docs.js"></script>
+</head>
+<body class="p-maps">
+<a class="skip" href="#text">Skip to the text</a>
+<header class="top">
+  <button class="ib only-narrow" id="menu" type="button" aria-label="Open the list of pages" aria-controls="side" aria-expanded="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  <a class="brand" href="index.html"><img src="assets/app-icon.svg" alt="" width="30" height="30"><b>Fanar</b><span class="tag">Docs</span></a>
+  <a class="ver" href="changelog.html" title="What changed in each version">v1.13.0</a>
+  <div class="find" id="find">
+    <label class="box"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><input id="q" type="search" placeholder="Search the docs" aria-label="Search the docs" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="hits" aria-autocomplete="list"><kbd>/</kbd></label>
+    <div id="hits" role="listbox" aria-label="Search results" hidden></div>
+  </div>
+  <div class="seg theme-seg wide-only" role="group" aria-label="Appearance">
+    <button type="button" data-t="auto" aria-pressed="true" title="Follow the system">Auto</button><button type="button" data-t="light" aria-pressed="false">Light</button><button type="button" data-t="dark" aria-pressed="false">Dark</button>
+  </div>
+  <a class="ib" href="https://github.com/AhmedElbedfy/fanar" aria-label="Fanar's source on GitHub" title="Source on GitHub"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 19c-4.3 1.4-4.3-2.5-6-3m12 5v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3 0 0 0-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21"/></svg></a>
+  <i class="ruler" aria-hidden="true"></i>
+</header>
+<div class="shell">
+  <nav class="side" id="side" aria-label="Pages">
+    <div class="grp">
+      <p class="gname">Get started</p>
+      <ul>
+        <li><a href="index.html"><i class="lamp" aria-hidden="true"></i>Overview</a></li>
+        <li><a href="install.html"><i class="lamp" aria-hidden="true"></i>Install and update</a></li>
+        <li><a href="first-run.html"><i class="lamp" aria-hidden="true"></i>First run and the window</a></li>
+      </ul>
+    </div>
+    <div class="grp">
+      <p class="gname">Monitoring</p>
+      <ul>
+        <li><a href="maps.html" aria-current="page"><i class="lamp" aria-hidden="true"></i>Maps and devices</a></li>
+        <li><a href="checks.html"><i class="lamp" aria-hidden="true"></i>Checks and states</a></li>
+        <li><a href="snmp.html"><i class="lamp" aria-hidden="true"></i>SNMP, ports and traffic</a></li>
+        <li><a href="alerts.html"><i class="lamp" aria-hidden="true"></i>Alerts and reports</a></li>
+      </ul>
+    </div>
+    <div class="grp">
+      <p class="gname">For a team</p>
+      <ul>
+        <li><a href="server.html"><i class="lamp" aria-hidden="true"></i>Server mode</a></li>
+        <li><a href="accounts.html"><i class="lamp" aria-hidden="true"></i>Users, roles and sign-in</a></li>
+      </ul>
+    </div>
+    <div class="grp">
+      <p class="gname">Keeping it safe</p>
+      <ul>
+        <li><a href="security.html"><i class="lamp" aria-hidden="true"></i>Security</a></li>
+        <li><a href="backup.html"><i class="lamp" aria-hidden="true"></i>Backups and data</a></li>
+      </ul>
+    </div>
+    <div class="grp">
+      <p class="gname">Help</p>
+      <ul>
+        <li><a href="troubleshooting.html"><i class="lamp" aria-hidden="true"></i>Troubleshooting</a></li>
+        <li><a href="faq.html"><i class="lamp" aria-hidden="true"></i>Questions and answers</a></li>
+        <li><a href="develop.html"><i class="lamp" aria-hidden="true"></i>Build and contribute</a></li>
+        <li><a href="changelog.html"><i class="lamp" aria-hidden="true"></i>Changelog</a></li>
+      </ul>
+    </div>
+    <div class="seg theme-seg only-narrow" role="group" aria-label="Appearance">
+      <button type="button" data-t="auto" aria-pressed="true">Auto</button><button type="button" data-t="light" aria-pressed="false">Light</button><button type="button" data-t="dark" aria-pressed="false">Dark</button>
+    </div>
+    <p class="side-foot">Fanar v1.13.0 · <a href="changelog.html">What's new</a></p>
+  </nav>
+  <div class="scrim" id="scrim" hidden></div>
+  <main class="main" id="text" tabindex="-1">
+    <article class="doc">
+      <header class="doc-head">
+        <p class="crumb">Monitoring</p>
+        <h1>Maps and devices</h1>
+        <p class="desc">Add devices by hand, from a list, by scanning or from LLDP and CDP, and arrange them in maps inside maps.</p>
+      </header>
+      <p class="lede">A map is a drawing of your network: devices, the cables between them, and areas around groups of devices. Fanar uses the cables to know what sits behind what, so one dead link gives one alert.</p>
+
+<h2 id="add">Five ways to add devices</h2>
+<div class="cards">
+  <a class="card up" href="#guide"><span class="ci"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6"/></svg></span><b>Add a device</b><span>A 3-step guide with templates. Press <kbd>N</kbd>.</span></a>
+  <a class="card chart" href="#paste"><span class="ci"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/></svg></span><b>Paste a list</b><span>Rows from Excel, a CSV or a text file.</span></a>
+  <a class="card chart" href="#scan"><span class="ci"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg></span><b>Scan a subnet</b><span>Or a pattern, such as <code>192.168.x.1</code>.</span></a>
+  <a class="card draw" href="#draw"><span class="ci"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></svg></span><b>Draw it for me</b><span>Devices and cables from LLDP and CDP.</span></a>
+  <a class="card land" href="first-run.html#sample"><span class="ci"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></span><b>Open a sample</b><span>A small office to try things on.</span></a>
+</div>
+
+<h3 id="guide">The add-device guide</h3>
+<ol class="steps">
+  <li><b>Pick a template</b>It fills in the checks for you. Everything can be changed.</li>
+  <li><b>Give the address and checks</b>An IP address or name, and which ports or web page to check.</li>
+  <li><b>Choose what it sits behind, and its area</b>The upstream device makes it unreachable rather than down when that device fails.</li>
+</ol>
+<p>Before you add it, Fanar says in one sentence what it will check and how often.</p>
+<div class="tbl"><table>
+  <thead><tr><th>Template</th><th>Checks</th></tr></thead>
+  <tbody>
+    <tr><td>FortiGate firewall</td><td>Ping and TCP 443 (HTTPS admin)</td></tr>
+    <tr><td>Cisco switch</td><td>Ping and TCP 22 (SSH)</td></tr>
+    <tr><td>Server</td><td>Ping and the ports you pick: Remote Desktop, SSH, HTTPS, HTTP, SQL Server, file sharing</td></tr>
+    <tr><td>Other device</td><td>Ping, with a type of your choice</td></tr>
+  </tbody>
+</table></div>
+<div class="call note"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v5h1"/></svg><div><p>A TCP check only opens the connection and closes it again. It never signs in.</p></div></div>
+
+<h3 id="paste">Paste a list</h3>
+<p>Copy rows with IP addresses from Excel and paste them on the map or in <span class="ui">Devices</span>, or drop a CSV or text file on the window. Fanar opens <span class="ui">Paste a list</span> with the rows, so you can check them before anything is added.</p>
+
+<h3 id="scan">Scan a subnet or a pattern</h3>
+<p><span class="ui">Scan a subnet</span>, on the empty map and in <span class="ui">Edit map</span>, pings each address once, looks up its name in DNS, and lists what answered, ready to add. Type a subnet, a pattern, or several of them apart with spaces:</p>
+<div class="tbl"><table>
+  <thead><tr><th>You type</th><th>Fanar pings</th></tr></thead>
+  <tbody>
+    <tr><td><code>10.20.30.0/24</code> or <code>10.20.30.0</code></td><td>That subnet (at most a /20)</td></tr>
+    <tr><td><code>10.20.30.7</code></td><td>That one address</td></tr>
+    <tr><td><code>192.168.x.200-210</code></td><td>.200 to .210 in every subnet from 192.168.0 to 192.168.255 (2,816 addresses)</td></tr>
+    <tr><td><code>10.1-40.0.254</code></td><td>The .254 of 10.1.0 to 10.40.0</td></tr>
+    <tr><td><code>10.20.1,5,9-12.1</code></td><td>The .1 of 10.20.1, 10.20.5 and 10.20.9 to 10.20.12</td></tr>
+  </tbody>
+</table></div>
+<p><code>x</code> or <code>*</code> means any value: 0 to 255, or 1 to 254 in the last part.</p>
+<div class="call sec"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/></svg><div>
+  <p><span class="t">Scans are always yours to start</span>Before anything is sent, the window shows how many addresses the text covers, in how many subnets, and how long it may take. More than 1,024 addresses asks first, and one scan covers at most 16,384. Fanar sends at most 200 pings a second, and one scan runs at a time. In server mode only admins can scan, and each scan goes to the audit log with what was typed and how many addresses it covered.</p>
+</div></div>
+
+<h3 id="draw">Draw the map for me</h3>
+<p><span class="ui">Draw the map for me</span> (on the empty map, in <span class="ui">Edit map</span>, and under <span class="ui">SNMP graphs</span> in Settings) finds devices and draws the cables between them. It only runs when you press <span class="ui">Start</span>, and only on the subnet you type, up to a /20 (4096 addresses).</p>
+<ol class="steps">
+  <li><b>Ping and DNS</b>It pings each address once and looks up its name, like Scan a subnet.</li>
+  <li><b>Ask for neighbours</b>If you pick an <a href="snmp.html">SNMP profile</a>, it asks each device that answered for its name, model and neighbours: LLDP, and CDP on Cisco. A neighbour list says which port of this device connects to which port of which other device. A neighbour outside the subnet is listed with the address it shares, and nothing is sent to it.</li>
+  <li><b>You choose</b>It shows what it found. Pick the devices you want and press <span class="ui">Add</span>. Nothing is added before that, and <span class="ui">Undo</span> takes it all back.</li>
+</ol>
+<p>The new devices are drawn as a tree beside your map, with their ports on the cables. A device already on the map, by address, stays where it is and only gets the new cables. Cables point away from the device you choose as <span class="ui">Top of the drawing</span>: a firewall if one was found, else the device with most cables.</p>
+<div class="call tip"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg><div><p>Without SNMP, or on devices that share no neighbour list, Fanar can't see the cables, so those devices are added without them. Cisco switches share CDP and usually LLDP (<code>lldp run</code>). On FortiGate and other devices it depends on the model and firmware.</p></div></div>
+
+<h2 id="nested">Maps inside maps</h2>
+<p>A map can sit inside another, as deep as six levels: a country, then a city, then Branch 7, then its rack. On the bigger map, each map inside it is one box that shows the state of every device inside it at any depth, such as "2 down of 14". Click the box to open that map; the names at the top lead back.</p>
+<div class="dia">
+  <svg viewBox="0 0 720 210" role="img" aria-label="Maps inside maps: a country map holds a city box with 2 down of 14; the city map holds a Branch 7 box; the Branch 7 map holds a rack box.">
+    <rect class="d-paper" x="14" y="20" width="210" height="170" rx="12"/><text class="d-t h" x="30" y="46">Egypt</text>
+    <rect class="d-soft-down" x="40" y="70" width="158" height="58" rx="8"/><text class="d-t b" x="54" y="94">Cairo</text><text class="d-t down" x="54" y="116">2 down of 14</text>
+    <circle class="d-disc up" cx="70" cy="160" r="11"/><circle class="d-disc up" cx="110" cy="160" r="11"/>
+    <path class="d-wire flow" d="M224 105h28"/><path class="d-arrow" d="m252 99 10 6-10 6z"/>
+    <rect class="d-paper" x="266" y="20" width="210" height="170" rx="12"/><text class="d-t h" x="282" y="46">Cairo</text>
+    <rect class="d-soft-down" x="292" y="70" width="158" height="58" rx="8"/><text class="d-t b" x="306" y="94">Branch 7</text><text class="d-t down" x="306" y="116">2 down of 6</text>
+    <circle class="d-disc up" cx="322" cy="160" r="11"/><circle class="d-disc up" cx="362" cy="160" r="11"/><circle class="d-disc up" cx="402" cy="160" r="11"/>
+    <path class="d-wire flow" d="M476 105h28"/><path class="d-arrow" d="m504 99 10 6-10 6z"/>
+    <rect class="d-paper" x="518" y="20" width="190" height="170" rx="12"/><text class="d-t h" x="534" y="46">Branch 7</text>
+    <rect class="d-land" x="536" y="62" width="154" height="112" rx="4"/><text class="d-t land" x="546" y="80">Rack</text>
+    <circle class="d-disc down" cx="572" cy="118" r="13"/><circle class="d-disc down" cx="620" cy="118" r="13"/><circle class="d-disc up" cx="664" cy="118" r="13"/>
+    <path class="d-wire" d="M585 118h22M633 118h18"/>
+  </svg>
+</div>
+<ul>
+  <li>In <span class="ui">Edit</span>, under <span class="ui">Maps inside maps</span>, pick the map this one is inside, or press <span class="ui">Add a map inside this one</span>. Drag the boxes to place them.</li>
+  <li>A device can be on several maps. Deleting a map moves the maps inside it up one level.</li>
+  <li>Drag a map tab sideways to put the maps in another order.</li>
+</ul>
+
+<h3 id="areas">A map for each area</h3>
+<p>An area is a labelled box you draw around devices in <span class="ui">Edit</span>. It can become a map of its own:</p>
+<ul>
+  <li>Click the area in <span class="ui">Edit</span> and press <span class="ui">Make it its own map</span>, or, in <span class="ui">Edit map</span>, under <span class="ui">A map for each area</span>, press <span class="ui">Make N maps</span> to do every area at once.</li>
+  <li>Its devices, the smaller areas and map boxes inside it move to a new map named after the area, at the same places. On the old map the area becomes one box with the state of everything inside.</li>
+  <li>Devices outside the area that are connected to one inside, such as the head office firewall, also show on the new map, so the uplink stays in view.</li>
+  <li>Alerts stay grouped by area ("Cairo: 6 devices down"). <kbd>Ctrl</kbd> <kbd>Z</kbd> puts everything back.</li>
+</ul>
+
+<h3 id="picture">A picture under the map</h3>
+<p>Under <span class="ui">Picture under the map</span>, add a PNG or JPEG of up to 6 MB, such as a floor plan or the outline of a country, and set its width, place and how light it is. Operators and admins can add one.</p>
+<div class="call sec"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/></svg><div><p>Fanar decodes the picture and draws it again, so nothing else in the file is kept: no location data, nothing hidden after the image. Pictures larger than 6000 by 6000 are refused.</p></div></div>
+
+<h2 id="working">Working on the map</h2>
+<h3 id="menus">Right-click menus</h3>
+<p>Right-click a device, a cable, an area, a map box, a map tab, the map itself or a row in <span class="ui">Devices</span> for what you can do there: <span class="ui">Check now</span>, <span class="ui">Acknowledge</span>, <span class="ui">Start maintenance</span>, <span class="ui">Pause checks</span>, <span class="ui">Move to map</span>, <span class="ui">Copy</span>, <span class="ui">Duplicate</span>, <span class="ui">Delete</span> and more. On a phone or tablet, press and hold. From the keyboard, <kbd>Shift</kbd> <kbd>F10</kbd> or the menu key opens it, and the arrow keys, Enter and Escape work inside it.</p>
+
+<h3 id="select">Several devices at once</h3>
+<div class="two">
+  <div><h4><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></svg>On the map</h4><ul>
+    <li><kbd>Ctrl</kbd> or <kbd>Shift</kbd> click adds a device.</li>
+    <li><kbd>Shift</kbd>-drag draws a box around devices; with <kbd>Ctrl</kbd> too it adds to what is selected.</li>
+    <li><kbd>Ctrl</kbd> <kbd>A</kbd> selects every device on the map.</li>
+  </ul></div>
+  <div><h4><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/></svg>In Devices</h4><ul>
+    <li>Click a row, <kbd>Shift</kbd>-click another for every row between.</li>
+    <li><kbd>Ctrl</kbd>-click adds or removes one.</li>
+    <li>Or tick the boxes.</li>
+  </ul></div>
+</div>
+<p>The panel on the right then acts on all of them: check now, acknowledge, maintenance, pause, and for operators and admins change the type, the SNMP profile or the upstream device, move them to another map or delete them.</p>
+
+<h3 id="drag">Drag and drop</h3>
+<ul>
+  <li><strong>Devices onto another map:</strong> while editing, drag devices onto a map box or a map tab, and they move there. Hold <kbd>Ctrl</kbd> as you let go to also keep them where they are.</li>
+  <li><strong>A file onto the window:</strong> a map file saved from Fanar (it asks before it replaces the map), a CSV or text list of devices (it opens Paste a list), or a PNG or JPEG (it goes under the map you are looking at). Only <code>.json</code>, <code>.csv</code>, <code>.txt</code>, <code>.png</code> and <code>.jpg</code> are taken, up to 5 MB (6 MB for pictures).</li>
+</ul>
+
+<h3 id="copy">Copy, paste and duplicate</h3>
+<p><kbd>Ctrl</kbd> <kbd>C</kbd> copies the selected devices: the names and addresses go to the clipboard for a spreadsheet, and <kbd>Ctrl</kbd> <kbd>V</kbd> while editing pastes the devices where the pointer is. <kbd>Ctrl</kbd> <kbd>D</kbd> duplicates them beside the originals.</p>
+<div class="call note"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v5h1"/></svg><div><p>Copies keep the checks, SNMP profile, notes and the cables between them, but not the address, web page, ISP links, renewal dates, asset details or maintenance, so two devices never check the same address by mistake.</p></div></div>
+<p>Everything above goes through the same checks as the buttons: in server mode viewers get only what changes nothing, such as <span class="ui">Check now</span> and <span class="ui">Copy</span>; each change is checked on the server and written to the audit log; and <kbd>Ctrl</kbd> <kbd>Z</kbd> undoes it.</p>
+
+<h2 id="assets">Asset details</h2>
+<p>Each device can have a serial number, model, firmware, warranty date, asset tag and place, in <span class="ui">Edit</span> under <span class="ui">Asset details</span>, and in its panel.</p>
+<div class="tabs">
+  <section data-tab="From the device"><p>For devices with an SNMP profile, Fanar reads the serial number, model and firmware from the chassis entry of ENTITY-MIB, and on FortiGate from its own system values. They show in grey until you press <span class="ui">Fill from the device</span>, or <span class="ui">Fill empty fields from the devices</span> for all of them.</p></section>
+  <section data-tab="From a CSV file"><p>On the <span class="ui">Devices</span> page, choose <span class="ui">Asset details</span>, then <span class="ui">Import a CSV file</span>. The first line names the columns. Fanar recognises names such as IP, Name, Serial, Model, Version or FortiOS, Warranty or Support until, Asset tag and Location, matches each row to a device by IP address (or by name when there is no address), and shows what will change before anything is saved. Dates can be 2027-03-31 or 31/03/2027. <span class="ui">Export CSV</span> gives the table back.</p></section>
+  <section data-tab="Warranty"><p>A warranty date is warned about like a <a href="checks.html#renewals">renewal</a>: 30 days ahead (or what you set), 7 days ahead and when it ends.</p></section>
+</div>
+
+      <footer class="doc-foot">
+        <nav class="pn" aria-label="Previous and next page">
+          <a class="prev" href="first-run.html"><span>Previous</span><b>First run and the window</b></a>
+          <a class="next" href="checks.html"><span>Next</span><b>Checks and states</b></a>
+        </nav>
+        <p class="edit"><a href="https://github.com/AhmedElbedfy/fanar/blob/main/docs-src/pages/maps.html">See this page's source on GitHub</a> · Fanar v1.13.0</p>
+      </footer>
+    </article>
+    <aside class="toc" aria-label="On this page">
+      <p class="toc-h">On this page</p>
+      <ul>
+        <li class="l2"><a href="#add">Five ways to add devices</a></li>
+        <li class="l3"><a href="#guide">The add-device guide</a></li>
+        <li class="l3"><a href="#paste">Paste a list</a></li>
+        <li class="l3"><a href="#scan">Scan a subnet or a pattern</a></li>
+        <li class="l3"><a href="#draw">Draw the map for me</a></li>
+        <li class="l2"><a href="#nested">Maps inside maps</a></li>
+        <li class="l3"><a href="#areas">A map for each area</a></li>
+        <li class="l3"><a href="#picture">A picture under the map</a></li>
+        <li class="l2"><a href="#working">Working on the map</a></li>
+        <li class="l3"><a href="#menus">Right-click menus</a></li>
+        <li class="l3"><a href="#select">Several devices at once</a></li>
+        <li class="l3"><a href="#drag">Drag and drop</a></li>
+        <li class="l3"><a href="#copy">Copy, paste and duplicate</a></li>
+        <li class="l2"><a href="#assets">Asset details</a></li>
+      </ul>
+      <p class="top-link"><a href="#text">Back to top</a></p>
+    </aside>
+  </main>
+</div>
+</body>
+</html>
