@@ -40,3 +40,19 @@ func TestEveryFileIsEmbedded(t *testing.T) {
 		t.Errorf("found only %d references, the patterns may be wrong: %v", len(refs), refs)
 	}
 }
+
+// The read-only Cisco login for configuration backups must apply its access
+// list to the SSH lines. Without access-class the list does nothing, and any
+// address that reaches the switch can try the login.
+func TestCiscoBackupLoginLimitsSSH(t *testing.T) {
+	b, err := fs.ReadFile(Files, "backup.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := string(b)
+	for _, want := range []string{`ip access-list standard FANAR-SSH`, `line vty 0 15\n access-class FANAR-SSH in`} {
+		if !strings.Contains(s, want) {
+			t.Errorf("backup.js lacks %q", want)
+		}
+	}
+}
