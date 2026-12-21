@@ -27,17 +27,17 @@ func TestNotes(t *testing.T) {
 	if len(o.Notes) != 1 || strings.Contains(o.Notes[0].Text, "\r") || strings.Contains(o.Notes[0].Text, "\x07") || !strings.Contains(o.Notes[0].Text, "\n") || o.Cause() != "power" {
 		t.Errorf("note: %+v", o)
 	}
-	s.Add("br7", "Branch 7", start, "sameh", "Called the mall; power back 11:40.", "")
+	s.Add("br7", "Branch 7", start, "omar", "Called the mall; power back 11:40.", "")
 	// After a restart.
 	s2 := Open(path)
 	got, ok := s2.Get("br7", start)
 	if !ok || len(got.Notes) != 2 || got.Cause() != "power" {
 		t.Fatalf("after a restart: %+v", got)
 	}
-	if err := s2.Remove("br7", start, got.Notes[0].ID, "sameh", false); err == nil {
+	if err := s2.Remove("br7", start, got.Notes[0].ID, "omar", false); err == nil {
 		t.Error("someone deleted another person's note")
 	}
-	if err := s2.Remove("br7", start, got.Notes[0].ID, "sameh", true); err != nil {
+	if err := s2.Remove("br7", start, got.Notes[0].ID, "omar", true); err != nil {
 		t.Errorf("admin delete: %v", err)
 	}
 	if l := s2.List("", start-10); len(l) != 1 || len(l[0].Notes) != 1 {
