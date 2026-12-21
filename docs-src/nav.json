@@ -1,0 +1,27 @@
+[
+  {"name": "Get started", "pages": [
+    {"slug": "index", "title": "Overview", "desc": "Fanar is a light network monitor for Windows: draw your network, see at a glance what is up and what is down, and get an alert when something goes down."},
+    {"slug": "install", "title": "Install and update", "desc": "Put Fanar on a Windows PC with one line, check the download, start it with Windows, and update it later."},
+    {"slug": "first-run", "title": "First run and the window", "desc": "What you see when Fanar opens, what each color and shape means, the keys, and a sample map to try."}
+  ]},
+  {"name": "Monitoring", "pages": [
+    {"slug": "maps", "title": "Maps and devices", "desc": "Add devices by hand, from a list, by scanning or from LLDP and CDP, and arrange them in maps inside maps."},
+    {"slug": "checks", "title": "Checks and states", "desc": "How Fanar decides that a device is up, slow, down or unreachable, and how flapping, maintenance, ISP links and renewals work."},
+    {"slug": "snmp", "title": "SNMP, ports and traffic", "desc": "Read uptime, CPU, memory and every port's traffic from FortiGate, Cisco and other devices over read-only SNMP."},
+    {"slug": "alerts", "title": "Alerts and reports", "desc": "Telegram, Discord, email and Windows alerts, quiet hours, escalation, the weekly uptime report, outage notes and Wazuh."}
+  ]},
+  {"name": "For a team", "pages": [
+    {"slug": "server", "title": "Server mode", "desc": "Run one Fanar on a Windows Server as a service, over HTTPS on port 8443, for everyone on the office network."},
+    {"slug": "accounts", "title": "Users, roles and sign-in", "desc": "Accounts, the Admin, Operator and Viewer roles, two-step login, lockouts, Active Directory sign-in and the audit log."}
+  ]},
+  {"name": "Keeping it safe", "pages": [
+    {"slug": "security", "title": "Security", "desc": "What Fanar protects, what it sends and never sends, where its keys are kept, and how to report a problem."},
+    {"slug": "backup", "title": "Backups and data", "desc": "Back up and restore Fanar, nightly configuration backups of your devices, and every file in the data folder."}
+  ]},
+  {"name": "Help", "pages": [
+    {"slug": "troubleshooting", "title": "Troubleshooting", "desc": "Symptoms and fixes: SmartScreen, certificate warnings, devices that look down, alerts that don't arrive, and locked accounts."},
+    {"slug": "faq", "title": "Questions and answers", "desc": "Short answers to the questions people ask most about Fanar."},
+    {"slug": "develop", "title": "Build and contribute", "desc": "Build fanar.exe from source, the code map, the rules for changes, releases, and how these docs are made."},
+    {"slug": "changelog", "title": "Changelog", "desc": "What changed in each version of Fanar."}
+  ]}
+]

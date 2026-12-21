@@ -41,6 +41,9 @@ Then give back whole files or exact edits, the new `Stamp:` line for each folder
 | `internal/tray` | Windows tray icon, menu, popups, opening the window | core, monitor |
 | `ui` | The window: HTML, CSS, JavaScript modules, embedded in the exe | nothing |
 | `tools/notescheck` | The CI check that keeps the notes honest | nothing |
+| `tools/docsgen` | Builds the docs site in `docs/` from `docs-src/`, the changelog page from CHANGELOG.md, and checks its links | core (the version) |
+| `docs-src` | The documentation, written by hand: `nav.json`, `layout.html`, `pages/*.html`, `icons.json`, `assets/` (styles, search, theme) | |
+| `docs` | Made by `tools/docsgen`; never edit its pages by hand. Also holds `preview.png` and `wazuh/` | |
 | `res` | Windows icon and version info, and `icon.py` that draws the icons | |
 | `examples` | A sample map using documentation addresses only | |
 
@@ -83,7 +86,7 @@ When you change code in a folder (tests alone don't count):
 4. Create it in `internal/app/app.go` and pass it to the server through `server.Options`.
 5. Add routes in `internal/server` that only decode, call the feature, and reply.
 6. Add the window part in `ui/` and list any new file in `ui/embed.go`.
-7. Explain it in How Fanar works (`ui/add.js`) and the README, and add a CHANGELOG entry.
+7. Explain it in How Fanar works (`ui/add.js`), the README and the docs pages in `docs-src/pages`, run `go run ./tools/docsgen`, and add a CHANGELOG entry.
 
 ## Commands
 
@@ -92,6 +95,8 @@ go test ./...                  # all tests (add -race in CI)
 go vet ./...
 gofmt -l .                     # must print nothing
 go run ./tools/notescheck      # notes are up to date
+go run ./tools/docsgen         # rebuild docs/ after editing docs-src/ or CHANGELOG.md
+go run ./tools/docsgen -check  # docs/ matches docs-src/ (CI runs it)
 node --test ui/pick.test.mjs   # the window's logic for selecting, copying and moving devices
 GOOS=windows go vet ./...      # the Windows-only files
 CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "-s -w -H windowsgui" -o fanar.exe .
@@ -150,4 +155,4 @@ Not yet covered: rotating `audit.jsonl`, and Linux or Docker installs. See SECUR
 - [ ] `NOTES.md` checked and stamped in every folder whose code changed
 - [ ] No secrets, real addresses or company names in code, tests, examples or docs
 - [ ] New input is validated in Go; request bodies are size-limited
-- [ ] README, How Fanar works and CHANGELOG updated when people will notice the change
+- [ ] README, How Fanar works, the docs pages and CHANGELOG updated when people will notice the change, and `go run ./tools/docsgen` run

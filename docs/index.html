@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="en" data-theme="day">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Fanar documentation</title>
+<meta name="description" content="Fanar is a light network monitor for Windows: draw your network, see at a glance what is up and what is down, and get an alert when something goes down.">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfdfd" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0c1c2a" media="(prefers-color-scheme: dark)">
+<link rel="icon" type="image/svg+xml" href="assets/icon.svg">
+<link rel="preload" href="assets/fonts/alexandria-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/ibm-plex-sans-arabic-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="assets/docs.css">
+<script src="assets/theme.js"></script>
+<script defer src="assets/search-index.js"></script>
+<script defer src="assets/docs.js"></script>
+</head>
+<body class="p-index">
+<a class="skip" href="#text">Skip to the text</a>
+<header class="top">
+  <button class="ib only-narrow" id="menu" type="button" aria-label="Open the list of pages" aria-controls="side" aria-expanded="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  <a class="brand" href="index.html"><img src="assets/app-icon.svg" alt="" width="30" height="30"><b>Fanar</b><span class="tag">Docs</span></a>
+  <a class="ver" href="changelog.html" title="What changed in each version">v1.13.0</a>
+  <div class="find" id="find">
+    <label class="box"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><input id="q" type="search" placeholder="Search the docs" aria-label="Search the docs" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="hits" aria-autocomplete="list"><kbd>/</kbd></label>
+    <div id="hits" role="listbox" aria-label="Search results" hidden></div>
+  </div>
+  <div class="seg theme-seg wide-only" role="group" aria-label="Appearance">
+    <button type="button" data-t="auto" aria-pressed="true" title="Follow the system">Auto</button><button type="button" data-t="light" aria-pressed="false">Light</button><button type="button" data-t="dark" aria-pressed="false">Dark</button>
+  </div>
+  <a class="ib" href="https://github.com/AhmedElbedfy/fanar" aria-label="Fanar's source on GitHub" title="Source on GitHub"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 19c-4.3 1.4-4.3-2.5-6-3m12 5v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3 0 0 0-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21"/></svg></a>
+  <i class="ruler" aria-hidden="true"></i>
+</header>
+<div class="shell">
+  <nav class="side" id="side" aria-label="Pages">
+    <div class="grp">
+      <p class="gname">Get started</p>
+      <ul>
+        <li><a href="index.html" aria-current="page"><i class="lamp" aria-hidden="true"></i>Overview</a></li>
+        <li><a href="install.html"><i class="lamp" aria-hidden="true"></i>Install and update</a></li>
+        <li><a href="first-run.html"><i class="lamp" aria-hidden="true"></i>First run and the window</a></li>
+      </ul>
+    </div>
+    <div class="grp">
+      <p class="gname">Monitoring</p>
+      <ul>
+        <li><a href="maps.html"><i class="lamp" aria-hidden="true"></i>Maps and devices</a></li>
+        <li><a href="checks.html"><i class="lamp" aria-hidden="true"></i>Checks and states</a></li>
+        <li><a href="snmp.html"><i class="lamp" aria-hidden="true"></i>SNMP, ports and traffic</a></li>
+        <li><a href="alerts.html"><i class="lamp" aria-hidden="true"></i>Alerts and reports</a></li>
+      </ul>
+    </div>
+    <div class="grp">
+      <p class="gname">For a team</p>
+      <ul>
+        <li><a href="server.html"><i class="lamp" aria-hidden="true"></i>Server mode</a></li>
+        <li><a href="accounts.html"><i class="lamp" aria-hidden="true"></i>Users, roles and sign-in</a></li>
+      </ul>
+    </div>
+    <div class="grp">
+      <p class="gname">Keeping it safe</p>
+      <ul>
+        <li><a href="security.html"><i class="lamp" aria-hidden="true"></i>Security</a></li>
+        <li><a href="backup.html"><i class="lamp" aria-hidden="true"></i>Backups and data</a></li>
+      </ul>
+    </div>
+    <div class="grp">
+      <p class="gname">Help</p>
+      <ul>
+        <li><a href="troubleshooting.html"><i class="lamp" aria-hidden="true"></i>Troubleshooting</a></li>
+        <li><a href="faq.html"><i class="lamp" aria-hidden="true"></i>Questions and answers</a></li>
+        <li><a href="develop.html"><i class="lamp" aria-hidden="true"></i>Build and contribute</a></li>
+        <li><a href="changelog.html"><i class="lamp" aria-hidden="true"></i>Changelog</a></li>
+      </ul>
+    </div>
+    <div class="seg theme-seg only-narrow" role="group" aria-label="Appearance">
+      <button type="button" data-t="auto" aria-pressed="true">Auto</button><button type="button" data-t="light" aria-pressed="false">Light</button><button type="button" data-t="dark" aria-pressed="false">Dark</button>
+    </div>
+    <p class="side-foot">Fanar v1.13.0 · <a href="changelog.html">What's new</a></p>
+  </nav>
+  <div class="scrim" id="scrim" hidden></div>
+  <main class="main" id="text" tabindex="-1">
+    <article class="doc">
+      <div class="hero">
+  <div>
+    <h1>Fanar <span class="ar" lang="ar">فنار</span></h1>
+    <p class="lede">A light network monitor for Windows. Draw your network, see at a glance what is up and what is down, and get an alert when something goes down. Run it on one PC for yourself, or on a Windows Server for your team.</p>
+    <div class="acts">
+      <a class="btn main" href="install.html"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m-5-5 5 5 5-5M4 20h16"/></svg>Install Fanar</a>
+      <a class="btn" href="first-run.html"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></svg>Take the tour</a>
+      <a class="btn" href="server.html"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="7" rx="1.5"/><rect x="3" y="13" width="18" height="7" rx="1.5"/><path d="M7 7.5h.01M7 16.5h.01"/></svg>Server mode</a>
+    </div>
+    <p class="note-line">Version 1.13.0 · Windows 10, 11 and Windows Server · one program, no database, no cloud</p>
+  </div>
+  <svg class="beacon" viewBox="0 0 260 250" role="img" aria-label="A lighthouse, Fanar's sign">
+    <defs><radialGradient id="beamGrad" cx="130" cy="74" r="135" gradientUnits="userSpaceOnUse"><stop offset="0" class="bs1"/><stop offset="1" class="bs2"/></radialGradient></defs>
+    <path class="beam" d="M130 74 262 30v88zM130 74-2 30v88z"/>
+    <circle class="glow" cx="130" cy="73" r="20"/>
+    <path class="d-land" d="M30 216c34-20 70-18 100-18s68-2 100 18z"/>
+    <path class="d-paper" d="M116 90h28l11 110h-50z" stroke-width="2"/>
+    <path class="d-fill-ink" d="M114.300 116h31.400l2.200 22h-35.800zM109.700 160h40.600l2.100 21h-44.800z"/>
+    <rect class="d-fill-ink" x="125" y="185" width="10" height="15" rx="5"/>
+    <rect class="d-fill-ink" x="109" y="84" width="42" height="7" rx="2"/>
+    <rect class="d-fill-up" x="118" y="62" width="24" height="22" rx="2"/>
+    <path class="d-ink" d="M118 62h24v22h-24zM130 62v22"/>
+    <path class="d-fill-ink" d="M111 63 130 46l19 17z"/>
+    <circle class="d-fill-ink" cx="130" cy="43" r="3"/>
+    <path class="d-wire" d="M14 232q14-7 28 0t28 0 28 0M150 236q14-7 28 0t28 0 28 0M70 244q14-6 28 0t28 0"/>
+  </svg>
+</div>
+
+<div class="stats">
+  <div><b>1 file</b><span><code>fanar.exe</code>, nothing else to install</span></div>
+  <div><b>30 s</b><span>between checks, by default</span></div>
+  <div><b>3 roles</b><span>Admin, Operator and Viewer in server mode</span></div>
+  <div><b>0</b><span>calls out, unless you turn them on</span></div>
+</div>
+
+<h2 id="what">What Fanar does</h2>
+<div class="cards">
+  <a class="card up" href="maps.html"><span class="ci"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></svg></span><b>The map</b><span>Devices, cables and areas you draw, maps inside maps, a floor plan under a map, undo and redo.</span></a>
+  <a class="card chart" href="maps.html#add"><span class="ci"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg></span><b>Adding devices</b><span>A 3-step guide with templates, paste a list from Excel, scan a subnet, or draw the map from LLDP and CDP.</span></a>
+  <a class="card up" href="checks.html"><span class="ci"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg></span><b>Checks</b><span>Ping, TCP ports and web pages; unreachable behind a dead link; flapping; maintenance windows.</span></a>
+  <a class="card chart" href="snmp.html"><span class="ci"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10v4M10.5 10v4M14 10v4M17.5 10v4"/></svg></span><b>SNMP</b><span>Read-only v2c or v3: uptime, CPU, memory, every port's traffic, and traffic shown on cables.</span></a>
+  <a class="card warn" href="alerts.html"><span class="ci"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></span><b>Alerts</b><span>Windows, sound, Telegram, Discord and email; quiet hours, escalation, acknowledge, alerts by area.</span></a>
+  <a class="card land" href="alerts.html#report"><span class="ci"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V4M4 20h16"/><path d="m7 15 4-5 3 3 5-6"/></svg></span><b>Reports and records</b><span>Uptime for 24 hours, 7 and 30 days, a weekly PDF, outage notes, CSV export, Wazuh and syslog.</span></a>
+  <a class="card land" href="backup.html#config"><span class="ci"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9M10 13h4"/></svg></span><b>Inventory</b><span>Asset details, renewals of certificates and licenses, and nightly configuration backups over SSH.</span></a>
+  <a class="card draw" href="server.html"><span class="ci"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M21 20c0-2.6-1.6-4.8-4-5.6"/></svg></span><b>For a team</b><span>HTTPS on Windows Server, roles, two-step login, Active Directory, an audit log and a helpdesk page.</span></a>
+  <a class="card draw" href="security.html"><span class="ci"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/></svg></span><b>Security</b><span>Keys sealed with Windows DPAPI, SNMP and SSH only read, every release checked with SHA-256.</span></a>
+</div>
+
+<figure>
+  <img src="preview.png" width="1440" height="860" alt="Fanar's window in dark mode: a map of a head office and many branches, with the main firewall down in red and 138 devices behind it shown as unreachable.">
+  <figcaption>The map with the main firewall down. The devices behind it show as unreachable, so you get one alert, not twenty. Made-up test data.</figcaption>
+</figure>
+
+<h2 id="modes">Two ways to run it</h2>
+<p>The same <code>fanar.exe</code> runs in two modes. Start in PC mode; move to server mode when your team needs it. Your map moves with you.</p>
+<div class="dia">
+  <svg viewBox="0 0 720 300" role="img" aria-label="PC mode: Fanar runs on your PC, only that PC can open the window, and it checks your devices. Server mode: Fanar runs as a service on a Windows Server inside the office network; Admin, Operator, Viewer and phones open it over HTTPS; other networks are refused.">
+    <text class="d-t h" x="24" y="34">PC mode</text>
+    <text class="d-t s" x="24" y="52">One person, this PC only</text>
+    <rect class="d-paper" x="24" y="68" width="160" height="116" rx="10"/>
+    <text class="d-t b d-mid" x="104" y="90">Your PC</text>
+    <rect class="d-soft-up" x="44" y="102" width="120" height="26" rx="6"/>
+    <text class="d-t m d-mid" x="104" y="120">fanar.exe</text>
+    <text class="d-t s d-mid" x="104" y="150">window on 127.0.0.1:8470</text>
+    <text class="d-t s d-mid" x="104" y="168">tray icon, Windows alerts</text>
+    <path class="d-wire flow" d="M184 126 246 88M184 126h62M184 126l62 38"/>
+    <circle class="d-disc up" cx="262" cy="88" r="14"/><text class="d-t s" x="284" y="92">Firewall</text>
+    <circle class="d-disc up" cx="262" cy="126" r="14"/><text class="d-t s" x="284" y="130">Switch</text>
+    <circle class="d-disc down" cx="262" cy="164" r="14"/><text class="d-t s" x="284" y="168">Server</text>
+    <text class="d-t s" x="24" y="214">Checks go out to your devices: ping, TCP,</text>
+    <text class="d-t s" x="24" y="230">web pages and read-only SNMP.</text>
+    <rect class="d-fill-down" x="24" y="275" width="9" height="9" rx="2"/>
+    <text class="d-t s" x="40" y="284">Other PCs can't open the window</text>
+
+    <text class="d-t h" x="384" y="34">Server mode</text>
+    <text class="d-t s" x="384" y="52">A team, on the office network only</text>
+    <rect class="d-land dash" x="380" y="64" width="326" height="196" rx="14"/>
+    <text class="d-t land" x="396" y="84">Office network</text>
+    <rect class="d-paper" x="468" y="96" width="144" height="76" rx="10"/>
+    <text class="d-t b d-mid" x="540" y="116">Windows Server</text>
+    <rect class="d-soft-up" x="484" y="126" width="112" height="24" rx="6"/>
+    <text class="d-t m d-mid" x="540" y="143">Fanar service</text>
+    <text class="d-t s d-mid" x="540" y="165">HTTPS on port 8443</text>
+    <path class="d-wire flow" d="M612 134 652 106M612 134l40 28"/>
+    <circle class="d-disc up" cx="666" cy="104" r="12"/>
+    <circle class="d-disc up" cx="666" cy="164" r="12"/>
+    <path class="d-wire flow" d="M520 172 426 212M532 172l-26 40M548 172l38 40M560 172l106 40"/>
+    <rect class="d-paper" x="394" y="212" width="64" height="26" rx="13"/><text class="d-t s d-mid" x="426" y="229">Admin</text>
+    <rect class="d-paper" x="470" y="212" width="72" height="26" rx="13"/><text class="d-t s d-mid" x="506" y="229">Operator</text>
+    <rect class="d-paper" x="554" y="212" width="64" height="26" rx="13"/><text class="d-t s d-mid" x="586" y="229">Viewer</text>
+    <rect class="d-paper" x="630" y="212" width="64" height="26" rx="13"/><text class="d-t s d-mid" x="662" y="229">Phone</text>
+    <rect class="d-fill-down" x="384" y="275" width="9" height="9" rx="2"/>
+    <text class="d-t s" x="400" y="284">The internet and other networks are refused</text>
+  </svg>
+</div>
+
+<div class="tbl"><table>
+  <thead><tr><th></th><th>PC mode</th><th>Server mode</th></tr></thead>
+  <tbody>
+    <tr><td>Who can open it</td><td>This PC only</td><td>The office networks you allow</td></tr>
+    <tr><td>Connection</td><td><code>http://127.0.0.1:8470</code></td><td>HTTPS, TLS 1.2 or newer, port 8443</td></tr>
+    <tr><td>Sign-in</td><td>None</td><td>Your own account, with optional two-step login or Active Directory</td></tr>
+    <tr><td>Runs as</td><td>You, with a tray icon</td><td>A Windows service that starts on boot, as LocalService</td></tr>
+    <tr><td>Read more</td><td><a href="install.html">Install and update</a></td><td><a href="server.html">Server mode</a></td></tr>
+  </tbody>
+</table></div>
+
+<h2 id="start">Where to start</h2>
+<div class="cards">
+  <a class="card up" href="install.html"><span class="ci"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m-5-5 5 5 5-5M4 20h16"/></svg></span><b>Watch my own network</b><span>Install Fanar on your PC with one PowerShell line. No admin rights needed.</span></a>
+  <a class="card chart" href="first-run.html#sample"><span class="ci"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></span><b>See it first</b><span>Open the sample map: a head office and two branches, with made-up addresses.</span></a>
+  <a class="card draw" href="server.html"><span class="ci"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="7" rx="1.5"/><rect x="3" y="13" width="18" height="7" rx="1.5"/><path d="M7 7.5h.01M7 16.5h.01"/></svg></span><b>Set it up for my team</b><span>Install the Windows service, create the first admin and add accounts.</span></a>
+  <a class="card warn" href="troubleshooting.html"><span class="ci"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5a4 4 0 0 0 5 5L12 18a2.1 2.1 0 0 1-3-3z"/><path d="M14.5 5.5 17 3l4 4-2.5 2.5"/></svg></span><b>Fix a problem</b><span>Warnings, devices that look down, alerts that don't arrive, locked accounts.</span></a>
+</div>
+
+<h2 id="never">What Fanar never does</h2>
+<div class="call sec"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/></svg><div>
+  <ul>
+    <li><strong>It never changes a device's settings.</strong> SNMP only reads; it never sends SET. It signs in to a device only for a configuration backup an admin turned on, with a read-only login that types <code>show</code> commands and nothing else.</li>
+    <li><strong>It never scans on its own.</strong> Scans run only when you press Start, on the subnet or pattern you type.</li>
+    <li><strong>It never calls home.</strong> No telemetry. It sends something out only to the alert services, syslog server or mail server you turn on.</li>
+    <li><strong>It never opens up to the internet.</strong> In PC mode only this PC can open the window; in server mode only the office networks you allow.</li>
+  </ul>
+  <p>Read more in <a href="security.html">Security</a>.</p>
+</div></div>
+
+      <footer class="doc-foot">
+        <nav class="pn" aria-label="Previous and next page">
+          <span></span>
+          <a class="next" href="install.html"><span>Next</span><b>Install and update</b></a>
+        </nav>
+        <p class="edit"><a href="https://github.com/AhmedElbedfy/fanar/blob/main/docs-src/pages/index.html">See this page's source on GitHub</a> · Fanar v1.13.0</p>
+      </footer>
+    </article>
+    
+  </main>
+</div>
+</body>
+</html>

@@ -1,0 +1,98 @@
+<p class="lede">In server mode everyone signs in with their own account, either a Fanar account or their Windows (Active Directory) name. Fanar checks the role on the server for every request, not only in the window.</p>
+
+<h2 id="roles">Roles</h2>
+<div class="tbl"><table>
+  <thead><tr><th>What</th><th>Viewer</th><th>Operator</th><th>Admin</th></tr></thead>
+  <tbody>
+    <tr><td>See the maps, devices, graphs, alerts, reports and notes</td><td>✓</td><td>✓</td><td>✓</td></tr>
+    <tr><td>Check now, read certificates again, copy</td><td>✓</td><td>✓</td><td>✓</td></tr>
+    <tr><td>Their own password and two-step login</td><td>✓</td><td>✓</td><td>✓</td></tr>
+    <tr><td>Edit the map, pictures under maps</td><td></td><td>✓</td><td>✓</td></tr>
+    <tr><td>Start and end maintenance</td><td></td><td>✓</td><td>✓</td></tr>
+    <tr><td>Acknowledge, write notes on outages</td><td></td><td>✓</td><td>✓</td></tr>
+    <tr><td>Settings: checks, alerts, SNMP, quiet hours, Wazuh, reports</td><td></td><td></td><td>✓</td></tr>
+    <tr><td>Scan a subnet</td><td></td><td></td><td>✓</td></tr>
+    <tr><td>Accounts, security, Active Directory, the audit log</td><td></td><td></td><td>✓</td></tr>
+    <tr><td>Configuration backups, backup and restore of Fanar</td><td></td><td></td><td>✓</td></tr>
+  </tbody>
+</table></div>
+<p>New accounts start as Viewer. An admin can change a role at any time in <span class="ui">Settings &gt; People</span>. A request a role doesn't allow is refused on the server and written to the audit log.</p>
+
+<h2 id="accounts">Accounts</h2>
+<ul>
+  <li>The first account is an admin with any name you choose at setup, and you can rename it later. You can have as many admins as you need.</li>
+  <li>Fanar always keeps at least one local admin that can sign in: the last one can't be removed, turned off or given another role. A directory admin doesn't count.</li>
+  <li><span class="ui">Settings &gt; People</span> can rename an account, turn it off (it is signed out and can't sign in until turned on again), unlock it, and reset its password or its two-step login. The audit log records each person's account id, so their history stays together after a rename.</li>
+</ul>
+<div class="cards">
+  <div class="card draw"><span class="ci"><i data-icon="key"></i></span><b>Passwords</b><span>At least 12 characters, stored only as Argon2id hashes in <code>users.json</code>, never as text.</span></div>
+  <div class="card chart"><span class="ci"><i data-icon="clock"></i></span><b>Sessions</b><span>End after 30 minutes without use, and after 12 hours in any case. A password change signs you out everywhere.</span></div>
+  <div class="card up"><span class="ci"><i data-icon="phone"></i></span><b>Two-step login</b><span>An authenticator app code (TOTP). Each code works once. An admin can require it for everyone.</span></div>
+</div>
+
+<h2 id="two-step">Two-step login</h2>
+<ol class="steps">
+  <li><b>Set it up</b>In <span class="ui">Settings &gt; Your account</span>, start two-step login and scan the code with an authenticator app, such as Microsoft Authenticator or Google Authenticator.</li>
+  <li><b>Confirm it</b>Type the 6-digit code the app shows. From then on, Fanar asks for a code after your password.</li>
+  <li><b>Optional: require it</b>An admin can require two-step login for everyone. People without it are asked to set it up at their next sign-in.</li>
+</ol>
+<p>Someone who lost their phone: an admin removes their two-step login in <span class="ui">Settings &gt; People</span>, or, at the server, <code>.\fanar.exe user reset NAME -totp | Out-Host</code> gives a new temporary password and removes it.</p>
+
+<h2 id="lockout">Wrong tries</h2>
+<p>Every way in counts wrong tries: local passwords, Active Directory passwords, two-step codes, and the passphrase of a Fanar backup being restored.</p>
+<div class="tbl"><table>
+  <thead><tr><th>Rule</th><th>Default</th><th>Can be set to</th></tr></thead>
+  <tbody>
+    <tr><td>Wrong passwords or codes in a row that lock an account</td><td>5</td><td>3 to 10</td></tr>
+    <tr><td>Wrong tries from one address, for any names, that block it</td><td>20</td><td>10 to 200</td></tr>
+    <tr><td>How long a lock or a block lasts</td><td>15 minutes</td><td>5 to 240 minutes</td></tr>
+    <tr><td>Sign-in tries from one address</td><td>10 at once, then 1 every 6 seconds</td><td>fixed</td></tr>
+  </tbody>
+</table></div>
+<p>Change them in <span class="ui">Settings &gt; Security</span>. A name that has no account locks the same way, so a lock tells nobody whether a name exists, and the error is the same for a wrong name or a wrong password. A locked directory account is not sent to the directory again until the lock ends, so Fanar doesn't use up the domain's own lockout. Wrong backup passphrases lock restores for that admin only.</p>
+
+<h3 id="recover">Locked out</h3>
+<p>Admins unlock an account in <span class="ui">Settings &gt; People</span> and end every block with <span class="ui">Unblock all</span> in <span class="ui">Settings &gt; Security</span>. Every lock, block and unlock is in the audit log.</p>
+<p>If every admin is locked, the person at the server can still get in: the server itself (127.0.0.1) is never blocked, and these work even while the service runs, in PowerShell as an administrator:</p>
+<pre data-lang="powershell"><code>.\fanar.exe user list | Out-Host            # who is locked, and the exact names
+.\fanar.exe user unlock NAME | Out-Host     # end the lock now
+.\fanar.exe user reset NAME | Out-Host      # a new temporary password, chosen again at sign-in</code></pre>
+<p>Wrong tries from an address are forgotten when the service restarts.</p>
+
+<h2 id="ad">Active Directory sign-in</h2>
+<p>In <span class="ui">Settings &gt; Security &gt; Active Directory sign-in</span>, an admin can let people sign in with their Windows name and password. The role comes from Active Directory groups.</p>
+<div class="dia">
+  <svg viewBox="0 0 720 200" role="img" aria-label="A person signs in to Fanar with their Windows name. Fanar asks the domain controller over LDAPS or StartTLS, with the certificate checked, using a read-only account. The person's groups give the role: Fanar Admins, Fanar Operators or Fanar Viewers.">
+    <rect class="d-paper" x="14" y="66" width="150" height="66" rx="10"/>
+    <text class="d-t b d-mid" x="89" y="92">Browser</text><text class="d-t m d-mid" x="89" y="114">CORP\mona</text>
+    <path class="d-wire flow" d="M164 99h56"/><text class="d-t s d-mid" x="192" y="88">HTTPS</text>
+    <rect class="d-soft-up" x="220" y="60" width="150" height="78" rx="10"/>
+    <text class="d-t b d-mid" x="295" y="88">Fanar server</text><text class="d-t s d-mid" x="295" y="108">read-only bind account</text><text class="d-t s d-mid" x="295" y="124">sealed with DPAPI</text>
+    <path class="d-wire draw" d="M370 99h76"/><text class="d-t draw d-mid" x="408" y="86">LDAPS 636</text><text class="d-t s d-mid" x="408" y="118">or StartTLS 389</text>
+    <rect class="d-paper" x="446" y="60" width="140" height="78" rx="10"/>
+    <text class="d-t b d-mid" x="516" y="88">Domain</text><text class="d-t b d-mid" x="516" y="106">controller</text><text class="d-t s d-mid" x="516" y="124">certificate checked</text>
+    <path class="d-wire flow" d="M586 99h20M606 99V40h12M606 99h12M606 99v58h12"/>
+    <rect class="d-soft-draw" x="618" y="26" width="96" height="28" rx="14"/><text class="d-t s d-mid" x="666" y="45">Fanar Admins</text>
+    <rect class="d-soft-chart" x="618" y="85" width="96" height="28" rx="14"/><text class="d-t s d-mid" x="666" y="104">Operators</text>
+    <rect class="d-soft-up" x="618" y="143" width="96" height="28" rx="14"/><text class="d-t s d-mid" x="666" y="162">Viewers</text>
+    <text class="d-t s" x="14" y="190">Someone in none of the groups can't sign in. Local accounts keep working when the directory is down.</text>
+  </svg>
+</div>
+<ol class="steps">
+  <li><b>Make a read account</b>A normal domain user for Fanar to read with, such as <code>fanar-read</code>. It needs no extra rights.</li>
+  <li><b>Make or pick groups</b>Such as <strong>Fanar Admins</strong>, <strong>Fanar Operators</strong> and <strong>Fanar Viewers</strong>, or groups you already have. Someone in none of them can't sign in.</li>
+  <li><b>Fill in the directory</b>The domain controller's name, the search base (for example <code>DC=corp,DC=example,DC=com</code>), the read account and its password, and each group's DN. If Windows on the server doesn't already trust the domain controllers' certificates, paste your company CA in PEM form.</li>
+  <li><b>Test it</b>Save, then <span class="ui">Test</span> with someone's Windows name: Fanar says what role they would get.</li>
+  <li><b>Turn it on</b>Turn on <span class="ui">Let people sign in with Active Directory</span>.</li>
+</ol>
+<ul>
+  <li>People can type <code>name</code>, <code>CORP\name</code> or <code>name@corp.example.com</code>. The role follows the groups at each sign-in; groups inside groups count when <span class="ui">Count groups inside these groups</span> is on.</li>
+  <li>Local accounts always win: a directory name that is the same as a local account's can't sign in.</li>
+  <li>Two-step login and the lock rules apply to directory accounts too. Their name, role and password are managed in the directory; in Fanar you can turn them off, unlock them and remove their two-step login.</li>
+  <li>Someone removed from the groups is signed out when their session ends (at most 12 hours). Turn their account off in Fanar to sign them out at once.</li>
+</ul>
+<div class="call sec"><i data-icon="shield"></i><div><p>Fanar talks to the directory only over LDAPS (port 636) or StartTLS (port 389), checks the certificate, and only reads. Plain LDAP is not offered. It never sends an empty password (which a directory could take as an anonymous sign-in), and it builds search filters from bytes so a name can't change them. The read account's password is sealed with DPAPI in <code>users.json</code> and is never shown again; people's own passwords are never stored in Fanar.</p></div></div>
+
+<h2 id="audit">The audit log</h2>
+<p><span class="ui">Settings &gt; Audit log</span> shows sign-ins, failures, locks, account changes, settings changes, acknowledgements and refused requests, with who, when and from which address. It is also in <span class="path">C:\ProgramData\Fanar\audit.jsonl</span>, and can go to a syslog server or <a href="alerts.html#wazuh">Wazuh</a>. Passwords, codes and keys are never written to it.</p>
+<div class="call note"><i data-icon="info"></i><div><p><code>audit.jsonl</code> is not rotated yet, so it grows over time. Sending it to Wazuh or a syslog server keeps a copy elsewhere too.</p></div></div>

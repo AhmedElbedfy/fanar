@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="en" data-theme="day">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>SNMP, ports and traffic · Fanar docs</title>
+<meta name="description" content="Read uptime, CPU, memory and every port&#39;s traffic from FortiGate, Cisco and other devices over read-only SNMP.">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfdfd" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0c1c2a" media="(prefers-color-scheme: dark)">
+<link rel="icon" type="image/svg+xml" href="assets/icon.svg">
+<link rel="preload" href="assets/fonts/alexandria-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/ibm-plex-sans-arabic-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="assets/docs.css">
+<script src="assets/theme.js"></script>
+<script defer src="assets/search-index.js"></script>
+<script defer src="assets/docs.js"></script>
+</head>
+<body class="p-snmp">
+<a class="skip" href="#text">Skip to the text</a>
+<header class="top">
+  <button class="ib only-narrow" id="menu" type="button" aria-label="Open the list of pages" aria-controls="side" aria-expanded="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  <a class="brand" href="index.html"><img src="assets/app-icon.svg" alt="" width="30" height="30"><b>Fanar</b><span class="tag">Docs</span></a>
+  <a class="ver" href="changelog.html" title="What changed in each version">v1.13.0</a>
+  <div class="find" id="find">
+    <label class="box"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><input id="q" type="search" placeholder="Search the docs" aria-label="Search the docs" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="hits" aria-autocomplete="list"><kbd>/</kbd></label>
+    <div id="hits" role="listbox" aria-label="Search results" hidden></div>
+  </div>
+  <div class="seg theme-seg wide-only" role="group" aria-label="Appearance">
+    <button type="button" data-t="auto" aria-pressed="true" title="Follow the system">Auto</button><button type="button" data-t="light" aria-pressed="false">Light</button><button type="button" data-t="dark" aria-pressed="false">Dark</button>
+  </div>
+  <a class="ib" href="https://github.com/AhmedElbedfy/fanar" aria-label="Fanar's source on GitHub" title="Source on GitHub"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 19c-4.3 1.4-4.3-2.5-6-3m12 5v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3 0 0 0-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21"/></svg></a>
+  <i class="ruler" aria-hidden="true"></i>
+</header>
+<div class="shell">
+  <nav class="side" id="side" aria-label="Pages">
+    <div class="grp">
+      <p class="gname">Get started</p>
+      <ul>
+        <li><a href="index.html"><i class="lamp" aria-hidden="true"></i>Overview</a></li>
+        <li><a href="install.html"><i class="lamp" aria-hidden="true"></i>Install and update</a></li>
+        <li><a href="first-run.html"><i class="lamp" aria-hidden="true"></i>First run and the window</a></li>
+      </ul>
+    </div>
+    <div class="grp">
+      <p class="gname">Monitoring</p>
+      <ul>
+        <li><a href="maps.html"><i class="lamp" aria-hidden="true"></i>Maps and devices</a></li>
+        <li><a href="checks.html"><i class="lamp" aria-hidden="true"></i>Checks and states</a></li>
+        <li><a href="snmp.html" aria-current="page"><i class="lamp" aria-hidden="true"></i>SNMP, ports and traffic</a></li>
+        <li><a href="alerts.html"><i class="lamp" aria-hidden="true"></i>Alerts and reports</a></li>
+      </ul>
+    </div>
+    <div class="grp">
+      <p class="gname">For a team</p>
+      <ul>
+        <li><a href="server.html"><i class="lamp" aria-hidden="true"></i>Server mode</a></li>
+        <li><a href="accounts.html"><i class="lamp" aria-hidden="true"></i>Users, roles and sign-in</a></li>
+      </ul>
+    </div>
+    <div class="grp">
+      <p class="gname">Keeping it safe</p>
+      <ul>
+        <li><a href="security.html"><i class="lamp" aria-hidden="true"></i>Security</a></li>
+        <li><a href="backup.html"><i class="lamp" aria-hidden="true"></i>Backups and data</a></li>
+      </ul>
+    </div>
+    <div class="grp">
+      <p class="gname">Help</p>
+      <ul>
+        <li><a href="troubleshooting.html"><i class="lamp" aria-hidden="true"></i>Troubleshooting</a></li>
+        <li><a href="faq.html"><i class="lamp" aria-hidden="true"></i>Questions and answers</a></li>
+        <li><a href="develop.html"><i class="lamp" aria-hidden="true"></i>Build and contribute</a></li>
+        <li><a href="changelog.html"><i class="lamp" aria-hidden="true"></i>Changelog</a></li>
+      </ul>
+    </div>
+    <div class="seg theme-seg only-narrow" role="group" aria-label="Appearance">
+      <button type="button" data-t="auto" aria-pressed="true">Auto</button><button type="button" data-t="light" aria-pressed="false">Light</button><button type="button" data-t="dark" aria-pressed="false">Dark</button>
+    </div>
+    <p class="side-foot">Fanar v1.13.0 · <a href="changelog.html">What's new</a></p>
+  </nav>
+  <div class="scrim" id="scrim" hidden></div>
+  <main class="main" id="text" tabindex="-1">
+    <article class="doc">
+      <header class="doc-head">
+        <p class="crumb">Monitoring</p>
+        <h1>SNMP, ports and traffic</h1>
+        <p class="desc">Read uptime, CPU, memory and every port&#39;s traffic from FortiGate, Cisco and other devices over read-only SNMP.</p>
+      </header>
+      <p class="lede">For a device with an SNMP profile, Fanar also asks the device itself for its uptime, CPU, memory and every port's traffic, every 60 seconds by default (30 to 600 in Settings). SNMP v2c and SNMPv3 both work.</p>
+
+<div class="call sec"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/></svg><div><p><span class="t">Read only</span>Fanar sends only GET, GETNEXT and GETBULK. It never sends SET, so it can't change anything on a device. Use a read-only community or a read-only SNMPv3 user anyway.</p></div></div>
+
+<h2 id="setup">Set it up</h2>
+<ol class="steps">
+  <li><b>Allow this PC to ask, on the device</b>The examples use <code>192.0.2.50</code> for the address of the PC or server that runs Fanar. Put in your own, and your own interface name.
+    <div class="tabs">
+      <section data-tab="FortiGate v2c">
+<pre data-lang="fortios"><code>config system snmp sysinfo
+    set status enable
+end
+config system snmp community
+    edit 1
+        set name "fanar-ro"
+        config hosts
+            edit 1
+                set ip 192.0.2.50 255.255.255.255
+            next
+        end
+    next
+end
+config system interface
+    edit "internal1"
+        append allowaccess snmp
+    next
+end</code></pre>
+      </section>
+      <section data-tab="FortiGate v3">
+<pre data-lang="fortios"><code>config system snmp sysinfo
+    set status enable
+end
+config system snmp user
+    edit "fanar"
+        set queries enable
+        set security-level auth-priv
+        set auth-proto sha256
+        set auth-pwd &lt;auth-password&gt;
+        set priv-proto aes
+        set priv-pwd &lt;priv-password&gt;
+    next
+end
+config system interface
+    edit "internal1"
+        append allowaccess snmp
+    next
+end</code></pre>
+      </section>
+      <section data-tab="Cisco IOS v2c">
+<pre data-lang="cisco ios"><code>ip access-list standard FANAR
+ permit 192.0.2.50
+snmp-server community fanar-ro RO FANAR</code></pre>
+      </section>
+      <section data-tab="Cisco IOS v3">
+<pre data-lang="cisco ios"><code>ip access-list standard FANAR
+ permit 192.0.2.50
+snmp-server group FANAR v3 priv access FANAR
+snmp-server user fanar FANAR v3 auth sha &lt;auth-password&gt; priv aes 128 &lt;priv-password&gt;</code></pre>
+      </section>
+    </div>
+  </li>
+  <li><b>Add a profile in Fanar</b>Open <span class="ui">Settings</span>, and under <span class="ui">SNMP graphs</span> press <span class="ui">Add a profile</span>. Give it a name, pick v2c or v3, and type the community, or the user and passwords. Leave the port at 161.</li>
+  <li><b>Test it</b>Press <span class="ui">Test</span> on the profile and type a device's IP address. Fanar asks once and says what the device answered, or why it did not.</li>
+  <li><b>Give devices the profile</b>Pick the profile for a device in <span class="ui">Edit</span>, or for many devices at once: select them in <span class="ui">Edit map</span> and use <span class="ui">Ask them over SNMP with</span>.</li>
+</ol>
+<div class="call warn"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 2.5 20h19z"/><path d="M12 10v4M12 17h.01"/></svg><div><p><span class="t">Prefer SNMPv3 with authPriv</span>SNMP v2c sends the community unencrypted with every question, so anyone who can watch the traffic between Fanar and the device can read it. SNMPv3 with a password and encryption does not. Either way, allow only Fanar's address to ask, on the device.</p></div></div>
+
+<h2 id="reads">What Fanar reads</h2>
+<div class="tbl"><table>
+  <thead><tr><th>What</th><th>Where it comes from</th></tr></thead>
+  <tbody>
+    <tr><td>Name, model, uptime</td><td>The system group every device has</td></tr>
+    <tr><td>Ports: name, description, speed, up or down, traffic</td><td>The interface tables (IF-MIB), with 64-bit counters where the device has them</td></tr>
+    <tr><td>Ports: errors, drops, last change</td><td><code>ifInErrors</code>, <code>ifOutErrors</code>, <code>ifInDiscards</code>, <code>ifOutDiscards</code>, <code>ifLastChange</code></td></tr>
+    <tr><td>FortiGate licenses and their expiry</td><td>FORTINET-FORTIGATE-MIB <code>fgLicContractTable</code></td></tr>
+    <tr><td>CPU and memory</td><td>FortiGate (FORTINET-FORTIGATE-MIB), Cisco (CISCO-PROCESS-MIB, CISCO-MEMORY-POOL-MIB), or the standard HOST-RESOURCES-MIB for CPU</td></tr>
+    <tr><td>Serial, model, firmware</td><td>ENTITY-MIB's chassis entry, and FortiGate's own system values, for <a href="maps.html#assets">asset details</a></td></tr>
+    <tr><td>Neighbours</td><td>LLDP, and CDP on Cisco, for <a href="maps.html#draw">Draw the map for me</a></td></tr>
+  </tbody>
+</table></div>
+<p>Traffic is the change in a port's byte counters between two polls, so it shows after the second poll. When a counter goes back, for example after a restart, Fanar shows no number rather than a wrong one.</p>
+
+<h2 id="where">Where it shows</h2>
+<div class="dia narrow">
+  <svg viewBox="0 0 720 170" role="img" aria-label="A switch's ports drawn like its front panel: green ports are up, outlined ports are down, striped ports are turned off, and amber ports are up with errors or have gone down and up 3 times or more today.">
+    <defs><pattern id="stripe" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0v5" class="d-wire"/></pattern></defs>
+    <rect class="d-paper" x="20" y="20" width="680" height="84" rx="10"/>
+    <text class="d-t s" x="36" y="42">Front of the switch</text>
+    <rect class="d-fill-up" x="36" y="54" width="34" height="30" rx="4"/><rect class="d-fill-up" x="78" y="54" width="34" height="30" rx="4"/><rect class="d-fill-up" x="120" y="54" width="34" height="30" rx="4"/>
+    <rect class="d-fill-warn" x="162" y="54" width="34" height="30" rx="4"/>
+    <rect class="d-fill-up" x="204" y="54" width="34" height="30" rx="4"/><rect class="d-fill-up" x="246" y="54" width="34" height="30" rx="4"/>
+    <rect class="d-paper" x="288" y="54" width="34" height="30" rx="4"/><rect class="d-paper" x="330" y="54" width="34" height="30" rx="4"/>
+    <rect class="d-paper" x="372" y="54" width="34" height="30" rx="4"/><rect x="372" y="54" width="34" height="30" rx="4" fill="url(#stripe)"/>
+    <rect class="d-fill-up" x="414" y="54" width="34" height="30" rx="4"/><rect class="d-fill-up" x="456" y="54" width="34" height="30" rx="4"/>
+    <rect class="d-paper" x="498" y="54" width="34" height="30" rx="4"/>
+    <rect class="d-fill-up" x="580" y="54" width="48" height="30" rx="4"/><rect class="d-fill-up" x="636" y="54" width="48" height="30" rx="4"/>
+    <rect class="d-fill-up" x="36" y="128" width="14" height="14" rx="3"/><text class="d-t s" x="56" y="140">Up</text>
+    <rect class="d-paper" x="106" y="128" width="14" height="14" rx="3"/><text class="d-t s" x="126" y="140">Down</text>
+    <rect class="d-paper" x="186" y="128" width="14" height="14" rx="3"/><rect x="186" y="128" width="14" height="14" rx="3" fill="url(#stripe)"/><text class="d-t s" x="206" y="140">Turned off</text>
+    <rect class="d-fill-warn" x="290" y="128" width="14" height="14" rx="3"/><text class="d-t s" x="310" y="140">Up with errors, or down and up 3 times or more today</text>
+  </svg>
+</div>
+<ul>
+  <li><strong>The device panel</strong> has an <span class="ui">SNMP</span> part: up for, CPU and memory, a graph of CPU and memory, and the ports drawn like the front of a switch. Hover a port for its traffic, errors and last change; click it for its details and graph. <span class="ui">All ports</span> opens a table of every port that sorts by errors, drops, use or changes. Virtual ports (VLANs, loopbacks, tunnels) are hidden until you ask.</li>
+  <li><strong>Cables on the map</strong> that know their ports (from <a href="maps.html#draw">Draw the map for me</a>, or typed in the cable's <span class="ui">Edit</span>) show their traffic: ↓ towards the lower device, ↑ back. A cable turns amber above 70% of the port's speed.</li>
+  <li><strong>History:</strong> every poll for 2 hours, and 5-minute averages for 24 hours, for up to 64 ports that are up on each device, in <code>snmp-history.bin</code>.</li>
+</ul>
+
+<h2 id="secrets">How the SNMP secrets are kept</h2>
+<div class="call sec"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M16 7l3 3M14 9l2 2"/></svg><div>
+  <ul>
+    <li>A community string or an SNMPv3 password lets whoever has it read the same data from your devices. Treat them like passwords.</li>
+    <li>They are saved in <code>snmp.json</code> in the data folder, sealed with Windows DPAPI, so the file only opens for the same Windows account on the same PC. Never in <code>fanar.json</code>, its daily backups or a map you download: a device in the map only holds the profile's id.</li>
+    <li>The window never gets a secret back, only that one is saved, and the last four characters of a long community. A secret box left empty keeps the saved one.</li>
+    <li>Errors are shown without the secret.</li>
+    <li><span class="ui">Remove</span> on a profile deletes it, and the devices that used it stop being asked. Also remove the community or user from your devices.</li>
+  </ul>
+</div></div>
+
+      <footer class="doc-foot">
+        <nav class="pn" aria-label="Previous and next page">
+          <a class="prev" href="checks.html"><span>Previous</span><b>Checks and states</b></a>
+          <a class="next" href="alerts.html"><span>Next</span><b>Alerts and reports</b></a>
+        </nav>
+        <p class="edit"><a href="https://github.com/AhmedElbedfy/fanar/blob/main/docs-src/pages/snmp.html">See this page's source on GitHub</a> · Fanar v1.13.0</p>
+      </footer>
+    </article>
+    <aside class="toc" aria-label="On this page">
+      <p class="toc-h">On this page</p>
+      <ul>
+        <li class="l2"><a href="#setup">Set it up</a></li>
+        <li class="l2"><a href="#reads">What Fanar reads</a></li>
+        <li class="l2"><a href="#where">Where it shows</a></li>
+        <li class="l2"><a href="#secrets">How the SNMP secrets are kept</a></li>
+      </ul>
+      <p class="top-link"><a href="#text">Back to top</a></p>
+    </aside>
+  </main>
+</div>
+</body>
+</html>

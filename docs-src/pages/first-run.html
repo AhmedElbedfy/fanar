@@ -1,0 +1,102 @@
+<p class="lede">Fanar draws your network like a nautical chart: pale water, buff land for the areas you draw, and lights that mean something. Red is used for one thing only: a device that is down.</p>
+
+<figure>
+  <img src="preview.png" width="1440" height="860" alt="Fanar's window in dark mode: the counters at the top, a map of a head office and many branches, and on the right a list of what needs attention and what changed.">
+  <figcaption>The window in dark mode: the counters at the top, the map, and on the right what needs attention and what changed. Made-up test data.</figcaption>
+</figure>
+
+<h2 id="window">The window</h2>
+<div class="dia">
+  <svg viewBox="0 0 720 330" role="img" aria-label="A plan of Fanar's window: the top bar with counters, search and Add device; the sections Map, Devices, Alerts and Settings on the left; the map in the middle; the device panel on the right.">
+    <rect class="d-paper" x="10" y="10" width="700" height="310" rx="12"/>
+    <path class="d-wire" d="M10 54h700M86 54v266M520 54v266"/>
+    <rect class="d-fill-ink" x="24" y="22" width="20" height="20" rx="5"/>
+    <text class="d-t h" x="52" y="38">Fanar</text>
+    <rect class="d-soft-down" x="236" y="21" width="74" height="22" rx="6"/><text class="d-t down d-mid" x="273" y="36">2 down</text>
+    <rect class="d-paper" x="318" y="21" width="62" height="22" rx="6"/><text class="d-t s d-mid" x="349" y="36">41 up</text>
+    <rect class="d-paper" x="392" y="21" width="160" height="22" rx="7"/><text class="d-t s" x="404" y="36">Find a device   /</text>
+    <rect class="d-fill-ink" x="564" y="21" width="92" height="22" rx="6"/><text class="d-t s d-mid on-ink" x="610" y="36">Add device</text>
+    <circle class="d-paper" cx="676" cy="32" r="11"/><text class="d-t s d-mid" x="676" y="36">?</text>
+    <text class="d-t s d-mid" x="48" y="86">Map</text><text class="d-t s d-mid" x="48" y="122">Devices</text><text class="d-t s d-mid" x="48" y="158">Alerts</text><text class="d-t s d-mid" x="48" y="194">Settings</text>
+    <rect class="d-land" x="112" y="84" width="180" height="120" rx="4"/><text class="d-t land" x="122" y="102">Head office</text>
+    <circle class="d-disc down" cx="200" cy="150" r="17"/><text class="d-t down d-mid d-halo" x="200" y="186">Firewall</text>
+    <path class="d-wire down" d="M217 150h90"/>
+    <circle class="d-disc unreach" cx="330" cy="150" r="17"/><text class="d-t s d-mid d-halo" x="330" y="186">Switch</text>
+    <path class="d-wire unreach" d="M330 167v58"/>
+    <circle class="d-disc unreach" cx="330" cy="246" r="17"/><text class="d-t s d-mid d-halo" x="330" y="282">Branch 7</text>
+    <circle class="d-disc up" cx="440" cy="246" r="17"/><text class="d-t s d-mid d-halo" x="440" y="282">Server</text>
+    <path class="d-wire" d="M347 246h76"/>
+    <text class="d-t b" x="536" y="82">Firewall</text>
+    <text class="d-t down" x="536" y="102">Down for 4 min</text>
+    <text class="d-t s" x="536" y="126">How it is checked</text>
+    <text class="d-t s" x="536" y="146">Ping · missed 3 in a row</text>
+    <text class="d-t s" x="536" y="164">TCP 443 · no answer</text>
+    <text class="d-t s" x="536" y="190">Recent checks</text>
+    <path class="d-fill-up" d="M536 200h6v18h-6zM546 200h6v18h-6zM556 200h6v18h-6zM566 200h6v18h-6zM576 200h6v18h-6z"/>
+    <path class="d-fill-down" d="M586 200h6v18h-6zM596 200h6v18h-6zM606 200h6v18h-6z"/>
+    <rect class="d-fill-ink" x="536" y="236" width="110" height="24" rx="6"/><text class="d-t s d-mid on-ink" x="591" y="252">Acknowledge</text>
+  </svg>
+</div>
+
+<dl class="terms">
+  <dt>Top bar</dt><dd>How many devices are down and up (click a number to list them), search, <span class="ui">Add device</span>, help, wall screen, and light or dark mode.</dd>
+  <dt>Search</dt><dd>Type part of a name, IP address, type or note. Matching devices drop down under the box; press Enter or click one to find it on the map. On the Devices and Alerts pages, search filters the list instead.</dd>
+  <dt>Sections</dt><dd><span class="ui">Map</span>, <span class="ui">Devices</span> (every device with latency and uptime), <span class="ui">Alerts</span> (what needs attention now, then everything that changed) and <span class="ui">Settings</span>. In a narrow window they move to the bottom.</dd>
+  <dt>Device panel</dt><dd>Click a device. It says why the device has its color, then <span class="ui">How it is checked</span>: each check, how long it took or why it failed, how often it runs, and when it last ran and runs next. <span class="ui">Recent checks</span> shows the last 30 results as bars, with missed checks in red. The latency and uptime chart and the history are below.</dd>
+  <dt>Settings</dt><dd>How often to check, how many missed checks make a device down, how long to wait and what counts as slow. Each value says what it does. <span class="ui">Appearance</span> has <span class="ui">Auto</span> (follows Windows), <span class="ui">Light</span> and <span class="ui">Dark</span>.</dd>
+</dl>
+
+<h2 id="states">What the colors and shapes mean</h2>
+<p>Each state has its own shape as well as its own color, so you can tell them apart without color too.</p>
+<div class="tbl"><table>
+  <thead><tr><th>State</th><th>Meaning</th></tr></thead>
+  <tbody>
+    <tr><td class="st"><span><i class="dot s-up"></i>Up</span></td><td>It answers.</td></tr>
+    <tr><td class="st"><span><i class="dot s-warn"></i>Warning</span></td><td>It answers, but it is slow or one of its port or web checks fails.</td></tr>
+    <tr><td class="st"><span><i class="dot s-down"></i>Down</span></td><td>3 checks in a row missed, and the path to it works.</td></tr>
+    <tr><td class="st"><span><i class="dot s-flap"></i>Flapping</span></td><td>It went down 3 times in 30 minutes. Shown with a dashed amber ring. See <a href="checks.html#flapping">Flapping</a>.</td></tr>
+    <tr><td class="st"><span><i class="dot s-unreach"></i>Unreachable</span></td><td>No answer, because everything upstream of it is down. No alert of its own.</td></tr>
+    <tr><td class="st"><span><i class="dot s-unseen"></i>Not visible</span></td><td>No device answers at all, so this PC is probably off the network. Outages are not recorded.</td></tr>
+    <tr><td class="st"><span><i class="dot s-maint"></i>Maintenance</span></td><td>Still checked and logged, but no alerts. Shown with a blue dotted ring. See <a href="checks.html#maintenance">Maintenance</a>.</td></tr>
+    <tr><td class="st"><span><i class="dot s-paused"></i>Paused</span></td><td>You paused it, so it is not checked at all.</td></tr>
+  </tbody>
+</table></div>
+<p>The arrow on a cable points from the upstream device to the one behind it. Drawing a cable from A to B makes A upstream. A device with two upstream cables is unreachable only when both are down.</p>
+<p>The counters at the top are grey at zero. <span class="ui">Down</span> turns red only when a device is down, with a soft red background and dark red text; <span class="ui">Warning</span> turns amber the same way. Text in red, amber and green reads at 4.5:1 or better in both themes.</p>
+
+<h2 id="keys">Keys</h2>
+<div class="tbl"><table>
+  <thead><tr><th>Key</th><th>What it does</th></tr></thead>
+  <tbody>
+    <tr><td><kbd>N</kbd></td><td>Add a device</td></tr>
+    <tr><td><kbd>/</kbd></td><td>Search</td></tr>
+    <tr><td><kbd>?</kbd></td><td>How Fanar works</td></tr>
+    <tr><td><kbd>E</kbd></td><td>Edit the map</td></tr>
+    <tr><td><kbd>W</kbd></td><td>Wall screen</td></tr>
+    <tr><td><kbd>F</kbd></td><td>Fit the map</td></tr>
+    <tr><td><kbd>Ctrl</kbd> <kbd>Z</kbd> · <kbd>Ctrl</kbd> <kbd>Y</kbd></td><td>Undo and redo, while editing</td></tr>
+    <tr><td><kbd>Ctrl</kbd> <kbd>C</kbd> · <kbd>Ctrl</kbd> <kbd>V</kbd> · <kbd>Ctrl</kbd> <kbd>D</kbd></td><td>Copy, paste and duplicate devices</td></tr>
+    <tr><td><kbd>Ctrl</kbd> <kbd>A</kbd></td><td>Select every device on the map</td></tr>
+    <tr><td><kbd>Shift</kbd> <kbd>F10</kbd> or the menu key</td><td>The right-click menu for what is selected</td></tr>
+    <tr><td>Arrow keys</td><td>Nudge the selection while editing; more with <kbd>Shift</kbd></td></tr>
+  </tbody>
+</table></div>
+
+<h2 id="sample">Try it with the sample map</h2>
+<p>The sample is a small head office with two branches, a firewall, an unmanaged switch with no address and a few TCP and web checks. It uses only the address ranges kept for documentation (192.0.2.0/24, 198.51.100.0/24 and 203.0.113.0/24), so nothing in it answers until you change the addresses to yours.</p>
+<p>Three ways to open it:</p>
+<ul>
+  <li>Choose <span class="ui">Open a sample</span> on the empty map.</li>
+  <li>Open <span class="ui">Settings</span>, choose <span class="ui">Load a map file</span> under <span class="ui">Your map</span> and pick <code>examples\fanar.sample.json</code>.</li>
+  <li>Copy it to <span class="path">data\fanar.json</span> before Fanar starts.</li>
+</ul>
+
+<h2 id="phone">On a phone</h2>
+<p>In server mode, open Fanar's address in the phone's browser on the office Wi-Fi or VPN. On a narrow screen:</p>
+<ul>
+  <li>It opens on <span class="ui">Alerts</span>: what needs attention, with <span class="ui">Acknowledge</span> and <span class="ui">Add a note</span> on each down device. The sections are in a bar at the bottom.</li>
+  <li>On the map, a list at the top left picks any map, with the maps inside maps indented. Pinch with two fingers to zoom, and drag to move.</li>
+  <li>A device's details slide up from the bottom; dialogs open as sheets from the bottom.</li>
+  <li>The <span class="ui">Devices</span> table keeps status, name, address, latency and 24-hour uptime; the rest is in the device's panel.</li>
+  <li>In the browser's menu, <span class="ui">Add to Home screen</span> gives Fanar its own icon. With Fanar's own certificate, some phones only allow this after you trust the certificate; it still works in the browser.</li>
+</ul>

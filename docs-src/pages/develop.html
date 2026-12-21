@@ -1,0 +1,93 @@
+<p class="lede">Fanar is a single Go program with the window built in. It is small on purpose: one person can install it in a minute and understand it in an afternoon. People build it with AI help, so the repository is laid out for that.</p>
+
+<h2 id="build">Build fanar.exe</h2>
+<p>Install <a href="https://go.dev/dl/">Go</a> 1.26 or newer. On Windows, run <code>build.bat</code>: it runs the tests and creates <code>fanar.exe</code> in the repository folder. The libraries Fanar uses, <a href="https://github.com/gosnmp/gosnmp">gosnmp</a> and Go's own <code>golang.org/x/crypto</code> and <code>golang.org/x/sys</code> (all BSD licenses), are downloaded by Go the first time.</p>
+<p>From Linux or macOS:</p>
+<pre data-lang="bash"><code>go test ./...
+CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "-s -w -H windowsgui" -o fanar.exe .</code></pre>
+<p>A build of your own shows as <code>@VERSION@ dev (commit abc1234)</code> in the window.</p>
+
+<h2 id="checks">Before a pull request</h2>
+<pre data-lang="bash"><code>gofmt -l .                     # must print nothing
+go vet ./...
+go test ./...
+go run ./tools/notescheck      # each folder's NOTES.md is stamped
+node --test ui/pick.test.mjs   # the window's logic for selecting, copying and moving
+GOOS=windows go vet ./...      # the Windows-only files
+go run ./tools/docsgen -check  # these docs match docs-src/</code></pre>
+<p>The monitor tests run a simulated network with its own clock, so days of monitoring take a second. They also run the real TCP and web checks, and the real SNMP client, against servers on your own machine. Ping is not tested, because it needs root on Linux and macOS.</p>
+<p>To run it while you work:</p>
+<pre data-lang="bash"><code>go run . -data ./data-test             # PC mode: http://127.0.0.1:8470/
+go run . -server -data ./data-server   # server mode in the foreground: https://localhost:8443/</code></pre>
+
+<h2 id="map">Code map</h2>
+<p>Each feature has its own folder under <code>internal/</code>, with its own tests and a short <code>NOTES.md</code>. A feature folder never imports <code>server</code> or <code>app</code>.</p>
+<div class="tbl"><table>
+  <thead><tr><th>Folder</th><th>Job</th></tr></thead>
+  <tbody>
+    <tr><td><code>internal/app</code></td><td>Start-up, flags, data folder, port, wiring</td></tr>
+    <tr><td><code>internal/core</code></td><td>Maps, devices, cables and validation; the data folder; the version</td></tr>
+    <tr><td><code>internal/checks</code></td><td>Ping, TCP and web checks</td></tr>
+    <tr><td><code>internal/monitor</code></td><td>Scheduling, and the rules for down, unreachable, off-network, flapping and maintenance; history</td></tr>
+    <tr><td><code>internal/alerts</code></td><td>Telegram, Discord and email, and their keys</td></tr>
+    <tr><td><code>internal/forward</code></td><td>Events and the audit log to Wazuh or any syslog server</td></tr>
+    <tr><td><code>internal/report</code></td><td>The uptime report, its PDF and the weekly schedule</td></tr>
+    <tr><td><code>internal/incident</code></td><td>Notes on outages</td></tr>
+    <tr><td><code>internal/snapshot</code></td><td>Backup and restore of Fanar itself</td></tr>
+    <tr><td><code>internal/backup</code></td><td>Configuration backups over SSH</td></tr>
+    <tr><td><code>internal/snmp</code></td><td>SNMP profiles and secrets, polling, traffic, history</td></tr>
+    <tr><td><code>internal/discovery</code></td><td>Scan a subnet or a pattern, and Draw the map for me</td></tr>
+    <tr><td><code>internal/isp</code></td><td>ISP links: loss, latency, jitter and their history</td></tr>
+    <tr><td><code>internal/expiry</code></td><td>Renewals: certificates, FortiGate licenses, typed dates</td></tr>
+    <tr><td><code>internal/server</code></td><td>The window's API and its guard in both modes, sign-in routes</td></tr>
+    <tr><td><code>internal/auth</code></td><td>Accounts, roles, Argon2id, lockout, sessions, two-step login</td></tr>
+    <tr><td><code>internal/ldap</code></td><td>Active Directory sign-in: a small read-only LDAP client</td></tr>
+    <tr><td><code>internal/audit</code></td><td>The audit log and syslog</td></tr>
+    <tr><td><code>internal/https</code></td><td><code>server.json</code>, TLS and the certificate</td></tr>
+    <tr><td><code>internal/service</code></td><td>The Windows service</td></tr>
+    <tr><td><code>internal/secrets</code></td><td>Sealing keys with Windows DPAPI</td></tr>
+    <tr><td><code>internal/tray</code></td><td>Tray icon, menu and notifications</td></tr>
+    <tr><td><code>ui/</code></td><td>The window: HTML, CSS and JavaScript modules, embedded in the exe</td></tr>
+    <tr><td><code>tools/notescheck</code></td><td>Checks that each folder's notes were stamped after its last code change</td></tr>
+    <tr><td><code>tools/docsgen</code></td><td>Builds this site from <code>docs-src/</code> into <code>docs/</code></td></tr>
+  </tbody>
+</table></div>
+
+<h2 id="rules">Rules for changes</h2>
+<div class="call sec"><i data-icon="shield"></i><div><ul>
+  <li>No secrets in the repository, ever, not even in tests. Use made-up values that contain <code>TEST-not-a-real-</code>.</li>
+  <li>Only documentation addresses in examples, tests and docs: 192.0.2.0/24, 198.51.100.0/24, 203.0.113.0/24. No real company names or hosts.</li>
+  <li>Fanar only reads from devices. No SNMP SET.</li>
+  <li>Validate every value from the window in Go; the window can be bypassed.</li>
+  <li>No new outside libraries without agreeing first.</li>
+</ul></div></div>
+<p>When you change code in a folder, read its <code>NOTES.md</code>, fix what is no longer true, and set its <code>Stamp:</code> line to the version you are working on. CI fails a pull request whose folder changed after its stamp. <a href="https://github.com/AhmedElbedfy/fanar/blob/main/AGENTS.md">AGENTS.md</a> has the full rules and the threat model, and <a href="https://github.com/AhmedElbedfy/fanar/blob/main/CONTRIBUTING.md">CONTRIBUTING.md</a> the steps for a pull request.</p>
+
+<h2 id="releases">Releases</h2>
+<ol class="steps">
+  <li><b>Set the version</b>In <code>internal/core/version.go</code>, <code>res/fanar.rc</code> and <code>res/fanar.manifest</code>, then rebuild <code>rsrc_windows_amd64.syso</code>, and update the README and CHANGELOG.</li>
+  <li><b>Tag it</b>Commit, then push a matching tag:
+<pre data-lang="bash"><code>git checkout main
+git pull
+git tag v@VERSION@
+git push origin v@VERSION@</code></pre></li>
+  <li><b>GitHub builds it</b>The release workflow runs every test, checks that the tag matches <code>Version</code>, builds <code>fanar.exe</code> with the tag inside it, writes <code>fanar.exe.sha256</code>, and attaches both to the release. It takes about 2 minutes; follow it in the <span class="ui">Actions</span> tab.</li>
+</ol>
+<p>To rebuild <code>rsrc_windows_amd64.syso</code> with LLVM on any system:</p>
+<pre data-lang="bash"><code>cd res
+llvm-rc -no-preprocess -fo fanar.res fanar.rc
+llvm-cvtres -machine:x64 -out:../rsrc_windows_amd64.syso fanar.res</code></pre>
+
+<h2 id="docs">These docs</h2>
+<p>The pages are written by hand as HTML fragments in <code>docs-src/pages</code>. <code>tools/docsgen</code> wraps them in <code>docs-src/layout.html</code>, builds the side bar, the search index and this changelog from <code>CHANGELOG.md</code>, puts the version from <code>internal/core</code> in, copies the window's fonts, and checks every link between pages. It writes the site to <code>docs/</code>, which GitHub Pages serves as it is.</p>
+<pre data-lang="bash"><code>go run ./tools/docsgen          # write docs/ after you edit docs-src/
+go run ./tools/docsgen -check   # what CI runs: fails if docs/ is out of date</code></pre>
+<ul>
+  <li>A new page: add it to <code>docs-src/nav.json</code> and write <code>docs-src/pages/&lt;slug&gt;.html</code>. Every <code>h2</code> and <code>h3</code> needs an <code>id</code>.</li>
+  <li>Icons: <code>&lt;i data-icon="name"&gt;&lt;/i&gt;</code> with a name from <code>docs-src/icons.json</code>.</li>
+  <li>Colors and fonts are the window's own, from <code>ui/style.css</code>. Keep the two in step.</li>
+  <li>The site has no outside requests and a strict Content Security Policy: no inline scripts or <code>style</code> attributes.</li>
+</ul>
+<h3 id="pages">Publish on GitHub Pages</h3>
+<p>In the repository's <span class="ui">Settings &gt; Pages</span>, choose <span class="ui">Deploy from a branch</span>, the branch <code>main</code> and the folder <code>/docs</code>. GitHub then serves the site after each push to <code>main</code>.</p>
+<div class="call warn"><i data-icon="warn"></i><div><p>A GitHub Pages site is public on the internet, even when the repository is private, unless your organization has GitHub Enterprise Cloud with private Pages. Pages from a private repository also needs a paid GitHub plan.</p></div></div>

@@ -4,6 +4,8 @@ A light network monitor for Windows. Draw your network, see at a glance what is 
 
 Version 1.13.0. What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
 
+**Documentation:** a full site with search, diagrams and light and dark themes is in [`docs/`](docs/), built from [`docs-src/`](docs-src/) with `go run ./tools/docsgen`. Once GitHub Pages is turned on for this repository, it is at https://ahmedelbedfy.github.io/fanar/.
+
 ![The map with the main firewall down, using made-up test data](docs/preview.png)
 
 ## What it does
@@ -352,7 +354,7 @@ Fanar can send the same alerts as the Windows notification to Telegram, Discord,
 
 - The bot token and the webhook address are keys: whoever has one can post as your bot or into your channel. Treat them like passwords.
 - They are saved in `data\alerts.json`, never in `fanar.json`, its daily backups or a map you download, so a map file is safe to share.
-- The file takes the permissions of the `data` folder. In the usual place, inside your Windows user folder, only your account, the PC's administrators and Windows itself can open it. If you run Fanar from a shared folder, anyone who can read that folder can read the file. Fanar does not encrypt it.
+- The file takes the permissions of the `data` folder. In the usual place, inside your Windows user folder, only your account, the PC's administrators and Windows itself can open it. If you run Fanar from a shared folder, anyone who can read that folder can read the file. On Windows, Fanar also seals each key with Windows DPAPI, so it only opens for the same Windows account on the same PC.
 - The window never gets a key back, only that one is saved and its last four characters. A key box left empty keeps the saved key.
 - Errors are shown without the key, even when the service quotes the address back.
 - Messages hold only the alert text and the time, sent over HTTPS. `@everyone` and `@here` in a device name never ping anyone in Discord.
@@ -438,7 +440,7 @@ Passwords, keys and codes are never in the lines. When 500 lines wait because th
 
 - A community string or an SNMPv3 password lets whoever has it read the same data from your devices. Treat them like passwords, and use read-only ones.
 - They are saved in `data\snmp.json`, never in `fanar.json`, its daily backups or a map you download. A device in the map only holds the profile's id.
-- The file has the same permissions as `alerts.json` (see above). Fanar does not encrypt it.
+- The file has the same permissions as `alerts.json` (see above), and each secret is sealed with Windows DPAPI the same way.
 - The window never gets a secret back, only that one is saved, and the last four characters of a long community. A secret box left empty keeps the saved one.
 - Errors are shown without the secret.
 - On the network, SNMP v2c sends the community unencrypted with every question, so anyone who can watch the traffic between this PC and the device can read it. SNMPv3 with a password and encryption does not. Allow only this PC to ask, on the device.
@@ -665,6 +667,9 @@ Each feature has its own folder with its own tests and a short `NOTES.md`. [AGEN
 | `internal/tray` | Tray icon, menu and notifications on Windows |
 | `ui/` | The window: `app.js` (top bar, sections, settings), `map.js`, `panel.js` (device panel), `add.js` (add-device guide and How Fanar works), `snmp.js` (SNMP profiles, graphs, traffic on cables, Draw the map for me), `ports.js` (the ports like the front of a switch), `isp.js` (ISP links), `expiry.js` (renewals), `alerts.js` (quiet hours, escalation, email, Wazuh, Acknowledge, the uptime report), `assets.js` (asset details and CSV import), `backup.js` (configuration backups), `incidents.js` (notes on outages), `menu.js` (right-click menus), `acts.js` (what the menus and the panel for several devices do), `pick.js` (selecting, copying and moving devices, with `pick.test.mjs`), `keep.js` (the status page and backup settings), `status.html` and `status.js` (the helpdesk status page), `util.js` |
 | `tools/notescheck` | Checks that each folder's `NOTES.md` was stamped after its last code change |
+| `tools/docsgen` | Builds the documentation site in `docs/` from `docs-src/` |
+| `docs-src/` | The documentation pages, written by hand, with the layout, styles and search |
+| `docs/` | The built documentation site that GitHub Pages serves, the preview picture and the Wazuh decoder and rules |
 | `res/` | Icons and Windows version info. `rsrc_windows_amd64.syso` is built from `fanar.rc` |
 | `examples/` | The sample map |
 | `install.ps1` | The one-line installer |

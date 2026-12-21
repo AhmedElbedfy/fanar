@@ -1,0 +1,118 @@
+<p class="lede">For a device with an SNMP profile, Fanar also asks the device itself for its uptime, CPU, memory and every port's traffic, every 60 seconds by default (30 to 600 in Settings). SNMP v2c and SNMPv3 both work.</p>
+
+<div class="call sec"><i data-icon="shield"></i><div><p><span class="t">Read only</span>Fanar sends only GET, GETNEXT and GETBULK. It never sends SET, so it can't change anything on a device. Use a read-only community or a read-only SNMPv3 user anyway.</p></div></div>
+
+<h2 id="setup">Set it up</h2>
+<ol class="steps">
+  <li><b>Allow this PC to ask, on the device</b>The examples use <code>192.0.2.50</code> for the address of the PC or server that runs Fanar. Put in your own, and your own interface name.
+    <div class="tabs">
+      <section data-tab="FortiGate v2c">
+<pre data-lang="fortios"><code>config system snmp sysinfo
+    set status enable
+end
+config system snmp community
+    edit 1
+        set name "fanar-ro"
+        config hosts
+            edit 1
+                set ip 192.0.2.50 255.255.255.255
+            next
+        end
+    next
+end
+config system interface
+    edit "internal1"
+        append allowaccess snmp
+    next
+end</code></pre>
+      </section>
+      <section data-tab="FortiGate v3">
+<pre data-lang="fortios"><code>config system snmp sysinfo
+    set status enable
+end
+config system snmp user
+    edit "fanar"
+        set queries enable
+        set security-level auth-priv
+        set auth-proto sha256
+        set auth-pwd &lt;auth-password&gt;
+        set priv-proto aes
+        set priv-pwd &lt;priv-password&gt;
+    next
+end
+config system interface
+    edit "internal1"
+        append allowaccess snmp
+    next
+end</code></pre>
+      </section>
+      <section data-tab="Cisco IOS v2c">
+<pre data-lang="cisco ios"><code>ip access-list standard FANAR
+ permit 192.0.2.50
+snmp-server community fanar-ro RO FANAR</code></pre>
+      </section>
+      <section data-tab="Cisco IOS v3">
+<pre data-lang="cisco ios"><code>ip access-list standard FANAR
+ permit 192.0.2.50
+snmp-server group FANAR v3 priv access FANAR
+snmp-server user fanar FANAR v3 auth sha &lt;auth-password&gt; priv aes 128 &lt;priv-password&gt;</code></pre>
+      </section>
+    </div>
+  </li>
+  <li><b>Add a profile in Fanar</b>Open <span class="ui">Settings</span>, and under <span class="ui">SNMP graphs</span> press <span class="ui">Add a profile</span>. Give it a name, pick v2c or v3, and type the community, or the user and passwords. Leave the port at 161.</li>
+  <li><b>Test it</b>Press <span class="ui">Test</span> on the profile and type a device's IP address. Fanar asks once and says what the device answered, or why it did not.</li>
+  <li><b>Give devices the profile</b>Pick the profile for a device in <span class="ui">Edit</span>, or for many devices at once: select them in <span class="ui">Edit map</span> and use <span class="ui">Ask them over SNMP with</span>.</li>
+</ol>
+<div class="call warn"><i data-icon="warn"></i><div><p><span class="t">Prefer SNMPv3 with authPriv</span>SNMP v2c sends the community unencrypted with every question, so anyone who can watch the traffic between Fanar and the device can read it. SNMPv3 with a password and encryption does not. Either way, allow only Fanar's address to ask, on the device.</p></div></div>
+
+<h2 id="reads">What Fanar reads</h2>
+<div class="tbl"><table>
+  <thead><tr><th>What</th><th>Where it comes from</th></tr></thead>
+  <tbody>
+    <tr><td>Name, model, uptime</td><td>The system group every device has</td></tr>
+    <tr><td>Ports: name, description, speed, up or down, traffic</td><td>The interface tables (IF-MIB), with 64-bit counters where the device has them</td></tr>
+    <tr><td>Ports: errors, drops, last change</td><td><code>ifInErrors</code>, <code>ifOutErrors</code>, <code>ifInDiscards</code>, <code>ifOutDiscards</code>, <code>ifLastChange</code></td></tr>
+    <tr><td>FortiGate licenses and their expiry</td><td>FORTINET-FORTIGATE-MIB <code>fgLicContractTable</code></td></tr>
+    <tr><td>CPU and memory</td><td>FortiGate (FORTINET-FORTIGATE-MIB), Cisco (CISCO-PROCESS-MIB, CISCO-MEMORY-POOL-MIB), or the standard HOST-RESOURCES-MIB for CPU</td></tr>
+    <tr><td>Serial, model, firmware</td><td>ENTITY-MIB's chassis entry, and FortiGate's own system values, for <a href="maps.html#assets">asset details</a></td></tr>
+    <tr><td>Neighbours</td><td>LLDP, and CDP on Cisco, for <a href="maps.html#draw">Draw the map for me</a></td></tr>
+  </tbody>
+</table></div>
+<p>Traffic is the change in a port's byte counters between two polls, so it shows after the second poll. When a counter goes back, for example after a restart, Fanar shows no number rather than a wrong one.</p>
+
+<h2 id="where">Where it shows</h2>
+<div class="dia narrow">
+  <svg viewBox="0 0 720 170" role="img" aria-label="A switch's ports drawn like its front panel: green ports are up, outlined ports are down, striped ports are turned off, and amber ports are up with errors or have gone down and up 3 times or more today.">
+    <defs><pattern id="stripe" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0v5" class="d-wire"/></pattern></defs>
+    <rect class="d-paper" x="20" y="20" width="680" height="84" rx="10"/>
+    <text class="d-t s" x="36" y="42">Front of the switch</text>
+    <rect class="d-fill-up" x="36" y="54" width="34" height="30" rx="4"/><rect class="d-fill-up" x="78" y="54" width="34" height="30" rx="4"/><rect class="d-fill-up" x="120" y="54" width="34" height="30" rx="4"/>
+    <rect class="d-fill-warn" x="162" y="54" width="34" height="30" rx="4"/>
+    <rect class="d-fill-up" x="204" y="54" width="34" height="30" rx="4"/><rect class="d-fill-up" x="246" y="54" width="34" height="30" rx="4"/>
+    <rect class="d-paper" x="288" y="54" width="34" height="30" rx="4"/><rect class="d-paper" x="330" y="54" width="34" height="30" rx="4"/>
+    <rect class="d-paper" x="372" y="54" width="34" height="30" rx="4"/><rect x="372" y="54" width="34" height="30" rx="4" fill="url(#stripe)"/>
+    <rect class="d-fill-up" x="414" y="54" width="34" height="30" rx="4"/><rect class="d-fill-up" x="456" y="54" width="34" height="30" rx="4"/>
+    <rect class="d-paper" x="498" y="54" width="34" height="30" rx="4"/>
+    <rect class="d-fill-up" x="580" y="54" width="48" height="30" rx="4"/><rect class="d-fill-up" x="636" y="54" width="48" height="30" rx="4"/>
+    <rect class="d-fill-up" x="36" y="128" width="14" height="14" rx="3"/><text class="d-t s" x="56" y="140">Up</text>
+    <rect class="d-paper" x="106" y="128" width="14" height="14" rx="3"/><text class="d-t s" x="126" y="140">Down</text>
+    <rect class="d-paper" x="186" y="128" width="14" height="14" rx="3"/><rect x="186" y="128" width="14" height="14" rx="3" fill="url(#stripe)"/><text class="d-t s" x="206" y="140">Turned off</text>
+    <rect class="d-fill-warn" x="290" y="128" width="14" height="14" rx="3"/><text class="d-t s" x="310" y="140">Up with errors, or down and up 3 times or more today</text>
+  </svg>
+</div>
+<ul>
+  <li><strong>The device panel</strong> has an <span class="ui">SNMP</span> part: up for, CPU and memory, a graph of CPU and memory, and the ports drawn like the front of a switch. Hover a port for its traffic, errors and last change; click it for its details and graph. <span class="ui">All ports</span> opens a table of every port that sorts by errors, drops, use or changes. Virtual ports (VLANs, loopbacks, tunnels) are hidden until you ask.</li>
+  <li><strong>Cables on the map</strong> that know their ports (from <a href="maps.html#draw">Draw the map for me</a>, or typed in the cable's <span class="ui">Edit</span>) show their traffic: ↓ towards the lower device, ↑ back. A cable turns amber above 70% of the port's speed.</li>
+  <li><strong>History:</strong> every poll for 2 hours, and 5-minute averages for 24 hours, for up to 64 ports that are up on each device, in <code>snmp-history.bin</code>.</li>
+</ul>
+
+<h2 id="secrets">How the SNMP secrets are kept</h2>
+<div class="call sec"><i data-icon="key"></i><div>
+  <ul>
+    <li>A community string or an SNMPv3 password lets whoever has it read the same data from your devices. Treat them like passwords.</li>
+    <li>They are saved in <code>snmp.json</code> in the data folder, sealed with Windows DPAPI, so the file only opens for the same Windows account on the same PC. Never in <code>fanar.json</code>, its daily backups or a map you download: a device in the map only holds the profile's id.</li>
+    <li>The window never gets a secret back, only that one is saved, and the last four characters of a long community. A secret box left empty keeps the saved one.</li>
+    <li>Errors are shown without the secret.</li>
+    <li><span class="ui">Remove</span> on a profile deletes it, and the devices that used it stop being asked. Also remove the community or user from your devices.</li>
+  </ul>
+</div></div>
