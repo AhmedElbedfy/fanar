@@ -95,6 +95,24 @@
 <details id="smartscreen"><summary>"Windows protected your PC" when I run fanar.exe</summary><div>
   <p><code>fanar.exe</code> isn't code-signed. Check the download's SHA-256 against its <code>.sha256</code> file from the same release, as in <a href="install.html#by-hand">Install by hand</a>. If they match, choose <span class="ui">More info</span>, then <span class="ui">Run anyway</span>. If they don't, delete the file.</p>
 </div></details>
+<details id="antivirus"><summary>The antivirus (Kaspersky, Defender) deletes or blocks fanar.exe</summary><div>
+  <p>Signs: <code>fanar.exe</code> disappears from the download folder or from <span class="path">C:\Program Files\Fanar</span>, the antivirus shows "object deleted" or "blocked", the service fails to start with <em>error 2: The system cannot find the file specified</em>, or it stays at <span class="ui">Starting</span>.</p>
+  <p>Why: <code>fanar.exe</code> is new, isn't code-signed, and does what security tools watch for: it pings and scans addresses, opens SSH and SNMP sessions, copies itself to Program Files, adds a firewall rule and runs as a service. Products that score files by reputation and behaviour can take that for malware. It is a false positive only if the file is the one you downloaded, so check that first.</p>
+  <ol>
+    <li><b>Check the file is genuine.</b> Compare its SHA-256 with the <code>.sha256</code> file from the same release, as in <a href="install.html#by-hand">Install by hand</a>. If they differ, don't allow it: delete it and download it again.</li>
+    <li><b>Restore it</b> from the antivirus' quarantine (in Kaspersky, its Backup or Quarantine list; in Defender, <span class="ui">Protection history</span>). Or download it again.</li>
+    <li><b>Allow only this program.</b> Add an exclusion for the file, not for whole folders or drives:
+      <ul>
+        <li><b>Kaspersky Endpoint Security:</b> <span class="ui">Settings &gt; General settings &gt; Exclusions and detection types</span>. Under <span class="ui">Scan exclusions</span>, add the file <span class="path">C:\Program Files\Fanar\fanar.exe</span> and the one in your download folder. Under <span class="ui">Trusted applications</span>, add <span class="path">C:\Program Files\Fanar\fanar.exe</span> with <span class="ui">Do not monitor application activity</span>. Names move a little between versions.</li>
+        <li><b>A PC managed by Kaspersky Security Center:</b> local settings are locked or overwritten by the policy. Ask the KSC administrator to add the same exclusion and trusted application to the policy of that PC or server, ideally by the file's SHA-256 (it changes with each version) or by its path.</li>
+        <li><b>Microsoft Defender:</b> <code>Add-MpPreference -ExclusionPath 'C:\Program Files\Fanar\fanar.exe'</code> as an administrator, or managed by Intune or Group Policy.</li>
+      </ul>
+    </li>
+    <li><b>Install again</b>: <code>.\fanar-vX.Y.Z.exe service install | Out-Host</code>, or start it again in PC mode. Your data folder was not touched.</li>
+    <li><b>Report the false positive</b>, so the next version isn't caught: upload the file to the vendor with the release link. Kaspersky: <a href="https://opentip.kaspersky.com/">opentip.kaspersky.com</a> (Threat Intelligence Portal), or a request through Kaspersky support for a business licence. Microsoft: <a href="https://www.microsoft.com/wdsi/filesubmission">microsoft.com/wdsi/filesubmission</a>.</li>
+  </ol>
+  <div class="call warn"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 2.5 20h19z"/><path d="M12 10v4M12 17h.01"/></svg><div><p>Every exclusion is a hole in your protection. Exclude <code>fanar.exe</code> only, never <span class="path">C:\ProgramData\Fanar</span> or a whole drive, and check the SHA-256 again before you allow a new version.</p></div></div>
+</div></details>
 <details><summary>The install line fails with "404" or "Not Found"</summary><div>
   <p>The one-line install downloads from GitHub without signing in, so it works only while the repository is public and has a release. While it's private, <a href="install.html#by-hand">install by hand</a> from the Releases page while signed in to GitHub.</p>
 </div></details>
