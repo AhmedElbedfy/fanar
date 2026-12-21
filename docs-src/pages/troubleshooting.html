@@ -81,6 +81,36 @@
 </div></details>
 
 <h2 id="server">Server mode</h2>
+<details id="which-address"><summary>The localhost page doesn't open</summary><div>
+  <p>The address depends on how Fanar runs:</p>
+  <div class="tbl"><table>
+    <tr><th>Fanar runs as</th><th>Open</th></tr>
+    <tr><td>PC mode (tray icon)</td><td><code>http://127.0.0.1:8470/</code></td></tr>
+    <tr><td>The Windows service (server mode)</td><td><code>https://localhost:8443/</code>, or <code>https://SERVER-NAME:8443/</code> from other PCs. Note <strong>https</strong>.</td></tr>
+  </table></div>
+  <p>If the right address still doesn't open, check that Fanar is running: <code>.\fanar.exe service status | Out-Host</code> for the service, or the lighthouse near the clock for PC mode. Then check that something listens on the port: <code>Get-NetTCPConnection -LocalPort 8443 -State Listen</code>. If the service isn't running, see the next question.</p>
+</div></details>
+<details id="service-wont-start"><summary>The service won't start, or stays at "Starting"</summary><div>
+  <ol>
+    <li>Read why. From 1.14.1, Fanar writes the reason to <span class="path">C:\ProgramData\Fanar\fanar.log</span> and to the Application event log under the source <strong>Fanar</strong>. Windows' own messages about the service are in the System log.
+<pre data-lang="powershell"><code>Get-Content C:\ProgramData\Fanar\fanar.log -Tail 30
+Get-WinEvent -FilterHashtable @{LogName='Application'; ProviderName='Fanar'} -MaxEvents 10 | Format-List TimeCreated, Message
+Get-WinEvent -FilterHashtable @{LogName='System'; ProviderName='Service Control Manager'} -MaxEvents 30 | Where-Object Message -match 'Fanar' | Format-List TimeCreated, Message</code></pre></li>
+    <li><b>Port in use</b> ("could not listen on"): another program, or Fanar in PC mode or in a terminal, has the port. Find it with <code>Get-NetTCPConnection -LocalPort 8443 -State Listen | Select-Object OwningProcess</code> and <code>Get-Process -Id &lt;OwningProcess&gt;</code>. Stop it, or change <code>addr</code> in <code>server.json</code> and run <code>service install</code> again.</li>
+    <li><b>Can't write the data folder</b>: the service runs as LocalService, which can only use <span class="path">C:\ProgramData\Fanar</span> as <code>service install</code> set it up. Don't point <code>-data</code> at a folder in your user profile, and don't change the folder's permissions. Running <code>service install</code> again sets them again.</li>
+    <li><b>The certificate in server.json could not be loaded</b>: keep <code>cert</code> and <code>key</code> inside the data folder, in PEM form. See <a href="server.html#certificate">The certificate</a>.</li>
+    <li><b>The saved map could not be read</b>: as in PC mode, replace <code>fanar.json</code> with a copy from the <span class="path">backup</span> folder.</li>
+    <li><b>Error 1053</b> ("did not respond in a timely fashion"), or the service was made by hand with <code>sc.exe create</code> or NSSM: remove it as in <a href="server.html#force-remove">When the service won't stop or won't go away</a>, then install it only with <code>fanar.exe service install</code>. Fanar is its own service program and needs no wrapper.</li>
+    <li>To see the error in front of you, stop the service and run server mode in the terminal, as an administrator, with the same data folder. Press Ctrl C to stop it.
+<pre data-lang="powershell"><code>.\fanar.exe service stop | Out-Host
+&amp; 'C:\Program Files\Fanar\fanar.exe' -server -data C:\ProgramData\Fanar | Out-Host</code></pre>
+    Use this run only to read the error. Don't sign in and change keys or settings in it: keys saved now are sealed for your Windows account, and the service can't open them.</li>
+  </ol>
+  <p>After a failed start, Windows tries again after 10 seconds and after a minute, so Services may show <span class="ui">Starting</span> and <span class="ui">Stopped</span> in turn. Press F5 in Services: it doesn't refresh by itself.</p>
+</div></details>
+<details id="cant-delete"><summary>The service won't stop or delete: "Failed to Read Description. Error Code: 2", or "marked for deletion"</summary><div>
+  <p>Windows has already marked the service for deletion, and is waiting for its process to end and for every program that opened it, such as Services, to close. Follow <a href="server.html#force-remove">When the service won't stop or won't go away</a>: close Services, end <code>fanar.exe</code>, run <code>sc.exe delete Fanar</code>, and restart Windows if it is still listed.</p>
+</div></details>
 <details><summary>Other PCs can't open https://SERVER-NAME:8443/</summary><div>
   <ol>
     <li>On the server, <code>.\fanar.exe service status | Out-Host</code> must say running.</li>

@@ -35,6 +35,18 @@ func runServer(data string) {
 	}
 	run := func(stop <-chan struct{}) error { return serve(data, stop) }
 	if service.IsService() {
+		// As a service nobody sees the error, so it goes in fanar.log too
+		// (the service also writes it to the Application event log).
+		run = func(stop <-chan struct{}) error {
+			err := serve(data, stop)
+			if err != nil {
+				if f, e := os.OpenFile(filepath.Join(data, "fanar.log"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600); e == nil {
+					f.WriteString(time.Now().Format("2006-01-02 15:04:05 ") + "Fanar could not start: " + err.Error() + "\n")
+					f.Close()
+				}
+			}
+			return err
+		}
 		if err := service.Run(run); err != nil {
 			log.Fatal(err)
 		}

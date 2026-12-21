@@ -1,8 +1,10 @@
 # app
 
-Stamp: 1.11.0
+Stamp: 1.14.1
 
 Start-up and shut-down, and the commands. The only folder that knows all the others.
+
+As a Windows service, an error that stops server mode is written to `fanar.log` in the data folder (nobody sees stderr), and `internal/service` puts it in the event log.
 
 `openStore` finishes a restore that waits in the data folder (`snapshot.Apply`) before anything opens it; server mode writes that to the audit log.
 

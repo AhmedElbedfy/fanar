@@ -28,3 +28,4 @@ func Start() error                               { return errOnlyWindows }
 func Stop() error                                { return errOnlyWindows }
 func Status() (string, error)                    { return "", errOnlyWindows }
 func Run(func(stop <-chan struct{}) error) error { return errOnlyWindows }
+func Report(string)                              {}

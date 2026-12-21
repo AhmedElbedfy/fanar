@@ -44,11 +44,11 @@ irm https://raw.githubusercontent.com/AhmedElbedfy/fanar/main/install.ps1 | iex
 
 It downloads the newest release from [Releases](https://github.com/AhmedElbedfy/fanar/releases), checks its SHA-256, puts it in `%LOCALAPPDATA%\Programs\Fanar` as `fanar.exe`, adds Fanar to the Start menu and starts it. Run the same line again to update. Your maps stay as they are, and the Start menu shortcut keeps working because the installed name doesn't change.
 
-To install by hand, download the program and its checksum from the newest release. From 1.14.0 on, their names carry the version, such as `fanar-v1.14.0.exe` and `fanar-v1.14.0.exe.sha256`, so you can tell your copies apart; earlier releases use `fanar.exe`. Put the program in a folder you can write to, for example `C:\Tools\Fanar`. Or [build it](#build) yourself. Check the download before you run it, using the name you downloaded: the two values must be the same.
+To install by hand, download the program and its checksum from the newest release. From 1.14.0 on, their names carry the version, such as `fanar-v1.14.1.exe` and `fanar-v1.14.1.exe.sha256`, so you can tell your copies apart; earlier releases use `fanar.exe`. Put the program in a folder you can write to, for example `C:\Tools\Fanar`. Or [build it](#build) yourself. Check the download before you run it, using the name you downloaded: the two values must be the same.
 
 ```powershell
-(Get-FileHash .\fanar-v1.14.0.exe -Algorithm SHA256).Hash.ToLower()
-Get-Content .\fanar-v1.14.0.exe.sha256
+(Get-FileHash .\fanar-v1.14.1.exe -Algorithm SHA256).Hash.ToLower()
+Get-Content .\fanar-v1.14.1.exe.sha256
 ```
 
 Fanar finds its `data` folder beside the program whatever the file is called. If a shortcut or **Start with Windows** points to it, rename it to `fanar.exe` so the shortcut keeps working after each update.
@@ -615,7 +615,7 @@ In **Settings > Security > Active Directory sign-in**, an admin can let people s
 
 ### Commands
 
-Run these as an administrator in `C:\Program Files\Fanar`, where `service install` put `fanar.exe`. From the folder you downloaded to, use that file's name instead, such as `.\fanar-v1.14.0.exe`.
+Run these as an administrator in `C:\Program Files\Fanar`, where `service install` put `fanar.exe`. From the folder you downloaded to, use that file's name instead, such as `.\fanar-v1.14.1.exe`.
 
 ```powershell
 .\fanar.exe service install | Out-Host     # install or update, and start
@@ -628,7 +628,18 @@ Run these as an administrator in `C:\Program Files\Fanar`, where `service instal
 .\fanar.exe user reset NAME | Out-Host     # new temporary password; add -totp to remove two-step login
 ```
 
-`| Out-Host` makes PowerShell wait for the command and show what it says. To update, run `service install` again with the new program, such as `.\fanar-v1.14.0.exe service install`. It is always installed as `C:\Program Files\Fanar\fanar.exe`, so the service keeps the same path.
+`| Out-Host` makes PowerShell wait for the command and show what it says. To update, run `service install` again with the new program, such as `.\fanar-v1.14.1.exe service install`. It is always installed as `C:\Program Files\Fanar\fanar.exe`, so the service keeps the same path.
+
+If the service won't start, stays at **Starting**, or won't stop or delete (Services shows *Failed to Read Description. Error Code: 2*, or `sc.exe delete` says *marked for deletion*), read why in `C:\ProgramData\Fanar\fanar.log` and in the Application event log under the source **Fanar**, then follow [The service won't start](https://ahmedelbedfy.github.io/fanar/troubleshooting.html#service-wont-start) and [When the service won't stop or won't go away](https://ahmedelbedfy.github.io/fanar/server.html#force-remove) in the docs. In short, as an administrator, with the Services window closed:
+
+```powershell
+Stop-Process -Name fanar -Force
+sc.exe delete Fanar
+sc.exe query Fanar                          # 1060 "does not exist" means it is gone; otherwise restart Windows
+netsh advfirewall firewall delete rule name=Fanar
+```
+
+The service is server mode, so it opens at `https://localhost:8443/`, not at PC mode's `http://127.0.0.1:8470/`.
 
 Linux, Proxmox and Docker come later. On Linux you can try server mode in the foreground with `fanar -server -data ./data`.
 
@@ -708,8 +719,8 @@ Nobody uploads `fanar.exe` by hand. A tag starting with `v` starts the workflow 
 1. checks out the code at the tag and installs the newest Go,
 2. runs every test, and stops if one fails,
 3. checks that the tag matches `Version` in `internal/core/version.go`, and stops if not,
-4. builds the program for Windows with the tag inside it and in its name, such as `fanar-v1.14.0.exe`, so the window shows `v1.14.0`,
-5. writes its SHA-256 to `fanar-v1.14.0.exe.sha256`,
+4. builds the program for Windows with the tag inside it and in its name, such as `fanar-v1.14.1.exe`, so the window shows `v1.14.1`,
+5. writes its SHA-256 to `fanar-v1.14.1.exe.sha256`,
 6. attaches both files to the release, or adds them to a release made by hand on GitHub.
 
 It takes about 2 minutes. Follow it in the **Actions** tab under **release**. `install.ps1` refuses a download whose checksum doesn't match.

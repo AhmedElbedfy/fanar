@@ -13,6 +13,7 @@ import (
 
 	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/svc"
+	"golang.org/x/sys/windows/svc/eventlog"
 	"golang.org/x/sys/windows/svc/mgr"
 )
 
@@ -64,8 +65,11 @@ func Install(o Options) (Installed, error) {
 	}
 	defer m.Disconnect()
 	if s, err := m.OpenService(Name); err == nil { // reinstall: stop it so the exe can be replaced
-		stopAndWait(s)
+		err := stopAndWait(s)
 		s.Close()
+		if err != nil {
+			return Installed{}, err
+		}
 	}
 	if !strings.EqualFold(filepath.Clean(o.Exe), dst) {
 		if err := copyFile(o.Exe, dst); err != nil {
@@ -95,10 +99,16 @@ func Install(o Options) (Installed, error) {
 			ServiceStartName: account,
 		}, args...)
 	}
+	if errors.Is(err, windows.ERROR_SERVICE_MARKED_FOR_DELETE) {
+		return Installed{}, errPending
+	}
 	if err != nil {
 		return Installed{}, fmt.Errorf("adding the service: %w", err)
 	}
 	defer s.Close()
+	// Its own source in the Application log, so Event Viewer shows why it
+	// stopped. Already there after a reinstall, which is fine.
+	eventlog.InstallAsEventCreate(Name, eventlog.Error|eventlog.Warning|eventlog.Info)
 	s.SetRecoveryActions([]mgr.RecoveryAction{{Type: mgr.ServiceRestart, Delay: 10 * time.Second}, {Type: mgr.ServiceRestart, Delay: time.Minute}}, 86400)
 	firewall(o.Port)
 	if err := s.Start(); err != nil {
@@ -107,8 +117,13 @@ func Install(o Options) (Installed, error) {
 	return Installed{Exe: dst, Data: o.Data}, nil
 }
 
-// Uninstall stops and removes the service and its firewall rule. The data
-// folder stays.
+// errPending is the plain answer when Windows has marked the service for
+// deletion but can't finish yet.
+var errPending = errors.New("Windows is still removing the old Fanar service. Close the Services window, Event Viewer and Task Manager, then try again. If it still says this, restart Windows")
+
+// Uninstall stops and removes the service, its firewall rule and its event
+// log source. The data folder stays. A service stuck in "Starting" that
+// won't stop is ended, so Windows can finish removing it.
 func Uninstall() error {
 	if err := admin(); err != nil {
 		return err
@@ -122,17 +137,35 @@ func Uninstall() error {
 	if err != nil {
 		return errors.New("the Fanar service is not installed")
 	}
-	defer s.Close()
-	stopAndWait(s)
+	stopErr := stopAndWait(s)
 	exec.Command("netsh", "advfirewall", "firewall", "delete", "rule", "name="+Name).Run()
-	return s.Delete()
+	eventlog.Remove(Name)
+	err = s.Delete()
+	s.Close()
+	if errors.Is(err, windows.ERROR_SERVICE_MARKED_FOR_DELETE) {
+		return errPending
+	}
+	if err != nil {
+		return err
+	}
+	if stopErr != nil {
+		return fmt.Errorf("the service is marked for removal, but %w. Restart Windows to finish", stopErr)
+	}
+	// Windows removes it once nothing holds it open, such as the Services window.
+	for range 10 {
+		s2, err := m.OpenService(Name)
+		if err != nil {
+			return nil
+		}
+		s2.Close()
+		time.Sleep(500 * time.Millisecond)
+	}
+	return errPending
 }
 
 // Start and Stop the installed service.
 func Start() error { return control(func(s *mgr.Service) error { return s.Start() }) }
-func Stop() error {
-	return control(func(s *mgr.Service) error { stopAndWait(s); return nil })
-}
+func Stop() error  { return control(stopAndWait) }
 
 // Status says whether the service is installed and running.
 func Status() (string, error) {
@@ -150,7 +183,20 @@ func Status() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return map[svc.State]string{svc.Running: "running", svc.Stopped: "stopped", svc.StartPending: "starting", svc.StopPending: "stopping"}[st.State], nil
+	state := map[svc.State]string{svc.Running: "running", svc.Stopped: "stopped", svc.StartPending: "starting", svc.StopPending: "stopping"}[st.State]
+	if st.ProcessId != 0 {
+		state += fmt.Sprintf(" (process %d)", st.ProcessId)
+	}
+	return state, nil
+}
+
+// Report writes a line to the Application event log under the source
+// Fanar, for a service that stops with an error. Best effort.
+func Report(msg string) {
+	if l, err := eventlog.Open(Name); err == nil {
+		l.Error(1, msg)
+		l.Close()
+	}
 }
 
 // Run hands the process to Windows as the service. run gets a channel that
@@ -171,6 +217,7 @@ func (h handler) Execute(_ []string, req <-chan svc.ChangeRequest, st chan<- svc
 		select {
 		case err := <-done:
 			if err != nil {
+				Report("Fanar stopped: " + err.Error())
 				return true, 1
 			}
 			return false, 0
@@ -208,16 +255,45 @@ func control(fn func(*mgr.Service) error) error {
 	return fn(s)
 }
 
-func stopAndWait(s *mgr.Service) {
-	if _, err := s.Control(svc.Stop); err != nil {
-		return
+// stopAndWait asks the service to stop and waits up to 20 seconds. A
+// service that doesn't stop, such as one stuck in "Starting" (which can't
+// take a stop request), has its process ended.
+func stopAndWait(s *mgr.Service) error {
+	st, err := s.Query()
+	if err != nil || st.State == svc.Stopped {
+		return nil
 	}
-	for range 40 {
-		if st, err := s.Query(); err != nil || st.State == svc.Stopped {
-			return
+	if _, err := s.Control(svc.Stop); err == nil {
+		for range 40 {
+			if st, err = s.Query(); err != nil || st.State == svc.Stopped {
+				return nil
+			}
+			time.Sleep(500 * time.Millisecond)
 		}
-		time.Sleep(500 * time.Millisecond)
 	}
+	if st, err = s.Query(); err != nil || st.State == svc.Stopped {
+		return nil
+	}
+	if st.ProcessId == 0 || st.ProcessId == windows.GetCurrentProcessId() {
+		return fmt.Errorf("the Fanar service did not stop (it is %s)", stateName(st.State))
+	}
+	h, err := windows.OpenProcess(windows.PROCESS_TERMINATE|windows.SYNCHRONIZE, false, st.ProcessId)
+	if err != nil {
+		return fmt.Errorf("the Fanar service did not stop, and its process %d could not be ended: %w", st.ProcessId, err)
+	}
+	defer windows.CloseHandle(h)
+	if err := windows.TerminateProcess(h, 1); err != nil {
+		return fmt.Errorf("the Fanar service did not stop, and its process %d could not be ended: %w", st.ProcessId, err)
+	}
+	windows.WaitForSingleObject(h, 10000)
+	return nil
+}
+
+func stateName(s svc.State) string {
+	if n, ok := map[svc.State]string{svc.StartPending: "starting", svc.StopPending: "stopping", svc.Running: "running"}[s]; ok {
+		return n
+	}
+	return "not stopped"
 }
 
 // firewall allows the port from the local subnet only, on domain and private
