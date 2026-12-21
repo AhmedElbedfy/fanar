@@ -199,6 +199,9 @@ export function howItWorks() {
       h('p', {}, 'A map can sit inside another: a region inside the country, a branch inside the region, a rack inside the branch. On the bigger map it shows as one box with the state of every device inside it, at any depth, so one red box in Egypt leads you to the region, the branch and the rack. Click a box to open it, and the names at the top to go back. A map can have a picture under it, such as a country outline or a floor plan. Fanar draws the picture again from its pixels and keeps nothing else from the file.')),
     sec('Quicker ways to work',
       h('ul', {},
+        h('li', {}, h('b', {}, 'Now: '), 'only what is down or warning, the longest first, with Acknowledge, Check now, maintenance and notes on each line. Open it first when something breaks. A phone opens on it.'),
+        h('li', {}, h('b', {}, 'Ctrl K: '), 'search everything. Type part of a device\'s name or IP address, a map, or what you want to do, and press Enter.'),
+        h('li', {}, h('b', {}, 'Hover cards: '), 'rest the mouse on a device for its last 24 hours, uptime, last change and quick actions, without opening the panel.'),
         h('li', {}, h('b', {}, 'Right-click '), 'a device, a cable, an area, a map box, a tab, the map or a row in Devices for what you can do there. On a phone, press and hold. Shift F10 opens it from the keyboard.'),
         h('li', {}, h('b', {}, 'Several at once: '), 'Ctrl or Shift click, Shift-drag a box, Ctrl A. In Devices, Shift-click for every row between, or tick the boxes. The panel then acts on all of them.'),
         h('li', {}, h('b', {}, 'Drag and drop: '), 'while editing, drag devices onto a map box or a tab to move them there (Ctrl keeps them here too). Drag tabs to reorder the maps. Drop a map file, a CSV list or a PNG or JPEG on the window.'),
@@ -247,5 +250,5 @@ export function howItWorks() {
         h('li', {}, h('b', {}, 'The service: '), 'runs as the built-in LocalService account, which has no admin rights. Its data folder can be opened only by that account, the server\'s administrators and Windows itself.'))) : '',
     sec('What Fanar never does',
       h('p', {}, 'It never changes a device\'s settings. It signs in to a device only for a configuration backup an admin turned on for that device, with a read-only login, and types only show commands. It never scans anything you did not ask it to. ' + (S.mode === 'server' ? 'It never answers anyone outside the office networks in server.json.' : 'The window is served on this PC only, so other PCs cannot open it.')))],
-  [h('span', { class: 'dim' }, 'Keys: N add a device, / search, E edit the map, W wall screen'), btn('Got it', () => dlg.close(), 'main')], 640)
+  [h('span', { class: 'dim' }, 'Keys: Ctrl K search everything, N add a device, / find a device, E edit the map, W wall screen'), btn('Got it', () => dlg.close(), 'main')], 640)
 }

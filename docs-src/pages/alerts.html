@@ -93,7 +93,7 @@
 <div class="cards">
   <div class="card chart"><span class="ci"><i data-icon="clock"></i></span><b>Quiet hours</b><span>Hold Telegram, Discord and email between two times, by the clock of the machine that runs Fanar, for example 22:00 to 07:00. When they end, one message lists what happened and what is still down.</span></div>
   <div class="card warn"><span class="ci"><i data-icon="bell"></i></span><b>Big outages still go out</b><span><span class="ui">Send anyway when this many go down at once</span>: with 5, five devices going down together still alert at 3 a.m. 0 holds everything.</span></div>
-  <div class="card up"><span class="ci"><i data-icon="check"></i></span><b>Acknowledge</b><span>On the Alerts page and in the panel, or <span class="ui">Acknowledge all</span>. Shows who took it, goes to the logs, and stops escalation for that outage.</span></div>
+  <div class="card up"><span class="ci"><i data-icon="check"></i></span><b>Acknowledge</b><span>On the <a href="first-run.html#now">Now</a> page, in the panel, on a hover card or in a right-click menu, or <span class="ui">Acknowledge all</span>. Shows who took it, goes to the logs, and stops escalation for that outage.</span></div>
   <div class="card draw"><span class="ci"><i data-icon="arrow"></i></span><b>Escalate after</b><span>One more alert, marked as escalated, when a device is still down after that many minutes and nobody acknowledged it. Email also goes to the escalation list.</span></div>
 </div>
 <ul>
@@ -109,7 +109,7 @@
 <h2 id="notes">Notes on outages</h2>
 <p>Anyone who deals with an outage can write what happened and what was done, and pick a cause: power, ISP link, hardware, configuration change, planned work or other.</p>
 <ul>
-  <li>On the <span class="ui">Alerts</span> page, a down device has <span class="ui">Add a note</span>; once it has notes, the button says <span class="ui">Notes</span> with how many.</li>
+  <li>On the <span class="ui">Now</span> page, a down device has <span class="ui">Add a note</span>; once it has notes, the button says <span class="ui">Notes</span> with how many.</li>
   <li>In a device's panel, <span class="ui">Outages and notes</span> lists its last outages, how long each lasted, the cause and the notes.</li>
   <li><span class="ui">Outage notes</span> on the Alerts page lists every note of the last 30 days, with <span class="ui">Export CSV</span>.</li>
   <li>In server mode, operators and admins write notes and everyone signed in reads them. A note can be deleted by the person who wrote it or by an admin. Both go to the audit log. Notes are kept in <code>incidents.json</code> for 400 days.</li>

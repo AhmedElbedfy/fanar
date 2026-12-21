@@ -3,6 +3,7 @@
 export const S = {
   cfg: null, live: new Map(), events: [], stats: {}, nets: [], blind: 0, version: '', build: '', dir: '',
   snmp: { profiles: [] }, snmpLive: {}, // SNMP profiles (masked) and the latest traffic
+  now: 'M3 12.500h4l2.500-6.500 4.500 13 2.500-6.500H21',
   map: '', view: 'map', edit: false, tool: '', wall: false, filter: '',
   sel: { kind: '', ids: new Set() }, // kind: dev, link, zone
   on: { cfg() {}, sel() {}, live() {} }, // filled in by app.js

@@ -2,9 +2,15 @@
 
 One entry per version. Newest first.
 
-## Unreleased
+## 1.14.0 (2026-12-21)
 
+A Now page for when something breaks, Search everything with Ctrl K, and hover cards on devices.
+
+- **Now:** a new page, second in the side bar, with only what is down, warning or going down and up, the longest first. Each line shows for how long and since when, why it has its colour, the maps it is on, and its buttons: Acknowledge, Check now, maintenance (1 to 8 hours or until you end it), outage notes and Show on map. Tiles count what is down, warning, unreachable, flapping and in maintenance; Acknowledge all and Check all are at the top, and what is in maintenance is listed with End. The side bar's count of problems now sits on Now, and a phone opens on Now. The Alerts page keeps renewals and the log, with one line and an Open Now button at the top.
+- **Search everything (Ctrl K, or Cmd K on a Mac):** type part of a device's name, its IP address, type or notes, a map's name, or what you want to do (add a device, paste a list, scan, edit the map, wall screen, dark mode, check every device, acknowledge all, uptime report, outage notes, sign out) and press Enter. Before you type it lists what is down or warning. Matching ignores case and the Arabic letter forms people type either way (أ إ آ and ا, ة and ه, ى and ي). Actions follow the role: a viewer is not offered changes, and scans are for admins in server mode. The search box's list also offers it.
+- **Hover cards:** rest the mouse on a device on the map, or on its name in Devices, to see its latency now, its 24-hour average and uptime, a graph of the last 24 hours (red where it did not answer), its last change, and Check now, Acknowledge, maintenance for an hour, its web page and Details, without opening the panel. Mouse only, and not while you edit or drag.
 - **The download carries the version in its name**, such as `fanar-v1.14.0.exe` and `fanar-v1.14.0.exe.sha256`, so copies are easy to tell apart. The one-line install and `service install` still install it as `fanar.exe`, so the Start menu shortcut, Start with Windows and the service keep working after updates. `install.ps1` takes both the new name and the old `fanar.exe` of earlier releases.
+- Nothing new talks to the server: the three use the routes the window already had (`/api/history`, `/api/check`, `/api/ack`, and map changes through `/api/config`), so roles and the audit log work as before. Search ranking has tests in `ui/pick.test.mjs`.
 
 ## 1.13.0 (2026-12-20)
 

@@ -17,6 +17,7 @@ Version 1.13.0. What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
 | **Checks** | Ping, TCP ports and web pages, with timing per device; unreachable instead of down behind a dead link; flapping; maintenance windows |
 | **SNMP** | Read-only v2c or v3: uptime, CPU, memory, every port's traffic, graphs, and traffic shown on cables |
 | **ISP links** | Loss, latency and jitter of each WAN link, with history |
+| **When something breaks** | A Now page with only what is down or warning, the longest first, with Acknowledge, Check now and maintenance on each; Ctrl K to jump to any device, IP address, map or action; hover cards with a device's last 24 hours |
 | **Alerts** | Windows notifications, sound, Telegram, Discord and email (SMTP or Microsoft 365); quiet hours, escalation, acknowledge, alerts grouped by area |
 | **Reports and records** | Uptime for 24 hours, 7 and 30 days; a weekly PDF report; notes on outages; CSV export; Wazuh and syslog |
 | **Inventory** | Asset details, renewals (certificates, FortiGate licenses, typed dates) and configuration backups over SSH |
@@ -25,7 +26,7 @@ Version 1.13.0. What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
 
 ## Contents
 
-- **Get started:** [Install](#install), [Start](#start), [The window](#the-window), [What the states mean](#what-the-states-mean), [Try it with the sample map](#try-it-with-the-sample-map), [Options](#options)
+- **Get started:** [Install](#install), [Start](#start), [The window](#the-window), [Now, Ctrl K and hover cards](#now-ctrl-k-and-hover-cards), [What the states mean](#what-the-states-mean), [Try it with the sample map](#try-it-with-the-sample-map), [Options](#options)
 - **Monitoring:** [Checks](#checks), [Flapping](#flapping), [Maintenance](#maintenance), [SNMP graphs](#snmp-graphs), [ISP links](#isp-links), [Renewals: certificates, licenses and dates](#renewals-certificates-licenses-and-dates)
 - **Drawing the map:** [Maps inside maps](#maps-inside-maps), [Draw the map for me](#draw-the-map-for-me), [Scan a subnet or a pattern](#scan-a-subnet-or-a-pattern), [Asset details](#asset-details), [On a phone](#on-a-phone), [Colors and version](#colors-and-version)
 - **Alerts and reports:** [Alerts in Telegram and Discord](#alerts-in-telegram-and-discord), [Email alerts](#email-alerts), [Quiet hours, escalation and areas](#quiet-hours-escalation-and-areas), [Weekly uptime report](#weekly-uptime-report), [Notes on outages](#notes-on-outages), [Status page for the helpdesk](#status-page-for-the-helpdesk), [Wazuh and syslog](#wazuh-and-syslog)
@@ -69,8 +70,8 @@ Closing the window does not stop monitoring. To stop it, right-click the lightho
 ## The window
 
 - **Top bar:** how many devices are down and up (click a number to list them), search, **Add device**, help, wall screen and light or dark mode.
-- **Search:** type part of a name, IP address, type or note. Matching devices drop down under the box. Press Enter or click one to find it on the map. On the Devices and Alerts pages, search filters the list instead.
-- **Sections on the left:** **Map**, **Devices** (every device with latency and uptime), **Alerts** (what needs attention now, then everything that changed) and **Settings**. In a narrow window they move to the bottom.
+- **Search:** type part of a name, IP address, type or note. Matching devices drop down under the box. Press Enter or click one to find it on the map. On the Devices and Alerts pages, search filters the list instead. **Ctrl K** searches everything (see below).
+- **Sections on the left:** **Map**, **Now** (only what is down or warning, the longest first), **Devices** (every device with latency and uptime), **ISP links**, **Alerts** (renewals and everything that changed) and **Settings**. In a narrow window they move to the bottom.
 - **Add device** opens a short guide in 3 steps: pick a template, give the address and checks, then choose what it sits behind and which area it goes in. The templates fill in the checks for you, and everything can be changed:
 
   | Template | Checks |
@@ -85,7 +86,15 @@ Closing the window does not stop monitoring. To stop it, right-click the lightho
 - **SNMP** in the device panel, for a device with an SNMP profile: uptime, CPU, memory, every port with its speed and traffic, and graphs. See [SNMP graphs](#snmp-graphs).
 - **Settings** sets how often to check, how many missed checks make a device down, how long to wait and what counts as slow. Each value says what it does. **Appearance** has **Auto**, which follows Windows, **Light** and **Dark**.
 
-**Keys:** `N` add a device, `/` search, `?` how Fanar works, `E` edit the map, `W` wall screen, `F` fit the map.
+**Keys:** `Ctrl K` search everything, `N` add a device, `/` find a device, `?` how Fanar works, `E` edit the map, `W` wall screen, `F` fit the map.
+
+### Now, Ctrl K and hover cards
+
+- **Now**, second on the left, lists only what is down, warning or going down and up, the one down longest first. Each line says for how long and since when, why it has its colour and the maps it is on, with **Acknowledge**, **Check now**, **Maintenance** (1 to 8 hours or until you end it), **Add a note** and **Show on map**. Tiles at the top count down, warning, unreachable, going down and up, and in maintenance (click one to list them), beside **Acknowledge all** and **Check all now**; what is in maintenance is listed below with **End**. The count of problems in the side bar sits on **Now**, and a phone opens on it.
+- **Ctrl K** (Cmd K on a Mac), from anywhere: type part of a device's name, IP address, type or notes, a map's name, or what you want to do (add, paste, scan, edit, wall, dark, check, acknowledge, report, notes, help, or a section), then **Enter**. Before you type it lists what is down or warning. Case and the Arabic letter forms (أ إ آ and ا, ة and ه, ى and ي) don't matter. It offers only what your role may do.
+- **Hover cards:** rest the mouse on a device on the map, or on its name in **Devices**, for its state, latency now, 24-hour average and uptime, a graph of the last 24 hours (red where it did not answer), its last change, and **Check now**, **Acknowledge**, **Maintenance 1 h**, **Open page** and **Details**. Mouse only, and not while you edit or drag.
+
+These use only what the window already had (`/api/history`, `/api/check`, `/api/ack` and map changes), so in server mode the role is checked on the server and changes go to the audit log as before.
 
 ### Right-click, several at once, drag and drop
 
@@ -323,7 +332,7 @@ Each device can have a serial number, model, firmware, warranty date, asset tag 
 
 Open Fanar's address in the phone's browser (server mode, on the office Wi-Fi or VPN). On a narrow screen:
 
-- It opens on **Alerts**: what needs attention, with **Acknowledge** and **Add a note** on each down device. The sections are in a bar at the bottom.
+- It opens on **Now**: what is down or warning, the longest first, with **Acknowledge**, **Check now**, maintenance and **Add a note** on each. The sections are in a bar at the bottom.
 - On the map, a list at the top left picks any map, with the maps inside maps indented. Pinch with two fingers to zoom, and drag to move.
 - A device's details slide up from the bottom; dialogs open as sheets from the bottom.
 - The **Devices** table keeps status, name, address, latency and 24-hour uptime; the rest is in the device's panel.
@@ -379,7 +388,7 @@ Fanar sends the same alerts by email over SMTP, to a list of addresses, with an 
 Open **Settings**, then **Quiet hours and escalation**. Only admins change these in server mode.
 
 - **Quiet hours** hold Telegram, Discord and email alerts between two times, by the clock of the PC or server that runs Fanar, for example 22:00 to 07:00. When they end, one message lists what happened and what is still down. The window, the sound and the Windows notification still show everything at once. **Send anyway when this many go down at once** lets a big outage through: with 5, five devices going down together still alerts at 3 a.m. 0 holds everything.
-- **Acknowledge.** A down device has an **Acknowledge** button on the Alerts page and in its panel; **Acknowledge all** does every down device at once. It shows everyone who took it ("Acknowledged by Mona"), goes to the log and the audit log, and stops the escalation for that outage. In server mode only operators and admins can press it. It changes nothing on the device.
+- **Acknowledge.** A down device has an **Acknowledge** button on the Now page, in its panel, on its hover card and in its right-click menu; **Acknowledge all** does every down device at once. It shows everyone who took it ("Acknowledged by Mona"), goes to the log and the audit log, and stops the escalation for that outage. In server mode only operators and admins can press it. It changes nothing on the device.
 - **Escalate after (minutes)** sends one more alert, marked as escalated, when a device is still down after that many minutes and nobody acknowledged it. Email also goes to the escalation list. Time in quiet hours and in maintenance does not count, a device that keeps going down and up does not escalate, and each outage escalates once. 0 turns it off; the shortest is 5 minutes.
 - **One alert for a whole area.** Areas are the boxes you draw on the map. When most of an area goes down in the same few seconds, Telegram, Discord and email get one line, such as "Branch 7: 3 devices are down", instead of one line per device. A device in two areas counts in the smaller one. On by default.
 
@@ -393,7 +402,7 @@ Anyone can see the same report on the **Alerts** page with **Uptime report**, fo
 
 Anyone who deals with an outage can write what happened and what was done, and pick a cause: power, ISP link, hardware, configuration change, planned work or other.
 
-- On the **Alerts** page, a down device has **Add a note**; once it has notes, the button says **Notes** with how many.
+- On the **Now** page, a down device has **Add a note**; once it has notes, the button says **Notes** with how many.
 - In a device's panel, **Outages and notes** lists its last outages, how long each lasted, the cause and the notes. Click one to read or add.
 - **Outage notes** on the Alerts page lists every note of the last 30 days, with **Export CSV**.
 - The uptime report and its PDF have a **Notes on outages** section.
@@ -669,7 +678,7 @@ Each feature has its own folder with its own tests and a short `NOTES.md`. [AGEN
 | `internal/service` | The Windows service: install, uninstall, run |
 | `internal/secrets` | Seals keys with Windows DPAPI |
 | `internal/tray` | Tray icon, menu and notifications on Windows |
-| `ui/` | The window: `app.js` (top bar, sections, settings), `map.js`, `panel.js` (device panel), `add.js` (add-device guide and How Fanar works), `snmp.js` (SNMP profiles, graphs, traffic on cables, Draw the map for me), `ports.js` (the ports like the front of a switch), `isp.js` (ISP links), `expiry.js` (renewals), `alerts.js` (quiet hours, escalation, email, Wazuh, Acknowledge, the uptime report), `assets.js` (asset details and CSV import), `backup.js` (configuration backups), `incidents.js` (notes on outages), `menu.js` (right-click menus), `acts.js` (what the menus and the panel for several devices do), `pick.js` (selecting, copying and moving devices, with `pick.test.mjs`), `keep.js` (the status page and backup settings), `status.html` and `status.js` (the helpdesk status page), `util.js` |
+| `ui/` | The window: `app.js` (top bar, sections, settings), `map.js`, `panel.js` (device panel), `add.js` (add-device guide and How Fanar works), `snmp.js` (SNMP profiles, graphs, traffic on cables, Draw the map for me), `ports.js` (the ports like the front of a switch), `isp.js` (ISP links), `expiry.js` (renewals), `alerts.js` (quiet hours, escalation, email, Wazuh, Acknowledge, the uptime report), `assets.js` (asset details and CSV import), `backup.js` (configuration backups), `incidents.js` (notes on outages), `now.js` (the Now page), `jump.js` (search everything, Ctrl K), `peek.js` (hover cards), `menu.js` (right-click menus), `acts.js` (what the menus and the panel for several devices do), `pick.js` (selecting, copying and moving devices, and search ranking, with `pick.test.mjs`), `keep.js` (the status page and backup settings), `status.html` and `status.js` (the helpdesk status page), `util.js` |
 | `tools/notescheck` | Checks that each folder's `NOTES.md` was stamped after its last code change |
 | `tools/docsgen` | Builds the documentation site in `docs/` from `docs-src/` |
 | `docs-src/` | The documentation pages, written by hand, with the layout, styles and search |

@@ -110,3 +110,47 @@ export function reorder(maps, id, before) {
 
 // Lines of "name<TAB>address" for a spreadsheet, the way Paste a list reads them.
 export const asText = list => list.map(d => [d.name, d.addr].filter(Boolean).join('\t')).filter(Boolean).join('\n')
+
+// ---------- Search everything (Ctrl K) ----------
+
+// Text as search compares it: lower case, without Arabic short vowels, and
+// with the letters people type either way (أ إ آ as ا, ة as ه, ى as ي).
+export const plain = s => String(s ?? '').toLowerCase().normalize('NFKD')
+  .replace(/[\u0300-\u036f\u064b-\u065f\u0670\u0640]/g, '')
+  .replace(/[\u0622\u0623\u0625]/g, '\u0627').replace(/\u0629/g, '\u0647').replace(/\u0649/g, '\u064a')
+
+// How well one typed word matches one field: the whole field, the start of
+// it, the start of a word in it, or anywhere in it. 0 when it doesn't.
+function wordScore(w, f) {
+  if (!f) return 0
+  if (f === w) return 100
+  if (f.startsWith(w)) return 80
+  const i = f.indexOf(w)
+  if (i < 0) return 0
+  return /[\s._\-/:()[\],]/.test(f[i - 1]) ? 60 : 40
+}
+
+// How well what was typed matches a thing with these fields, the first being
+// its name. Every word typed has to match some field. 0 means no match.
+export function score(q, fields) {
+  const words = plain(q).split(/\s+/).filter(Boolean), fs = fields.map(plain)
+  if (!words.length) return 0
+  let total = 0
+  for (const w of words) {
+    const best = Math.max(...fs.map((f, i) => wordScore(w, f) * (i ? 0.8 : 1)))
+    if (!best) return 0
+    total += best
+  }
+  return total / words.length + (fs[0] === plain(q).trim() ? 50 : 0)
+}
+
+// The best n things for what was typed, best first. Each item has fields and
+// may have a boost (added to its score); ties keep the order given.
+export function rank(q, items, n = 8) {
+  return items.map((it, i) => ({ it, i, s: score(q, it.fields) }))
+    .filter(x => x.s > 0).map(x => ({ ...x, s: x.s + (x.it.boost || 0) }))
+    .sort((a, b) => b.s - a.s || a.i - b.i).slice(0, n).map(x => x.it)
+}
+
+// What needs attention, longest first: oldest since first, unknown last.
+export const longest = (list, since) => list.slice().sort((a, b) => (since(a) || Infinity) - (since(b) || Infinity))

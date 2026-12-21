@@ -7,7 +7,7 @@
 
 <h2 id="window">The window</h2>
 <div class="dia">
-  <svg viewBox="0 0 720 330" role="img" aria-label="A plan of Fanar's window: the top bar with counters, search and Add device; the sections Map, Devices, Alerts and Settings on the left; the map in the middle; the device panel on the right.">
+  <svg viewBox="0 0 720 330" role="img" aria-label="A plan of Fanar's window: the top bar with counters, search and Add device; the sections Map, Now, Devices, Alerts and Settings on the left; the map in the middle; the device panel on the right.">
     <rect class="d-paper" x="10" y="10" width="700" height="310" rx="12"/>
     <path class="d-wire" d="M10 54h700M86 54v266M520 54v266"/>
     <rect class="d-fill-ink" x="24" y="22" width="20" height="20" rx="5"/>
@@ -17,7 +17,7 @@
     <rect class="d-paper" x="392" y="21" width="160" height="22" rx="7"/><text class="d-t s" x="404" y="36">Find a device   /</text>
     <rect class="d-fill-ink" x="564" y="21" width="92" height="22" rx="6"/><text class="d-t s d-mid on-ink" x="610" y="36">Add device</text>
     <circle class="d-paper" cx="676" cy="32" r="11"/><text class="d-t s d-mid" x="676" y="36">?</text>
-    <text class="d-t s d-mid" x="48" y="86">Map</text><text class="d-t s d-mid" x="48" y="122">Devices</text><text class="d-t s d-mid" x="48" y="158">Alerts</text><text class="d-t s d-mid" x="48" y="194">Settings</text>
+    <text class="d-t s d-mid" x="48" y="86">Map</text><text class="d-t s d-mid" x="48" y="118">Now</text><text class="d-t s d-mid" x="48" y="150">Devices</text><text class="d-t s d-mid" x="48" y="182">Alerts</text><text class="d-t s d-mid" x="48" y="214">Settings</text>
     <rect class="d-land" x="112" y="84" width="180" height="120" rx="4"/><text class="d-t land" x="122" y="102">Head office</text>
     <circle class="d-disc down" cx="200" cy="150" r="17"/><text class="d-t down d-mid d-halo" x="200" y="186">Firewall</text>
     <path class="d-wire down" d="M217 150h90"/>
@@ -40,11 +40,33 @@
 
 <dl class="terms">
   <dt>Top bar</dt><dd>How many devices are down and up (click a number to list them), search, <span class="ui">Add device</span>, help, wall screen, and light or dark mode.</dd>
-  <dt>Search</dt><dd>Type part of a name, IP address, type or note. Matching devices drop down under the box; press Enter or click one to find it on the map. On the Devices and Alerts pages, search filters the list instead.</dd>
-  <dt>Sections</dt><dd><span class="ui">Map</span>, <span class="ui">Devices</span> (every device with latency and uptime), <span class="ui">Alerts</span> (what needs attention now, then everything that changed) and <span class="ui">Settings</span>. In a narrow window they move to the bottom.</dd>
+  <dt>Search</dt><dd>Type part of a name, IP address, type or note. Matching devices drop down under the box; press Enter or click one to find it on the map. On the Devices and Alerts pages, search filters the list instead. For everything else, press <kbd>Ctrl</kbd> <kbd>K</kbd>: see <a href="#find">Search everything</a>.</dd>
+  <dt>Sections</dt><dd><span class="ui">Map</span>, <span class="ui">Now</span> (only what is down or warning, the longest first), <span class="ui">Devices</span> (every device with latency and uptime), <span class="ui">ISP links</span>, <span class="ui">Alerts</span> (renewals and everything that changed) and <span class="ui">Settings</span>. In a narrow window they move to the bottom.</dd>
   <dt>Device panel</dt><dd>Click a device. It says why the device has its color, then <span class="ui">How it is checked</span>: each check, how long it took or why it failed, how often it runs, and when it last ran and runs next. <span class="ui">Recent checks</span> shows the last 30 results as bars, with missed checks in red. The latency and uptime chart and the history are below.</dd>
   <dt>Settings</dt><dd>How often to check, how many missed checks make a device down, how long to wait and what counts as slow. Each value says what it does. <span class="ui">Appearance</span> has <span class="ui">Auto</span> (follows Windows), <span class="ui">Light</span> and <span class="ui">Dark</span>.</dd>
 </dl>
+
+<h2 id="now">When something breaks: Now</h2>
+<p>Open <span class="ui">Now</span>, second in the side bar. It lists only what is down, warning or going down and up, the one down longest first, so the oldest problem is always on top. The side bar shows how many there are on <span class="ui">Now</span>.</p>
+<ul>
+  <li>Each line says for how long and since when, why the device has its color, its address, type and the maps it is on.</li>
+  <li>Its buttons: <span class="ui">Acknowledge</span> (a down device nobody took yet), <span class="ui">Check now</span>, <span class="ui">Maintenance</span> for 1, 2, 4 or 8 hours or until you end it, <span class="ui">Add a note</span>, and <span class="ui">Show on map</span>. Click the name to find it.</li>
+  <li>At the top: tiles for down, warning, unreachable, going down and up, and in maintenance (click one to list those devices), with <span class="ui">Acknowledge all</span> and <span class="ui">Check all now</span>.</li>
+  <li>Below: what is in maintenance now, each with <span class="ui">End</span>.</li>
+</ul>
+<p>In server mode a viewer sees the page and <span class="ui">Check now</span>; operators and admins also acknowledge and start or end maintenance. The page updates by itself, and waits while a maintenance list on it is open.</p>
+
+<h2 id="find">Search everything: Ctrl K</h2>
+<p>Press <kbd>Ctrl</kbd> <kbd>K</kbd> (<kbd>Cmd</kbd> <kbd>K</kbd> on a Mac) anywhere, even while typing in a box. Type part of:</p>
+<ul>
+  <li>a device's name, IP address, type, web page or notes, or the map it is on;</li>
+  <li>a map's name, inside maps too;</li>
+  <li>what you want to do: <em>add</em>, <em>paste</em>, <em>scan</em>, <em>edit</em>, <em>wall</em>, <em>dark</em>, <em>check</em>, <em>acknowledge</em>, <em>report</em>, <em>notes</em>, <em>help</em>, or a section such as <em>devices</em> or <em>settings</em>.</li>
+</ul>
+<p>Use the arrow keys and <kbd>Enter</kbd>, or click. A device opens on its map, selected; a map opens; an action runs. <kbd>Esc</kbd> closes it. Before you type it lists what is down or warning and the sections. Case does not matter, nor which Arabic letter form you type (أ, إ, آ or ا; ة or ه; ى or ي). It offers only what you may do: a viewer gets no changes, and in server mode only admins get <span class="ui">Scan a subnet</span>. The list under the search box has <span class="ui">Search maps and actions too</span> for the same thing.</p>
+
+<h2 id="peek">Hover cards</h2>
+<p>Rest the mouse on a device on the map, or on its name in <span class="ui">Devices</span>, for half a second. A card shows its state and for how long, its latency now, its 24-hour average and uptime, a graph of the last 24 hours (red where it did not answer), its last change, and <span class="ui">Check now</span>, <span class="ui">Acknowledge</span>, <span class="ui">Maintenance 1 h</span>, <span class="ui">Open page</span> (when it has a web check) and <span class="ui">Details</span>, which opens the panel. Move onto the card to use them; move away and it goes. It is for a mouse only, and does not show while you edit the map or drag.</p>
 
 <h2 id="states">What the colors and shapes mean</h2>
 <p>Each state has its own shape as well as its own color, so you can tell them apart without color too.</p>
@@ -69,7 +91,8 @@
   <thead><tr><th>Key</th><th>What it does</th></tr></thead>
   <tbody>
     <tr><td><kbd>N</kbd></td><td>Add a device</td></tr>
-    <tr><td><kbd>/</kbd></td><td>Search</td></tr>
+    <tr><td><kbd>Ctrl</kbd> <kbd>K</kbd></td><td>Search everything: devices, IP addresses, maps and actions</td></tr>
+    <tr><td><kbd>/</kbd></td><td>Find a device</td></tr>
     <tr><td><kbd>?</kbd></td><td>How Fanar works</td></tr>
     <tr><td><kbd>E</kbd></td><td>Edit the map</td></tr>
     <tr><td><kbd>W</kbd></td><td>Wall screen</td></tr>
@@ -94,7 +117,7 @@
 <h2 id="phone">On a phone</h2>
 <p>In server mode, open Fanar's address in the phone's browser on the office Wi-Fi or VPN. On a narrow screen:</p>
 <ul>
-  <li>It opens on <span class="ui">Alerts</span>: what needs attention, with <span class="ui">Acknowledge</span> and <span class="ui">Add a note</span> on each down device. The sections are in a bar at the bottom.</li>
+  <li>It opens on <span class="ui">Now</span>: what is down or warning, the longest first, with <span class="ui">Acknowledge</span>, <span class="ui">Check now</span>, maintenance and <span class="ui">Add a note</span> on each. The sections are in a bar at the bottom.</li>
   <li>On the map, a list at the top left picks any map, with the maps inside maps indented. Pinch with two fingers to zoom, and drag to move.</li>
   <li>A device's details slide up from the bottom; dialogs open as sheets from the bottom.</li>
   <li>The <span class="ui">Devices</span> table keeps status, name, address, latency and 24-hour uptime; the rest is in the device's panel.</li>
