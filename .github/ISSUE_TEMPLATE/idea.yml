@@ -1,0 +1,20 @@
+name: An idea
+description: Something Fanar could do, or do better.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Fanar is small on purpose: one program, no database, read-only towards your devices. Ideas that keep it that way are the easiest to add.
+  - type: textarea
+    id: need
+    attributes:
+      label: What you want to do
+      description: The problem first, then the idea.
+    validations:
+      required: true
+  - type: textarea
+    id: devices
+    attributes:
+      label: Devices or services it involves
+      placeholder: FortiGate 100F with FortiOS 7.4, Cisco Catalyst 9200, Microsoft 365

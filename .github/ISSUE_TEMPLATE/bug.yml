@@ -1,0 +1,53 @@
+name: Something doesn't work
+description: Fanar does something wrong, or stops.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for telling us. Before you send it, **remove your real IP addresses, host names, company names, keys and passwords** from everything below: this page is public. Use 192.0.2.x, 198.51.100.x or 203.0.113.x in their place.
+
+        For a security problem, use **Report a security problem privately** instead.
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: At the bottom of the side bar, or in Settings > About.
+      placeholder: v1.13.0
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Mode
+      options:
+        - PC mode
+        - Server mode (Windows service)
+        - Server mode in the foreground (-server)
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version
+      placeholder: Windows 11 24H2, Windows Server 2022
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what you saw instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to see it again
+      placeholder: |
+        1. Add a device with a TCP check on port 443
+        2. ...
+  - type: textarea
+    id: log
+    attributes:
+      label: Log lines or error text
+      description: From the window, fanar.log or audit.jsonl. Check them for addresses, names and keys first.
+      render: text
