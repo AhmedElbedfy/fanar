@@ -1,0 +1,31 @@
+<p class="lede">How Fanar's Windows program is signed, who may approve a signature, and what the program sends over the network.</p>
+
+<div class="call warn"><i data-icon="warn"></i><div><p><span class="t">Status</span>Fanar has applied to the SignPath Foundation for free code signing for open source projects. Until the application is accepted, releases are <strong>not signed</strong>. Check each download against its <code>.sha256</code> file, as in <a href="install.html#by-hand">Install by hand</a>. This page will say from which version releases are signed.</p></div></div>
+
+<h2 id="policy">Code signing policy</h2>
+<p>Free code signing provided by <a href="https://signpath.io">SignPath.io</a>, certificate by <a href="https://signpath.org">SignPath Foundation</a>.</p>
+<ul>
+  <li>Only <code>fanar-vX.Y.Z.exe</code> from this project's <a href="https://github.com/AhmedElbedfy/fanar/releases">Releases</a> is signed. It is built from the tagged source in this repository by the GitHub Actions workflow <code>.github/workflows/release.yml</code>, never on a personal PC.</li>
+  <li>Each release is signed only after an approver approves its signing request.</li>
+  <li>The signed program carries the product name <strong>Fanar</strong> and the same version as the tag, in its Windows version information.</li>
+  <li>Nothing else is signed: no third-party programs, and no builds made outside the release workflow.</li>
+</ul>
+
+<h2 id="roles">Team roles</h2>
+<div class="tbl"><table>
+  <thead><tr><th>Role</th><th>Who</th><th>What they do</th></tr></thead>
+  <tbody>
+    <tr><td>Committers and reviewers</td><td><a href="https://github.com/AhmedElbedfy">AhmedElbedfy</a></td><td>Change the source, and review every change from people without commit rights before it is merged</td></tr>
+    <tr><td>Approvers</td><td><a href="https://github.com/AhmedElbedfy">AhmedElbedfy</a> (owner)</td><td>Approve each signing request</td></tr>
+  </tbody>
+</table></div>
+<p>Everyone in these roles uses two-step login (multi-factor authentication) on GitHub and SignPath.</p>
+
+<h2 id="privacy">Privacy</h2>
+<p>This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it. Every connection Fanar makes, and what makes it happen, is listed in <a href="security.html#outbound">What Fanar sends, and where</a>. Alerts that you turn on go through the services you choose (Telegram, Discord, your mail server or Microsoft 365), under their own privacy policies.</p>
+
+<h2 id="system-changes">What it changes on Windows, and how to remove it</h2>
+<ul>
+  <li>PC mode: the one-line install puts <code>fanar.exe</code> in <span class="path">%LOCALAPPDATA%\Programs\Fanar</span> and adds a Start menu shortcut. See <a href="install.html">Install and update</a>.</li>
+  <li>Server mode: <code>service install</code> adds the service <strong>Fanar</strong>, a firewall rule, and the folders <span class="path">C:\Program Files\Fanar</span> and <span class="path">C:\ProgramData\Fanar</span>. <code>service uninstall</code> removes the service and the rule. See <a href="server.html#uninstall">Uninstall the service</a>.</li>
+</ul>

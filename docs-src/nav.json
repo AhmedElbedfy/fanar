@@ -16,7 +16,8 @@
   ]},
   {"name": "Keeping it safe", "pages": [
     {"slug": "security", "title": "Security", "desc": "What Fanar protects, what it sends and never sends, where its keys are kept, and how to report a problem."},
-    {"slug": "backup", "title": "Backups and data", "desc": "Back up and restore Fanar, nightly configuration backups of your devices, and every file in the data folder."}
+    {"slug": "backup", "title": "Backups and data", "desc": "Back up and restore Fanar, nightly configuration backups of your devices, and every file in the data folder."},
+    {"slug": "signing", "title": "Code signing policy", "desc": "How the Windows program is signed, who approves a signature, and what the program sends over the network."}
   ]},
   {"name": "Help", "pages": [
     {"slug": "troubleshooting", "title": "Troubleshooting", "desc": "Symptoms and fixes: SmartScreen, certificate warnings, devices that look down, alerts that don't arrive, and locked accounts."},
