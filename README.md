@@ -705,3 +705,11 @@ llvm-cvtres -machine:x64 -out:../rsrc_windows_amd64.syso fanar.res
 ```
 
 Fonts: Alexandria and IBM Plex Sans Arabic, both under the SIL Open Font License (`ui/fonts`).
+
+## License
+
+Copyright (C) 2026 Ahmed Khaled.
+
+Fanar is free software under the [GNU General Public License, version 3](LICENSE). You may use, study, share and change it. If you share a changed Fanar, you must share its source code under the same license.
+
+The fonts in `ui/fonts` keep their own SIL Open Font License, and the Go libraries keep their BSD licenses.
