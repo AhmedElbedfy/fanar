@@ -32,7 +32,7 @@ Version 1.13.0. What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
 - **Alerts and reports:** [Alerts in Telegram and Discord](#alerts-in-telegram-and-discord), [Email alerts](#email-alerts), [Quiet hours, escalation and areas](#quiet-hours-escalation-and-areas), [Weekly uptime report](#weekly-uptime-report), [Notes on outages](#notes-on-outages), [Status page for the helpdesk](#status-page-for-the-helpdesk), [Wazuh and syslog](#wazuh-and-syslog)
 - **Keeping things safe:** [How the SNMP secrets are kept](#how-the-snmp-secrets-are-kept), [Configuration backups](#configuration-backups), [Back up and restore Fanar](#back-up-and-restore-fanar), [Files](#files)
 - **For a team:** [Server mode for a team](#server-mode-for-a-team)
-- **For developers:** [Build](#build), [Contributing](#contributing), [Code map](#code-map), [Releases](#releases)
+- **For developers:** [Build](#build), [Contributing](#contributing), [Code map](#code-map), [Code signing policy](#code-signing-policy), [Releases](#releases)
 
 ## Install
 
@@ -698,6 +698,10 @@ Each feature has its own folder with its own tests and a short `NOTES.md`. [AGEN
 | `examples/` | The sample map |
 | `install.ps1` | The one-line installer |
 | `.github/workflows/` | Tests, notes check, govulncheck and gitleaks on every push, and the release build |
+
+## Code signing policy
+
+Free code signing provided by [SignPath.io](https://signpath.io), certificate by [SignPath Foundation](https://signpath.org). The application is pending, so releases are not signed yet; check each download's SHA-256. Only the release workflow's build of a tag is signed, after the owner approves each request. Committers, reviewers and approvers: [AhmedElbedfy](https://github.com/AhmedElbedfy). This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it. The full policy: [Code signing policy](https://ahmedelbedfy.github.io/fanar/signing.html).
 
 ## Releases
 
