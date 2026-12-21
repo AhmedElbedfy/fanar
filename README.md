@@ -4,7 +4,7 @@ A light network monitor for Windows. Draw your network, see at a glance what is 
 
 Version 1.13.0. What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
 
-**Documentation:** a full site with search, diagrams and light and dark themes is in [`docs/`](docs/), built from [`docs-src/`](docs-src/) with `go run ./tools/docsgen`. Once GitHub Pages is turned on for this repository, it is at https://ahmedelbedfy.github.io/fanar/.
+**Documentation:** https://ahmedelbedfy.github.io/fanar/ is the full site, with search, diagrams and light and dark themes. It is built from [`docs-src/`](docs-src/) into [`docs/`](docs/) with `go run ./tools/docsgen`, and GitHub Pages publishes it from `docs/` on `main`.
 
 ![The map with the main firewall down, using made-up test data](docs/preview.png)
 
