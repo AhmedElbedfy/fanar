@@ -2,6 +2,7 @@
 import { S, h, svg, icon, ICON, KINDS, $, ib, btn, stat, dev, title, mapDevs, worst, tally, kidsOf, devsWithin, mapOf, many, ms, span, now, uid, change, begin, commit, pickSel, one, loops, kindName, monitored, toast, doUndo, doRedo, canUndo, canRedo, inMaint } from './util.js'
 import { linkRate, rateText, rateTip, discover } from './snmp.js'
 import { moveTo } from './pick.js'
+import { hover, leave, unpeek } from './peek.js'
 
 const root = $('#svg'), world = $('#world'), gb = $('#gb'), gr = $('#gr'), gz = $('#gz'), gl = $('#gl'), gn = $('#gn'), go = $('#go'), stage = $('#stage')
 const R = 20
@@ -94,6 +95,7 @@ const zoneAt = (x, y) => S.cfg.zones.filter(z => z.map === S.map && x >= z.x && 
 const inZone = z => mapDevs().filter(d => { const [x, y] = d.pos[S.map]; return x >= z.x && x <= z.x + z.w && y >= z.y && y <= z.y + z.h })
 
 export function draw() {
+  unpeek() // the devices are drawn again, so a card would point at nothing
   for (const [m, g] of [[nodes, gn], [wires, gl], [areas, gz], [regions, gr]]) { m.clear(); g.replaceChildren() }
   const here = mapOf(S.map), bg = here?.bg
   gb.replaceChildren(bg ? svg('image', { href: `/api/backdrop?map=${encodeURIComponent(here.id)}&v=${bg.v}`, x: bg.x, y: bg.y, width: bg.w, height: bg.h, preserveAspectRatio: 'none', opacity: 1 - bg.fade / 100, class: 'backdrop' }) : '')
@@ -415,7 +417,7 @@ const under = e => document.elementFromPoint(e.clientX, e.clientY)?.closest?.('#
 const fingers = new Map()
 const spread = () => { const [a, b] = [...fingers.values()]; return { d: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, m: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] } }
 root.addEventListener('pointerdown', e => {
-  clearTimeout(press)
+  clearTimeout(press); unpeek()
   if (e.pointerType === 'touch') {
     fingers.set(e.pointerId, [e.clientX, e.clientY])
     // A long press opens the menu, as a right-click does with a mouse.
@@ -456,6 +458,15 @@ root.addEventListener('pointerdown', e => {
   if (e.shiftKey) { act = { ...base, kind: 'box', add: e.ctrlKey || e.metaKey }; return }
   act = { ...pan, zone: S.edit && zone }
 })
+
+// Resting the mouse on a device shows its hover card, when not editing and
+// not dragging. Touch never does: a tap opens the panel.
+root.addEventListener('pointerover', e => {
+  const g = e.target.closest?.('#gn [data-id]')
+  if (!g || e.pointerType !== 'mouse' || e.buttons || act || S.edit || S.wall) return
+  hover(g.dataset.id, g.querySelector('.disc') || g)
+})
+root.addEventListener('pointerout', e => { const g = e.target.closest?.('#gn [data-id]'); if (g && !g.contains(e.relatedTarget)) leave() })
 
 root.addEventListener('pointermove', e => {
   if (e.pointerType !== 'touch' || !act) lastAt = at(e)
@@ -614,7 +625,7 @@ export function startJoin(id) {
   hint()
 }
 root.addEventListener('dblclick', e => { if (under(e) && !S.edit) S.on.edit(true) })
-root.addEventListener('wheel', e => { e.preventDefault(); const b = root.getBoundingClientRect(); zoom(Math.exp(-e.deltaY * (e.ctrlKey ? .01 : e.deltaMode ? .05 : .0016)), e.clientX - b.left, e.clientY - b.top) }, { passive: false })
+root.addEventListener('wheel', e => { e.preventDefault(); unpeek(); const b = root.getBoundingClientRect(); zoom(Math.exp(-e.deltaY * (e.ctrlKey ? .01 : e.deltaMode ? .05 : .0016)), e.clientX - b.left, e.clientY - b.top) }, { passive: false })
 
 const rect = (a, b) => ({ x: snap(Math.min(a[0], b[0])), y: snap(Math.min(a[1], b[1])), w: snap(Math.abs(a[0] - b[0])), h: snap(Math.abs(a[1] - b[1])) })
 const box = (a, b) => { const r = rect(a, b); go.replaceChildren(svg('rect', { class: 'box', x: r.x, y: r.y, width: r.w, height: r.h, rx: 6 })) }

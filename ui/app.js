@@ -1,21 +1,25 @@
 // Start-up, top bar, device list, log, dialogs and live updates.
-import { S, h, svg, icon, $, ib, btn, dot, stat, dev, title, tally, worst, mapPath, devsWithin, ms, pct, span, now, when, clock, dayName, many, uid, change, commit, pickSel, one, kindName, KINDS, monitored, toast, api, STATUS, MEANS, index, doUndo, doRedo, saving, mapDevs, dialog, pref, maintActive, untilText, inMaint } from './util.js'
+import { S, h, svg, icon, $, ib, btn, dot, stat, dev, title, tally, worst, mapPath, devsWithin, ms, pct, span, now, when, clock, dayName, many, uid, change, commit, pickSel, one, kindName, KINDS, toast, api, STATUS, MEANS, index, doUndo, doRedo, saving, mapDevs, dialog, pref, maintActive, untilText, inMaint } from './util.js'
 import { draw, paint, camera, fit, zoom, tools, setTool, stop, zoomBar, addBlock, newDevice, reveal, addAt, startJoin, lastAt, selPoint, centre } from './map.js'
 import { menu, menuOpen } from './menu.js'
-import { menuFor, copy, pasteAt, duplicate, canEdit, clipSize, clipText } from './acts.js'
+import { menuFor, copy, pasteAt, duplicate, canEdit, clipSize, clipText, checkNow, unacked } from './acts.js'
 import { range, fileKind, reorder } from './pick.js'
-import { panel, panelLive, fold, say, remove, headline, goTo, explain, endMapMaint, setBackdrop } from './panel.js'
+import { panel, panelLive, fold, say, remove, headline, goTo, endMapMaint, setBackdrop } from './panel.js'
 import { addDevice, howItWorks } from './add.js'
 import { snmpSettings, snmpLive, snmpPanel, discover } from './snmp.js'
 import { rates } from './map.js'
 import { session, signIn, firstSteps, accountCards, signOut } from './account.js'
 import { ispView } from './isp.js'
 import { expiryCard } from './expiry.js'
-import { policyCards, reportDialog, ackRow, ackAll, emailBox, wazuhCard } from './alerts.js'
+import { policyCards, reportDialog, emailBox, wazuhCard, ack, canAck } from './alerts.js'
 import { assetsDialog } from './assets.js'
 import { backupCard } from './backup.js'
 import { statusCard, snapshotCard } from './keep.js'
-import { loadNotes, notesFor, noteRow, notesDialog } from './incidents.js'
+import { loadNotes, notesFor, notesDialog } from './incidents.js'
+import { nowView, problems } from './now.js'
+import { jump, jumpOpen, closeJump } from './jump.js'
+import { hover, leave, unpeek, peekOpen } from './peek.js'
+import { isAdmin } from './backup.js'
 
 // ---------- Theme, sound, window title ----------
 
@@ -59,11 +63,11 @@ function lamps(click = true) {
   return ORDER.filter(s => t[s] || s === 'up' || s === 'down').map(s => h(click ? 'button' : 'span', { class: `lamp s-${s}${t[s] ? '' : ' zero'}`, type: click ? 'button' : null, title: click ? `${STATUS[s][0]}: ${MEANS[s]}\nClick to list them.` : null, onclick: click ? () => { S.filter = S.filter === s && S.view === 'list' ? '' : s; view('list') } : null }, h('span', { class: 'dot' }), h('b', {}, t[s]), h('span', { class: 'w' }, STATUS[s][0].toLowerCase())))
 }
 
-const NAV = [['map', 'Map', 'map', 'The network as you drew it'], ['list', 'Devices', 'list', 'Every device, with latency and uptime'], ['isp', 'ISP links', 'wan', 'Loss, latency and jitter of every WAN link'], ['log', 'Alerts', 'bell', 'What needs attention now, renewals, and everything that changed'], ['settings', 'Settings', 'gear', 'Checks, alerts, colours and backups']]
+const NAV = [['map', 'Map', 'map', 'The network as you drew it'], ['now', 'Now', 'now', 'Only what is down or warning, the longest first'], ['list', 'Devices', 'list', 'Every device, with latency and uptime'], ['isp', 'ISP links', 'wan', 'Loss, latency and jitter of every WAN link'], ['log', 'Alerts', 'bell', 'Renewals, outage notes and everything that changed'], ['settings', 'Settings', 'gear', 'Checks, alerts, colours and backups']]
 function nav() {
   const t = tally(), n = t.down + t.warn
   $('#nav').replaceChildren(...NAV.map(([v, name, ic, tip]) => h('button', { type: 'button', title: tip, 'aria-current': S.view === v ? 'page' : null, onclick: () => { if (v !== 'list') S.filter = ''; view(v) } },
-    icon(ic), h('span', {}, name), v === 'log' && n ? h('b', { class: 'count' + (t.down ? ' bad' : ''), 'aria-label': many(n, 'problem') }, n) : '')),
+    icon(ic), h('span', {}, name), v === 'now' && n ? h('b', { class: 'count' + (t.down ? ' bad' : ''), 'aria-label': many(n, 'problem') }, n) : '')),
   S.build ? h('span', { class: 'ver', title: `Fanar ${S.build}` }, S.build.startsWith('v') ? S.build : S.build.split(' (')[0]) : '')
 }
 
@@ -146,7 +150,7 @@ function view(v) {
   $('#stage').hidden = v !== 'map'; $('#table').hidden = v === 'map'
   $('#panel').hidden = v === 'settings'
   document.body.dataset.view = v
-  hideHits()
+  hideHits(); unpeek()
   all()
 }
 
@@ -163,7 +167,7 @@ function found() {
   return S.cfg.devices.filter(d => (!S.filter || stat(d) === S.filter) && matches(q)(d))
 }
 
-function table() { S.view === 'list' ? listView() : S.view === 'settings' ? settingsPage() : S.view === 'isp' ? ispView($('#table')) : logView() }
+function table() { S.view === 'list' ? listView() : S.view === 'settings' ? settingsPage() : S.view === 'isp' ? ispView($('#table')) : S.view === 'now' ? nowView($('#table'), table) : logView() }
 
 // The rows in the order shown, and the row a Shift-click counts from.
 let listOrder = [], anchor = ''
@@ -219,7 +223,7 @@ function listView() {
     h('div', { class: 'tb' }, h('h2', {}, S.filter ? `${STATUS[S.filter][0]}: ${many(rows.length, 'device')}` : many(rows.length, 'device')), sel.size > 1 ? h('span', { class: 'picked' }, `${sel.size} selected`, btn('Clear', () => pickSel('', []))) : '', S.filter ? btn('Show all', () => { S.filter = ''; all() }) : '', S.filter ? h('span', { class: 'dim' }, MEANS[S.filter]) : '', h('span', { class: 'sp' }), btn('Asset details', () => assetsDialog()), btn('Add device', () => S.on.add(), '', 'plus'), rows.length ? btn('Export CSV', () => download(`fanar-devices-${stamp()}.csv`, csv([['Status', 'Name', 'Address', 'Type', 'Latency ms', 'Average ms 24h', 'Missed % 24h', 'Uptime % 24h', 'Uptime % 7d', 'Uptime % 30d', 'In this state since'], ...rows.map(d => { const l = S.live.get(d.id) || {}, s = st(d.id), n = v => v == null || v < 0 ? '' : +v.toFixed(3); return [STATUS[stat(d)][0], title(d), d.addr, kindName(d.type), n(l.ms), n(s.avg24), n(s.loss24), n(s.up24), n(s.up7), n(s.up30), l.since ? iso(l.since) : ''] })]))) : ''),
     rows.length ? h('table', { class: 'devs' }, h('thead', {}, h('tr', {}, h('th', { class: 'pk' }, every), cols.map(([k, t, , , c]) => h('th', { class: c, 'aria-sort': sort[0] === k ? (sort[1] > 0 ? 'ascending' : 'descending') : null }, h('button', { type: 'button', onclick: () => { sort = [k, sort[0] === k ? -sort[1] : c === 'n' ? -1 : 1]; listView() } }, t, sort[0] === k ? (sort[1] > 0 ? ' ↑' : ' ↓') : ''))))),
       h('tbody', {}, rows.map(d => h('tr', { class: `go s-${stat(d)}${sel.has(d.id) ? ' sel' : ''}`, tabindex: '0', 'data-id': d.id, 'aria-selected': String(sel.has(d.id)), onclick: e => rowPick(e, d.id), onkeydown: e => rowKey(e, d.id), oncontextmenu: e => rowMenu(e, d.id), ondblclick: () => { if (Object.keys(d.pos).length) { view('map'); goTo(d.id) } } },
-        h('td', { class: 'pk' }, h('input', { type: 'checkbox', checked: sel.has(d.id), 'aria-label': 'Select ' + title(d), tabindex: '-1', onclick: e => { e.stopPropagation(); anchor = d.id; pickSel('dev', [d.id], true) } })), cols.map(c => h('td', { class: c[4] }, c[3](d)))))))
+        h('td', { class: 'pk' }, h('input', { type: 'checkbox', checked: sel.has(d.id), 'aria-label': 'Select ' + title(d), tabindex: '-1', onclick: e => { e.stopPropagation(); anchor = d.id; pickSel('dev', [d.id], true) } })), cols.map(c => h('td', { class: c[4], ...(c[0] === 'name' ? { onpointerenter: e => { if (e.pointerType === 'mouse' && !e.buttons) hover(d.id, e.currentTarget) }, onpointerleave: leave } : {}) }, c[3](d)))))))
       : h('div', { class: 'none' }, S.cfg.devices.length ? 'No device matches.' : ['No devices yet. ', h('button', { class: 'lk', type: 'button', onclick: () => S.on.add() }, 'Add the first one'), '.']))
   el.scrollTop = keep
   if (focus) el.querySelector(`tr[data-id="${CSS.escape(focus)}"]`)?.focus({ preventScroll: true })
@@ -247,22 +251,16 @@ async function logView() {
   el.scrollTop = keep
 }
 
-// The top of the Alerts page: what is wrong right now, in plain words.
+// The top of the Alerts page: one line on what is wrong now, with the way to
+// the Now page, where each problem has its buttons, and how alerts reach you.
 function attention() {
-  const list = S.cfg.devices.filter(d => ['down', 'warn'].includes(stat(d)) || S.live.get(d.id)?.flap).sort((a, b) => STATUS[stat(a)][1] - STATUS[stat(b)][1] || (S.live.get(b.id)?.since || 0) - (S.live.get(a.id)?.since || 0))
-  const cut = S.cfg.devices.filter(d => stat(d) === 'unreach').length, st = S.cfg.settings
+  const list = problems(), cut = S.cfg.devices.filter(d => stat(d) === 'unreach').length, st = S.cfg.settings
   const how = h('p', { class: 'dim' }, 'Fanar alerts you when a device goes down and when it comes back',
     st.popups || st.sound || S.alerts?.telegram?.on || S.alerts?.discord?.on || S.alerts?.email?.on ? ` (${[st.popups && 'a Windows notification', st.sound && 'a sound', S.alerts?.telegram?.on && 'Telegram', S.alerts?.discord?.on && 'Discord', S.alerts?.email?.on && 'email'].filter(Boolean).join(', ').replace(/, ([^,]*)$/, ' and $1')}). ` : '. Notifications and sound are off. ',
     h('button', { class: 'lk', type: 'button', onclick: () => view('settings') }, 'Change this in Settings'), '.')
   if (!list.length && !cut && !S.blind) return h('div', { class: 'now ok' }, h('h2', {}, 'Nothing needs attention'), h('p', {}, headline() + '.'), how)
-  return h('div', { class: 'now' }, h('div', { class: 'tb' }, h('h2', {}, `Needs attention: ${headline()}`), h('span', { class: 'sp' }), ackAll(list)), how,
-    h('div', { class: 'cards' }, list.slice(0, 30).map(d => {
-      const s = stat(d), l = S.live.get(d.id) || {}
-      return h('div', { class: 'card s-' + s }, h('div', { class: 'ct' }, dot(s), h('b', { dir: 'auto' }, title(d)), h('span', { class: 't' }, l.since ? span(now() - l.since) : '')),
-        h('p', { class: 'dim' }, [d.addr, kindName(d.type)].filter(Boolean).join(' · ')), h('p', {}, explain(d)), ackRow(d), noteRow(d, logView),
-        h('div', { class: 'row' }, btn('Show on map', () => { view('map'); goTo(d.id) }), monitored(d) && !d.paused ? btn('Check now', () => api('POST', 'check', { ids: [d.id] }).then(() => toast('Checking ' + title(d)))) : ''))
-    })),
-    cut ? h('p', { class: 'dim', style: 'margin-top:10px' }, `${many(cut, 'more device')} cannot be reached because something upstream of them is down. They get no alerts of their own. `, h('button', { class: 'lk', type: 'button', onclick: () => { S.filter = 'unreach'; view('list') } }, 'List them')) : '')
+  return h('div', { class: 'now' }, h('div', { class: 'tb' }, h('h2', {}, `Needs attention: ${headline()}`), h('span', { class: 'sp' }), btn('Open Now', () => view('now'), 'main', 'now')),
+    h('p', {}, 'The Now page lists each one, the longest first, with Acknowledge, Check now, maintenance and notes.'), how)
 }
 
 const p2 = n => String(n).padStart(2, '0')
@@ -544,10 +542,14 @@ function listen() {
     if (moved) { bar(); wallBar(); banner() }
     if (S.view === 'list' && !$('#table').matches(':focus-within')) listSoon()
     if (S.view === 'log' && p.events) logView()
+    if (S.view === 'now' && moved) nowSoon()
     if (S.view === 'isp' && p.events?.some(e => e.kind === 'wan')) table()
     if (moved) panelLive(); else if (S.sel.kind === 'dev') panelLive(ids.map(i => i.id))
   }
 }
+// The Now page waits while you use a list on it, so a choice is never lost.
+let nowTimer
+const nowSoon = () => { nowTimer ||= setTimeout(() => { nowTimer = null; if (S.view !== 'now') return; if ($('#table').matches(':focus-within') && document.activeElement?.matches('select')) return nowSoon(); table() }, 700) }
 let listTimer
 const listSoon = () => { listTimer ||= setTimeout(() => { listTimer = null; if (S.view === 'list') listView() }, 1500) }
 
@@ -578,6 +580,33 @@ S.on.newMapAt = p => {
 
 // ---------- Search and keys ----------
 
+// Shows a device: on its map when it is on one, else in the panel.
+S.on.showDev = d => { hideHits(); if (Object.keys(d.pos).length) { view('map'); goTo(d.id) } else pickSel('dev', [d.id]) }
+
+// What Search everything (Ctrl K) offers to do: only what this person may do
+// now, the same buttons as elsewhere in the window.
+function actions() {
+  const ed = canEdit(), night = document.documentElement.dataset.theme === 'night', down = unacked(S.cfg.devices)
+  return [
+    ...NAV.map(([v, name, ic, tip]) => ({ label: name, words: tip + ' page section open show', icon: ic, hint: tip, go: true, run: () => { S.filter = ''; view(v) } })),
+    ed && !S.wall && { label: 'Add a device', words: 'new create', icon: 'plus', hint: 'N', run: () => S.on.add() },
+    ed && { label: 'Paste a list of devices', words: 'import excel spreadsheet csv bulk many', icon: 'paste', run: () => S.on.paste() },
+    isAdmin() && { label: 'Scan a subnet', words: 'discover find network ping sweep range pattern', icon: 'scan', run: () => S.on.scan() },
+    ed && { label: S.edit ? 'Stop editing the map' : 'Edit the map', words: 'draw change arrange done', icon: 'pencil', hint: 'E', run: () => S.on.edit(!S.edit) },
+    { label: 'Fit the map to the window', words: 'zoom all whole', icon: 'fit', hint: 'F', run: () => { view('map'); fit() } },
+    { label: S.wall ? 'Leave the wall screen' : 'Wall screen', words: 'tv display kiosk big full screen noc', icon: 'screen', hint: 'W', run: () => wall(!S.wall) },
+    { label: night ? 'Light mode' : 'Dark mode', words: 'theme colour color night day', icon: night ? 'sun' : 'moon', run: () => { setTheme(night ? 'day' : 'night'); bar(); if (S.view === 'settings') table() } },
+    { label: 'Check every device now', words: 'refresh ping all again', icon: 'clock', run: () => checkNow(S.cfg.devices) },
+    canAck() && down.length && { label: `Acknowledge all ${down.length} down`, words: 'ack acknowledge everything outage', icon: 'check', run: () => ack(down.map(d => d.id)) },
+    { label: 'Uptime report', words: 'sla availability pdf weekly report', icon: 'graph', run: () => reportDialog() },
+    { label: 'Outage notes', words: 'incident cause notes', icon: 'pencil', run: () => notesDialog() },
+    { label: 'How Fanar works', words: 'help keys shortcuts keyboard', icon: 'help', hint: '?', run: () => howItWorks() },
+    S.me && { label: 'Sign out', words: 'log out logout leave', icon: 'user', run: () => { if (confirm(`Sign out ${S.me.name}?`)) signOut() } },
+  ].filter(Boolean)
+}
+const openJump = text => { hideHits(); unpeek(); jump(actions, text) }
+
+
 // On the map and in Settings, matches show in a list under the box.
 // In Devices and Alerts the table itself is filtered as you type.
 const hits = $('#hits'), q = $('#q')
@@ -590,7 +619,8 @@ function showHits() {
   hitList = all.slice(0, 8); hitAt = Math.max(0, Math.min(hitAt, hitList.length - 1))
   hits.replaceChildren(...(hitList.length ? hitList.map((d, i) => h('button', { type: 'button', role: 'option', class: 'hit s-' + stat(d), 'aria-selected': String(i === hitAt), onpointerdown: e => e.preventDefault(), onclick: () => openHit(d) },
     dot(stat(d)), h('span', {}, h('b', { dir: 'auto' }, title(d)), h('span', { class: 'r' }, [d.addr, kindName(d.type)].filter(Boolean).join(' · '))), h('span', { class: 't' }, STATUS[stat(d)][0]))) : [h('div', { class: 'nohit' }, 'No device matches. Search looks at names, addresses, types and notes.')]),
-    all.length > hitList.length ? h('button', { type: 'button', class: 'more', onpointerdown: e => e.preventDefault(), onclick: () => { S.filter = ''; view('list') } }, `Show all ${all.length} in Devices`) : '')
+    all.length > hitList.length ? h('button', { type: 'button', class: 'more', onpointerdown: e => e.preventDefault(), onclick: () => { S.filter = ''; view('list') } }, `Show all ${all.length} in Devices`) : '',
+    h('button', { type: 'button', class: 'more', onpointerdown: e => e.preventDefault(), onclick: () => { const t = q.value; q.value = ''; q.blur(); openJump(t) } }, 'Search maps and actions too', h('kbd', {}, 'Ctrl K')))
   hits.hidden = false; q.setAttribute('aria-expanded', 'true')
 }
 function openHit(d) {
@@ -609,7 +639,10 @@ q.addEventListener('keydown', e => {
   }
 })
 addEventListener('keydown', e => {
-  if (dlg.open || menuOpen()) return
+  // Ctrl K (or Cmd K): search everything, from anywhere, even while typing.
+  if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.code === 'KeyK' && S.cfg && !dlg.open) { e.preventDefault(); return jumpOpen() ? closeJump() : openJump() }
+  if (dlg.open || menuOpen() || jumpOpen()) return
+  if (e.key === 'Escape' && peekOpen()) return unpeek()
   const typing = e.target.matches?.('input,textarea,select')
   // Shift F10 or the menu key: the right-click menu for what is selected.
   if ((e.key === 'F10' && e.shiftKey) || e.key === 'ContextMenu') {
@@ -718,7 +751,7 @@ try {
     await load()
     zoomBar(); all(); listen()
     // A phone opens on what needs attention; the map is one tap away.
-    if (matchMedia('(max-width:760px)').matches && !location.hash) view('log')
+    if (matchMedia('(max-width:760px)').matches && !location.hash) view('now')
   }
 } catch (e) {
   console.error(e)
@@ -727,5 +760,5 @@ try {
   $('#banner').textContent = S.mode === 'server' ? 'Fanar on the server did not answer. Reload this page in a minute.' : 'Fanar did not answer. Close this window and start fanar.exe again.'
 }
 new ResizeObserver(() => { if (S.view === 'map' && S.cfg) camera() }).observe($('#stage'))
-setInterval(() => { if (!S.cfg) return; if (S.view === 'map') paint(); if (S.view === 'isp' && !$('#table').matches(':focus-within')) table(); wallBar(); if (!S.edit && !$('#panel').matches(':hover')) panelLive() }, 15000)
+setInterval(() => { if (!S.cfg) return; if (S.view === 'map') paint(); if (S.view === 'isp' && !$('#table').matches(':focus-within')) table(); if (S.view === 'now') nowSoon(); wallBar(); if (!S.edit && !$('#panel').matches(':hover')) panelLive() }, 15000)
 setInterval(stats, 60000)

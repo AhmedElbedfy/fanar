@@ -106,3 +106,44 @@ test('reorder moves a top map before another, or to the end', () => {
 test('asText gives rows that Paste a list reads back', () => {
   assert.equal(P.asText([{ name: 'Branch 1', addr: '192.0.2.1' }, { name: 'Printer', addr: '' }, { name: '', addr: '' }]), 'Branch 1\t192.0.2.1\nPrinter')
 })
+
+test('score: whole name beats start, start beats a word, a word beats inside', () => {
+  const s = f => P.score('core', [f])
+  assert.ok(s('core') > s('core switch'))
+  assert.ok(s('core switch') > s('hq core'))
+  assert.ok(s('hq core') > s('hqcore'))
+  assert.ok(s('hqcore') > 0)
+  assert.equal(s('branch'), 0)
+})
+
+test('score: every word typed must match some field', () => {
+  assert.ok(P.score('branch 7', ['Branch 7 FW', '10.7.0.1']) > 0)
+  assert.equal(P.score('branch 9', ['Branch 7 FW', '10.7.0.1']), 0)
+  assert.ok(P.score('fw 10.7', ['Branch 7 FW', '10.7.0.1']) > 0, 'name and address together')
+  assert.equal(P.score('', ['anything']), 0)
+})
+
+test('score: an address typed from its start ranks above one that only contains it', () => {
+  const a = P.score('10.1', ['x', '10.1.0.1']), b = P.score('10.1', ['x', '110.1.2.3'])
+  assert.ok(a > b && b > 0)
+})
+
+test('score: Arabic matches whichever alef or final letter was typed', () => {
+  assert.ok(P.score('احمد', ['أحمد']) > 0)
+  assert.ok(P.score('مدينه', ['مدينة نصر']) > 0)
+  assert.ok(P.score('BRANCH', ['branch 1']) > 0, 'case does not matter')
+})
+
+test('rank keeps the best first, adds boosts, and keeps ties in order', () => {
+  const items = [{ fields: ['Printer 2'], id: 'p2' }, { fields: ['Printer'], id: 'p' }, { fields: ['Laser printer'], id: 'l' }, { fields: ['Switch'], id: 's' }, { fields: ['Printer 3'], id: 'p3' }]
+  assert.deepEqual(P.rank('printer', items).map(i => i.id), ['p', 'p2', 'p3', 'l'])
+  assert.deepEqual(P.rank('printer', items, 2).map(i => i.id), ['p', 'p2'])
+  items[2].boost = 100
+  assert.equal(P.rank('printer', items)[0].id, 'l')
+})
+
+test('longest puts the oldest first and unknown times last', () => {
+  const list = [{ id: 'a', t: 300 }, { id: 'b', t: 0 }, { id: 'c', t: 100 }, { id: 'd', t: 200 }]
+  assert.deepEqual(P.longest(list, d => d.t).map(d => d.id), ['c', 'd', 'a', 'b'])
+  assert.deepEqual(list.map(d => d.id), ['a', 'b', 'c', 'd'], 'the list given is not changed')
+})
