@@ -2,6 +2,16 @@
 
 One entry per version. Newest first.
 
+## 1.14.1 (2026-12-21)
+
+The Windows service says why it didn't start, and uninstall works on a stuck service.
+
+- **Why it didn't start:** when the service stops with an error, the reason now goes to `fanar.log` in the data folder and to the Application event log under the source **Fanar**. Before, it was lost, so a service that kept failing showed only "Starting" and "Stopped". `service install` adds the event log source and `service uninstall` removes it.
+- **A stuck service is removed properly:** a service stuck in "Starting" can't take a stop request, so `service uninstall` used to mark it for deletion and leave its process running, half removed, with "Failed to Read Description. Error Code: 2" in Services. Uninstall, and install over an old copy, now end a service process that doesn't stop within 20 seconds, then wait for Windows to finish removing it.
+- **Plain answers:** when Windows is still removing the old service, install and uninstall say to close Services, Event Viewer and Task Manager, or restart Windows, instead of an error code. `service status` shows the process number.
+- **Docs:** new troubleshooting for a service that won't start, stays at "Starting" or won't delete, and for which address to open (PC mode `http://127.0.0.1:8470/`, the service `https://localhost:8443/`); a new section in Server mode, "When the service won't stop or won't go away", with the manual removal steps.
+- Not tested on Windows here: the service code can't run in CI. Test install, a failed start, uninstall of a stuck service and a reboot by hand before the release.
+
 ## 1.14.0 (2026-12-21)
 
 A Now page for when something breaks, Search everything with Ctrl K, and hover cards on devices.

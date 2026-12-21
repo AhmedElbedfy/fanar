@@ -31,9 +31,9 @@
 
 <h2 id="install">Install it on Windows Server</h2>
 <ol class="steps">
-  <li><b>Copy the program to the server</b>Download it from the Releases page and <a href="install.html#by-hand">check its SHA-256</a> first. From 1.14.0 on its name carries the version, such as <code>fanar-v1.14.0.exe</code>.</li>
+  <li><b>Copy the program to the server</b>Download it from the Releases page and <a href="install.html#by-hand">check its SHA-256</a> first. From 1.14.0 on its name carries the version, such as <code>fanar-v1.14.1.exe</code>.</li>
   <li><b>Install the service</b>Open PowerShell with <span class="ui">Run as administrator</span> in that folder, and run:
-<pre data-lang="powershell"><code>.\fanar-v1.14.0.exe service install | Out-Host</code></pre>
+<pre data-lang="powershell"><code>.\fanar-v1.14.1.exe service install | Out-Host</code></pre>
     Use the name you downloaded. Whatever it is called, it is installed as <span class="path">C:\Program Files\Fanar\fanar.exe</span>, so the service path never changes. It prints the program and data folders, the address, and where the setup code is. <code>| Out-Host</code> makes PowerShell wait for the command and show what it says.</li>
   <li><b>Read the setup code</b>Open <span class="path">C:\ProgramData\Fanar\setup-code.txt</span> on the server and copy the code. Only someone at the server can read it, so nobody else on the network can claim the empty server. The code changes each time Fanar starts, and the file is deleted once the admin exists.
 <pre data-lang="powershell"><code>Get-Content C:\ProgramData\Fanar\setup-code.txt</code></pre></li>
@@ -84,7 +84,7 @@
 <div class="call stop"><i data-icon="stop"></i><div><p>Never publish Fanar to the internet with a port forward or a reverse proxy. It is built for the office network only.</p></div></div>
 
 <h2 id="commands">Commands</h2>
-<p>Run these in PowerShell as an administrator, in <span class="path">C:\Program Files\Fanar</span>, where <code>service install</code> put <code>fanar.exe</code>. From the folder you downloaded to, use that file's name instead, such as <code>.\fanar-v1.14.0.exe</code>.</p>
+<p>Run these in PowerShell as an administrator, in <span class="path">C:\Program Files\Fanar</span>, where <code>service install</code> put <code>fanar.exe</code>. From the folder you downloaded to, use that file's name instead, such as <code>.\fanar-v1.14.1.exe</code>.</p>
 <pre data-lang="powershell"><code>.\fanar.exe service install | Out-Host     # install or update, and start
 .\fanar.exe service status | Out-Host
 .\fanar.exe service stop | Out-Host
@@ -99,7 +99,7 @@
 <ol class="steps">
   <li><b>Download and check the new program</b>From the Releases page, with <a href="install.html#by-hand">its SHA-256</a>.</li>
   <li><b>Run the install again</b>From the folder with the new file, as an administrator. It stops the service, replaces <span class="path">C:\Program Files\Fanar\fanar.exe</span>, and starts it again. Your data, accounts and settings stay.
-<pre data-lang="powershell"><code>.\fanar-v1.14.0.exe service install | Out-Host</code></pre></li>
+<pre data-lang="powershell"><code>.\fanar-v1.14.1.exe service install | Out-Host</code></pre></li>
   <li><b>Check it</b>The version shows in <span class="ui">Settings &gt; About</span>. Run your <code>netsh</code> line again if you widened the firewall rule.</li>
 </ol>
 
@@ -108,6 +108,24 @@
 <p>This stops and removes the service and its firewall rule. It keeps <span class="path">C:\ProgramData\Fanar</span> (your maps, accounts and keys) and the program in <span class="path">C:\Program Files\Fanar</span>. To remove everything, <a href="backup.html#snapshot">make a backup file</a> first if you may need it, then, as an administrator:</p>
 <pre data-lang="powershell"><code>Remove-Item -Recurse -Force 'C:\Program Files\Fanar', 'C:\ProgramData\Fanar'</code></pre>
 <div class="call stop"><i data-icon="stop"></i><div><p>The second line deletes every map, account, key and history for good. There is no undo.</p></div></div>
+<p>From 1.14.1, <code>service uninstall</code> also ends a service stuck in <span class="ui">Starting</span>, which can't take a stop request, and removes the <strong>Fanar</strong> source from the Application event log.</p>
+
+<h3 id="force-remove">When the service won't stop or won't go away</h3>
+<p>Signs: Services shows <span class="ui">Starting</span> or <span class="ui">Stopping</span> for minutes, the description reads <em>&lt;Failed to Read Description. Error Code: 2&gt;</em>, <code>sc.exe delete</code> answers <em>1072: The specified service has been marked for deletion</em>, or <code>service install</code> says Windows is still removing the old service. Windows has marked the service for deletion, but can't finish while its process still runs or a program holds it open. Remove it by hand, in PowerShell as an administrator:</p>
+<ol class="steps">
+  <li><b>Close what holds it open</b>Close Services (<code>services.msc</code>), Event Viewer, Task Manager and any other PowerShell window that opened the service.</li>
+  <li><b>End its process</b>Note the <code>PID</code> line, then end it.
+<pre data-lang="powershell"><code>sc.exe queryex Fanar
+Stop-Process -Name fanar -Force            # or: taskkill /F /PID &lt;PID&gt;</code></pre></li>
+  <li><b>Delete the service and its firewall rule</b>"Marked for deletion" here is fine.
+<pre data-lang="powershell"><code>sc.exe delete Fanar
+netsh advfirewall firewall delete rule name=Fanar
+Remove-Item 'HKLM:\SYSTEM\CurrentControlSet\Services\EventLog\Application\Fanar' -ErrorAction SilentlyContinue</code></pre></li>
+  <li><b>Check it is gone</b>The answer must be <em>1060: The specified service does not exist</em>. If it still lists Fanar, restart Windows; it is gone after the restart.
+<pre data-lang="powershell"><code>sc.exe query Fanar</code></pre></li>
+  <li><b>Find why it failed, then install again</b>Read the reasons as in <a href="troubleshooting.html#service-wont-start">The service won't start</a>, fix them, then run <code>service install</code> again. Your data folder is untouched.</li>
+</ol>
+<div class="call warn"><i data-icon="warn"></i><div><p>Don't delete the service's registry key under <span class="path">Services\Fanar</span> by hand, and don't use <code>sc.exe delete</code> while Services is open: that is what leaves it half removed.</p></div></div>
 
 <h2 id="status-page">Status page for the helpdesk</h2>
 <p>Fanar can show a read-only page that anyone on the office network can open without signing in, for example on the helpdesk's screen: <code>https://SERVER-NAME:8443/status.html</code>.</p>

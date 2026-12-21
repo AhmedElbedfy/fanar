@@ -8,7 +8,7 @@ import (
 // Version is the app version. The release workflow checks that a tag
 // matches it, so bump it with res/fanar.rc, res/fanar.manifest, README.md
 // and CHANGELOG.md.
-const Version = "1.14.0"
+const Version = "1.14.1"
 
 // Tag is set by the release workflow from the git tag it builds, with
 // -ldflags "-X fanar/internal/core.Tag=v1.14.0". Other builds leave it empty.
