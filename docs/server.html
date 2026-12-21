@@ -122,10 +122,10 @@
 
 <h2 id="install">Install it on Windows Server</h2>
 <ol class="steps">
-  <li><b>Copy fanar.exe to the server</b>Download it from the Releases page and <a href="install.html#by-hand">check its SHA-256</a> first.</li>
+  <li><b>Copy the program to the server</b>Download it from the Releases page and <a href="install.html#by-hand">check its SHA-256</a> first. From 1.14.0 on its name carries the version, such as <code>fanar-v1.14.0.exe</code>.</li>
   <li><b>Install the service</b>Open PowerShell with <span class="ui">Run as administrator</span> in that folder, and run:
-<pre data-lang="powershell"><code>.\fanar.exe service install | Out-Host</code></pre>
-    It prints the program and data folders, the address, and where the setup code is. <code>| Out-Host</code> makes PowerShell wait for the command and show what it says.</li>
+<pre data-lang="powershell"><code>.\fanar-v1.14.0.exe service install | Out-Host</code></pre>
+    Use the name you downloaded. Whatever it is called, it is installed as <span class="path">C:\Program Files\Fanar\fanar.exe</span>, so the service path never changes. It prints the program and data folders, the address, and where the setup code is. <code>| Out-Host</code> makes PowerShell wait for the command and show what it says.</li>
   <li><b>Read the setup code</b>Open <span class="path">C:\ProgramData\Fanar\setup-code.txt</span> on the server and copy the code. Only someone at the server can read it, so nobody else on the network can claim the empty server. The code changes each time Fanar starts, and the file is deleted once the admin exists.
 <pre data-lang="powershell"><code>Get-Content C:\ProgramData\Fanar\setup-code.txt</code></pre></li>
   <li><b>Open Fanar in a browser</b>Go to <code>https://SERVER-NAME:8443/</code>. The browser warns about the certificate the first time, because Fanar made it itself. <a href="#certificate">Check the fingerprint</a> before you continue.</li>
@@ -175,7 +175,7 @@
 <div class="call stop"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8.5 8.5 7 7M15.5 8.5l-7 7"/></svg><div><p>Never publish Fanar to the internet with a port forward or a reverse proxy. It is built for the office network only.</p></div></div>
 
 <h2 id="commands">Commands</h2>
-<p>Run these in PowerShell as an administrator, in the folder with <code>fanar.exe</code>.</p>
+<p>Run these in PowerShell as an administrator, in <span class="path">C:\Program Files\Fanar</span>, where <code>service install</code> put <code>fanar.exe</code>. From the folder you downloaded to, use that file's name instead, such as <code>.\fanar-v1.14.0.exe</code>.</p>
 <pre data-lang="powershell"><code>.\fanar.exe service install | Out-Host     # install or update, and start
 .\fanar.exe service status | Out-Host
 .\fanar.exe service stop | Out-Host
@@ -188,9 +188,9 @@
 
 <h2 id="update">Update the server</h2>
 <ol class="steps">
-  <li><b>Download and check the new fanar.exe</b>From the Releases page, with <a href="install.html#by-hand">its SHA-256</a>.</li>
-  <li><b>Run the install again</b>From the folder with the new file, as an administrator. It stops the service, replaces the program, and starts it again. Your data, accounts and settings stay.
-<pre data-lang="powershell"><code>.\fanar.exe service install | Out-Host</code></pre></li>
+  <li><b>Download and check the new program</b>From the Releases page, with <a href="install.html#by-hand">its SHA-256</a>.</li>
+  <li><b>Run the install again</b>From the folder with the new file, as an administrator. It stops the service, replaces <span class="path">C:\Program Files\Fanar\fanar.exe</span>, and starts it again. Your data, accounts and settings stay.
+<pre data-lang="powershell"><code>.\fanar-v1.14.0.exe service install | Out-Host</code></pre></li>
   <li><b>Check it</b>The version shows in <span class="ui">Settings &gt; About</span>. Run your <code>netsh</code> line again if you widened the firewall rule.</li>
 </ol>
 

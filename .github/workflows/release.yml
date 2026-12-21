@@ -1,4 +1,4 @@
-# Push a tag such as v1.1.0 to publish fanar.exe as a GitHub release.
+# Push a tag such as v1.14.0 to publish fanar-v1.14.0.exe as a GitHub release.
 # install.ps1 downloads the newest release.
 name: release
 
@@ -30,8 +30,13 @@ jobs:
           GOOS: windows
           GOARCH: amd64
         run: |
-          go build -trimpath -ldflags "-s -w -H windowsgui -X fanar/internal/core.Tag=$GITHUB_REF_NAME" -o fanar.exe .
-          sha256sum fanar.exe | cut -d' ' -f1 > fanar.exe.sha256
+          # The download carries the version, such as fanar-v1.14.0.exe, so
+          # people can tell their copies apart. install.ps1 and the service
+          # still install it as fanar.exe, so shortcuts keep working.
+          exe="fanar-$GITHUB_REF_NAME.exe"
+          go build -trimpath -ldflags "-s -w -H windowsgui -X fanar/internal/core.Tag=$GITHUB_REF_NAME" -o "$exe" .
+          sha256sum "$exe" | cut -d' ' -f1 > "$exe.sha256"
+          echo "FANAR_EXE=$exe" >> "$GITHUB_ENV"
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
@@ -39,7 +44,7 @@ jobs:
         # (that is what made the v1.3.0 build fail): add the files to it.
         run: |
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" fanar.exe fanar.exe.sha256 --clobber
+            gh release upload "$GITHUB_REF_NAME" "$FANAR_EXE" "$FANAR_EXE.sha256" --clobber
           else
-            gh release create "$GITHUB_REF_NAME" fanar.exe fanar.exe.sha256 --title "Fanar $GITHUB_REF_NAME" --generate-notes
+            gh release create "$GITHUB_REF_NAME" "$FANAR_EXE" "$FANAR_EXE.sha256" --title "Fanar $GITHUB_REF_NAME" --generate-notes
           fi

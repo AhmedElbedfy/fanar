@@ -5,9 +5,9 @@
 <pre data-lang="powershell"><code>irm https://raw.githubusercontent.com/AhmedElbedfy/fanar/main/install.ps1 | iex</code></pre>
 <p>The script does five things, in this order:</p>
 <ol class="steps">
-  <li><b>Finds the newest release</b>It asks GitHub for the newest Fanar release and its two files: <code>fanar.exe</code> and <code>fanar.exe.sha256</code>.</li>
+  <li><b>Finds the newest release</b>It asks GitHub for the newest Fanar release and its two files: the program, such as <code>fanar-v1.14.0.exe</code>, and its <code>.sha256</code> checksum. Releases before 1.14.0 name the program <code>fanar.exe</code>.</li>
   <li><b>Downloads and checks it</b>It downloads both and compares the program's SHA-256 with the published one. If they differ, it stops and installs nothing.</li>
-  <li><b>Puts it in your user folder</b>It moves <code>fanar.exe</code> to <span class="path">%LOCALAPPDATA%\Programs\Fanar</span>.</li>
+  <li><b>Puts it in your user folder</b>It saves it as <code>fanar.exe</code> in <span class="path">%LOCALAPPDATA%\Programs\Fanar</span>. The installed name stays the same at every update, so the shortcut keeps working.</li>
   <li><b>Adds it to the Start menu</b>A shortcut named Fanar.</li>
   <li><b>Starts it</b>The map opens in its own window, and a lighthouse icon appears near the clock.</li>
 </ol>
@@ -16,13 +16,14 @@
 
 <h2 id="by-hand">Install by hand</h2>
 <ol class="steps">
-  <li><b>Download both files</b>From the newest release on the <a href="https://github.com/AhmedElbedfy/fanar/releases">Releases page</a>, download <code>fanar.exe</code> and <code>fanar.exe.sha256</code>.</li>
+  <li><b>Download both files</b>From the newest release on the <a href="https://github.com/AhmedElbedfy/fanar/releases">Releases page</a>, download the program and its checksum. From 1.14.0 on, their names carry the version, such as <code>fanar-v1.14.0.exe</code> and <code>fanar-v1.14.0.exe.sha256</code>, so you can tell your copies apart. Earlier releases use <code>fanar.exe</code>.</li>
   <li><b>Put it in a folder you can write to</b>For example <span class="path">C:\Tools\Fanar</span>. Fanar keeps its data in a <span class="path">data</span> folder beside the program, so not <span class="path">C:\Program Files</span>.</li>
-  <li><b>Check the download before you run it</b>Open PowerShell in that folder and run both lines. The two values must be the same.
-<pre data-lang="powershell"><code>(Get-FileHash .\fanar.exe -Algorithm SHA256).Hash.ToLower()
-Get-Content .\fanar.exe.sha256</code></pre></li>
-  <li><b>Run it</b>Double-click <code>fanar.exe</code>.</li>
+  <li><b>Check the download before you run it</b>Open PowerShell in that folder and run both lines, with the name you downloaded. The two values must be the same.
+<pre data-lang="powershell"><code>(Get-FileHash .\fanar-v1.14.0.exe -Algorithm SHA256).Hash.ToLower()
+Get-Content .\fanar-v1.14.0.exe.sha256</code></pre></li>
+  <li><b>Run it</b>Double-click the program.</li>
 </ol>
+<div class="call tip"><i data-icon="check"></i><div><p><span class="t">Keep the version in the name, or not</span>Fanar finds its <span class="path">data</span> folder beside the program whatever the file is called. If a shortcut or Start with Windows points to it, rename it to <code>fanar.exe</code>, so the shortcut keeps working after each update.</p></div></div>
 <div class="call stop"><i data-icon="stop"></i><div><p><span class="t">If the checksum doesn't match</span>Delete the file and don't run it. Download it again from the Releases page.</p></div></div>
 
 <h3 id="smartscreen">"Windows protected your PC"</h3>
@@ -54,9 +55,9 @@ fanar.exe -data D:\Fanar   use another data folder</code></pre>
 <p>Two ways, and both keep your maps, settings and history:</p>
 <ul>
   <li><strong>With the install line:</strong> quit Fanar from the tray, then run the same line again. It downloads the newest release, checks it and starts it.</li>
-  <li><strong>By hand:</strong> quit Fanar, replace <code>fanar.exe</code>, and start it again. The <span class="path">data</span> folder stays as it is.</li>
+  <li><strong>By hand:</strong> quit Fanar, put the new program in the same folder (named <code>fanar.exe</code> if a shortcut points to that name), and start it again. The <span class="path">data</span> folder stays as it is.</li>
 </ul>
-<p>For a server, run <code>service install</code> again with the new <code>fanar.exe</code>. See <a href="server.html#update">Update the server</a>.</p>
+<p>For a server, run <code>service install</code> again with the new program, such as <code>fanar-v1.14.0.exe</code>. See <a href="server.html#update">Update the server</a>.</p>
 <p>Which version you run is at the bottom of the side bar and in <span class="ui">Settings &gt; About</span>: <code>v@VERSION@</code> for a release from GitHub, or <code>@VERSION@ dev (commit abc1234)</code> for a build of your own.</p>
 
 <h2 id="remove">Remove Fanar</h2>
