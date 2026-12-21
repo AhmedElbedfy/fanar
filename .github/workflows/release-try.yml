@@ -1,0 +1,33 @@
+# Temporary: tries the release build with the updated actions. Publishes nothing.
+name: release-try
+
+on:
+  push:
+    branches: [try-action-updates]
+
+permissions:
+  contents: read
+
+jobs:
+  release-try:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: stable
+          check-latest: true
+      - name: Test
+        run: go test ./...
+      - name: Build
+        env:
+          CGO_ENABLED: "0"
+          GOOS: windows
+          GOARCH: amd64
+        run: |
+          go version
+          go build -trimpath -ldflags "-s -w -H windowsgui -X fanar/internal/core.Tag=v0.0.0-try" -o fanar.exe .
+          sha256sum fanar.exe | cut -d' ' -f1 > fanar.exe.sha256
+          ls -l fanar.exe fanar.exe.sha256
+          head -c 2 fanar.exe | od -c | head -1
+          go version -m fanar.exe | head -5
