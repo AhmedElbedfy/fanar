@@ -41,14 +41,16 @@ On Windows 10 or 11, paste this into PowerShell. No admin rights are needed:
 irm https://raw.githubusercontent.com/AhmedElbedfy/fanar/main/install.ps1 | iex
 ```
 
-It downloads the newest `fanar.exe` from [Releases](https://github.com/AhmedElbedfy/fanar/releases), checks its SHA-256, puts it in `%LOCALAPPDATA%\Programs\Fanar`, adds Fanar to the Start menu and starts it. Run the same line again to update. Your maps stay as they are.
+It downloads the newest release from [Releases](https://github.com/AhmedElbedfy/fanar/releases), checks its SHA-256, puts it in `%LOCALAPPDATA%\Programs\Fanar` as `fanar.exe`, adds Fanar to the Start menu and starts it. Run the same line again to update. Your maps stay as they are, and the Start menu shortcut keeps working because the installed name doesn't change.
 
-To install by hand, download `fanar.exe` and `fanar.exe.sha256` from the newest release and put `fanar.exe` in a folder you can write to, for example `C:\Tools\Fanar`. Or [build it](#build) yourself. Check the download before you run it: the two values must be the same.
+To install by hand, download the program and its checksum from the newest release. From 1.14.0 on, their names carry the version, such as `fanar-v1.14.0.exe` and `fanar-v1.14.0.exe.sha256`, so you can tell your copies apart; earlier releases use `fanar.exe`. Put the program in a folder you can write to, for example `C:\Tools\Fanar`. Or [build it](#build) yourself. Check the download before you run it, using the name you downloaded: the two values must be the same.
 
 ```powershell
-(Get-FileHash .\fanar.exe -Algorithm SHA256).Hash.ToLower()
-Get-Content .\fanar.exe.sha256
+(Get-FileHash .\fanar-v1.14.0.exe -Algorithm SHA256).Hash.ToLower()
+Get-Content .\fanar-v1.14.0.exe.sha256
 ```
+
+Fanar finds its `data` folder beside the program whatever the file is called. If a shortcut or **Start with Windows** points to it, rename it to `fanar.exe` so the shortcut keeps working after each update.
 
 **"Windows protected your PC":** `fanar.exe` is not code-signed, so Windows SmartScreen may warn the first time you run a copy you downloaded in a browser. The install line above checks the checksum and usually doesn't get this warning. For a copy you downloaded by hand, check the checksum as shown, then choose **More info** and **Run anyway**. If the checksum doesn't match, delete the file and don't run it.
 
@@ -604,6 +606,8 @@ In **Settings > Security > Active Directory sign-in**, an admin can let people s
 
 ### Commands
 
+Run these as an administrator in `C:\Program Files\Fanar`, where `service install` put `fanar.exe`. From the folder you downloaded to, use that file's name instead, such as `.\fanar-v1.14.0.exe`.
+
 ```powershell
 .\fanar.exe service install | Out-Host     # install or update, and start
 .\fanar.exe service status | Out-Host
@@ -615,7 +619,7 @@ In **Settings > Security > Active Directory sign-in**, an admin can let people s
 .\fanar.exe user reset NAME | Out-Host     # new temporary password; add -totp to remove two-step login
 ```
 
-`| Out-Host` makes PowerShell wait for the command and show what it says. To update, run `service install` again with the new `fanar.exe`.
+`| Out-Host` makes PowerShell wait for the command and show what it says. To update, run `service install` again with the new program, such as `.\fanar-v1.14.0.exe service install`. It is always installed as `C:\Program Files\Fanar\fanar.exe`, so the service keeps the same path.
 
 Linux, Proxmox and Docker come later. On Linux you can try server mode in the foreground with `fanar -server -data ./data`.
 
@@ -695,8 +699,8 @@ Nobody uploads `fanar.exe` by hand. A tag starting with `v` starts the workflow 
 1. checks out the code at the tag and installs the newest Go,
 2. runs every test, and stops if one fails,
 3. checks that the tag matches `Version` in `internal/core/version.go`, and stops if not,
-4. builds `fanar.exe` for Windows with the tag inside it, so the window shows `v1.13.0`,
-5. writes its SHA-256 to `fanar.exe.sha256`,
+4. builds the program for Windows with the tag inside it and in its name, such as `fanar-v1.14.0.exe`, so the window shows `v1.14.0`,
+5. writes its SHA-256 to `fanar-v1.14.0.exe.sha256`,
 6. attaches both files to the release, or adds them to a release made by hand on GitHub.
 
 It takes about 2 minutes. Follow it in the **Actions** tab under **release**. `install.ps1` refuses a download whose checksum doesn't match.

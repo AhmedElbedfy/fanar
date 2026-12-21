@@ -170,7 +170,7 @@
 <h2 id="releases">Releases you can check</h2>
 <ul>
   <li>Nobody uploads <code>fanar.exe</code> by hand: GitHub Actions builds it from the tagged code after every test passes.</li>
-  <li>Each release has <code>fanar.exe.sha256</code>, and <code>install.ps1</code> refuses a download that doesn't match. <a href="install.html#by-hand">Check it by hand</a> the same way.</li>
+  <li>Each release has a <code>.sha256</code> checksum beside the program, and <code>install.ps1</code> refuses a download that doesn't match. <a href="install.html#by-hand">Check it by hand</a> the same way.</li>
   <li>CI runs <code>govulncheck</code> for known vulnerabilities in Go and the libraries, and <code>gitleaks</code> for secrets committed by mistake, on every pull request.</li>
   <li>Three outside libraries only: <code>gosnmp</code>, <code>golang.org/x/crypto</code> and <code>golang.org/x/sys</code>.</li>
 </ul>

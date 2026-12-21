@@ -162,7 +162,7 @@ go run . -server -data ./data-server   # server mode in the foreground: https://
 git pull
 git tag v1.13.0
 git push origin v1.13.0</code></pre></li>
-  <li><b>GitHub builds it</b>The release workflow runs every test, checks that the tag matches <code>Version</code>, builds <code>fanar.exe</code> with the tag inside it, writes <code>fanar.exe.sha256</code>, and attaches both to the release. It takes about 2 minutes; follow it in the <span class="ui">Actions</span> tab.</li>
+  <li><b>GitHub builds it</b>The release workflow runs every test, checks that the tag matches <code>Version</code>, builds the program with the tag inside it and in its name, such as <code>fanar-v1.14.0.exe</code>, writes its <code>.sha256</code> checksum, and attaches both to the release. It takes about 2 minutes; follow it in the <span class="ui">Actions</span> tab.</li>
 </ol>
 <p>To rebuild <code>rsrc_windows_amd64.syso</code> with LLVM on any system:</p>
 <pre data-lang="bash"><code>cd res

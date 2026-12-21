@@ -1,8 +1,10 @@
 # Installs or updates Fanar for this Windows user. No admin rights needed.
 #   irm https://raw.githubusercontent.com/AhmedElbedfy/fanar/main/install.ps1 | iex
-# It downloads the newest fanar.exe from the GitHub releases, checks its
-# SHA-256, puts it in %LOCALAPPDATA%\Programs\Fanar, adds a Start menu
-# shortcut and starts it. Your maps in the data folder beside it are kept.
+# It downloads the newest release (fanar-v1.14.0.exe and newer, fanar.exe
+# before), checks its SHA-256, installs it as fanar.exe in
+# %LOCALAPPDATA%\Programs\Fanar so the shortcut keeps working across updates,
+# adds a Start menu shortcut and starts it. Your maps in the data folder
+# beside it are kept.
 
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
@@ -12,16 +14,18 @@ $repo = 'AhmedElbedfy/fanar'
 $dir = Join-Path $env:LOCALAPPDATA 'Programs\Fanar'
 $exe = Join-Path $dir 'fanar.exe'
 
-if (Get-Process -Name fanar -ErrorAction SilentlyContinue) {
+if (Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '^fanar(-v\d+\.\d+\.\d+)?$' }) {
     Write-Host 'Fanar is running. Right-click the lighthouse near the clock, choose "Quit and stop monitoring", then run this again.' -ForegroundColor Yellow
     return
 }
 
 Write-Host 'Finding the newest Fanar release...'
 $rel = Invoke-RestMethod "https://api.github.com/repos/$repo/releases/latest" -Headers @{ 'User-Agent' = 'fanar-install' }
-$bin = $rel.assets | Where-Object name -eq 'fanar.exe'
-$sum = $rel.assets | Where-Object name -eq 'fanar.exe.sha256'
-if (-not $bin -or -not $sum) { throw "Release $($rel.tag_name) has no fanar.exe." }
+# fanar-v1.14.0.exe from 1.14.0 on, fanar.exe before.
+$bin = $rel.assets | Where-Object { $_.name -match '^fanar(-v\d+\.\d+\.\d+)?\.exe$' } | Select-Object -First 1
+if (-not $bin) { throw "Release $($rel.tag_name) has no Fanar program." }
+$sum = $rel.assets | Where-Object name -eq "$($bin.name).sha256"
+if (-not $sum) { throw "Release $($rel.tag_name) has no checksum for $($bin.name)." }
 
 $tmp = Join-Path ([IO.Path]::GetTempPath()) ('fanar-' + [Guid]::NewGuid().ToString('N'))
 try {
@@ -45,5 +49,5 @@ $sh.WorkingDirectory = $dir
 $sh.Description = 'Fanar network monitor'
 $sh.Save()
 
-Write-Host "Installed in $dir" -ForegroundColor Green
+Write-Host "Installed Fanar $($rel.tag_name) in $dir as fanar.exe" -ForegroundColor Green
 Start-Process $exe

@@ -2,6 +2,10 @@
 
 One entry per version. Newest first.
 
+## Unreleased
+
+- **The download carries the version in its name**, such as `fanar-v1.14.0.exe` and `fanar-v1.14.0.exe.sha256`, so copies are easy to tell apart. The one-line install and `service install` still install it as `fanar.exe`, so the Start menu shortcut, Start with Windows and the service keep working after updates. `install.ps1` takes both the new name and the old `fanar.exe` of earlier releases.
+
 ## 1.13.0 (2026-12-20)
 
 Right-click menus, selecting several devices anywhere, and drag and drop.
