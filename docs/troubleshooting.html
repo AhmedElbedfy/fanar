@@ -6,7 +6,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Troubleshooting · Fanar docs</title>
-<meta name="description" content="Symptoms and fixes: SmartScreen, certificate warnings, devices that look down, alerts that don&#39;t arrive, and locked accounts.">
+<meta name="description" content="Symptoms and fixes: SmartScreen, antivirus false positives, a server install step by step, a service that won&#39;t start, certificate warnings, devices that look down, alerts that don&#39;t arrive, and locked accounts.">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#fbfdfd" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0c1c2a" media="(prefers-color-scheme: dark)">
@@ -88,13 +88,48 @@
       <header class="doc-head">
         <p class="crumb">Help</p>
         <h1>Troubleshooting</h1>
-        <p class="desc">Symptoms and fixes: SmartScreen, certificate warnings, devices that look down, alerts that don&#39;t arrive, and locked accounts.</p>
+        <p class="desc">Symptoms and fixes: SmartScreen, antivirus false positives, a server install step by step, a service that won&#39;t start, certificate warnings, devices that look down, alerts that don&#39;t arrive, and locked accounts.</p>
       </header>
       <p class="lede">Find the symptom, then try the fixes in order. Most answers start in the device's panel: it says why the device has its color and what each check last returned.</p>
 
 <h2 id="install">Installing and starting</h2>
 <details id="smartscreen"><summary>"Windows protected your PC" when I run fanar.exe</summary><div>
   <p><code>fanar.exe</code> isn't code-signed. Check the download's SHA-256 against its <code>.sha256</code> file from the same release, as in <a href="install.html#by-hand">Install by hand</a>. If they match, choose <span class="ui">More info</span>, then <span class="ui">Run anyway</span>. If they don't, delete the file.</p>
+</div></details>
+<details id="antivirus"><summary>The antivirus or EDR deletes, quarantines or blocks fanar.exe</summary><div>
+  <p>This applies to any antivirus or EDR product, such as Kaspersky, Microsoft Defender, ESET, Sophos, Bitdefender, Trend Micro, Symantec or CrowdStrike.</p>
+  <p><b>Signs</b></p>
+  <ul>
+    <li><code>fanar.exe</code> disappears from the download folder or from <span class="path">C:\Program Files\Fanar</span>.</li>
+    <li>The security product reports it as deleted, quarantined, blocked, "suspicious", "not-a-virus" or a heuristic detection (often named <code>HEUR:</code>, <code>Trojan:Win64/...!ml</code> or <code>Generic</code>).</li>
+    <li>The service fails with <em>error 2: The system cannot find the file specified</em>, or stays at <span class="ui">Starting</span>, or PC mode closes as soon as it opens.</li>
+  </ul>
+  <p><b>Why</b> <code>fanar.exe</code> isn't code-signed, few PCs have seen it, and it does things security tools watch: it pings and scans addresses, opens SSH and SNMP sessions, copies itself to Program Files, adds a firewall rule and runs as a service. Products that score files by reputation, machine learning or behaviour can take that for malware. It is a false positive only if the file is the one that was published, so always check that first.</p>
+  <ol>
+    <li><b>Check the file is genuine.</b> Its SHA-256 must match the <code>.sha256</code> file of the same release (see <a href="#server-step-by-step">step 2 of the server guide</a>). If they differ, don't allow it: delete it and download it again.</li>
+    <li><b>Find the detection.</b> Note the detection name, date and path in the product's event list (quarantine, protection history, detections or reports). You need them for the exclusion request and the false positive report.</li>
+    <li><b>Restore it</b> from quarantine, or download it again and check its SHA-256.</li>
+    <li><b>Allow only this program.</b> Every product has the same two kinds of entry; ask for both, for the file and not for folders:
+      <div class="tbl"><table>
+        <thead><tr><th>Entry</th><th>What it does</th><th>Value</th></tr></thead>
+        <tbody>
+          <tr><td>Scan exclusion (file)</td><td>Stops the file being scanned and deleted</td><td><span class="path">C:\Program Files\Fanar\fanar.exe</span>, or its SHA-256</td></tr>
+          <tr><td>Trusted application or process exclusion</td><td>Stops behaviour monitoring blocking what it does (pings, SSH, firewall rule)</td><td>The same file</td></tr>
+        </tbody>
+      </table></div>
+      Examples, where the menu names may differ between versions:
+      <ul>
+        <li><b>Kaspersky Endpoint Security:</b> <span class="ui">Settings &gt; General settings &gt; Exclusions and detection types</span>: a scan exclusion for the file, and a trusted application with <span class="ui">Do not monitor application activity</span>.</li>
+        <li><b>Microsoft Defender</b>, as an administrator:
+<pre data-lang="powershell"><code>Add-MpPreference -ExclusionPath 'C:\Program Files\Fanar\fanar.exe'</code></pre></li>
+        <li><b>Other products:</b> look for "exclusions", "allowed applications" or "trusted processes" in the policy.</li>
+      </ul>
+    </li>
+    <li><b>Managed PCs and servers.</b> When a console manages the security product (Kaspersky Security Center, Intune, ESET PROTECT, Sophos Central and the like), local changes are locked or overwritten. Send the security admin the file path, its SHA-256, the detection name and the release link, and ask for the two entries in the policy of that machine only. An exclusion by SHA-256 is the narrowest, but must be renewed for each version; one by path survives updates.</li>
+    <li><b>Install again</b> with <code>service install</code> (see the <a href="#server-step-by-step">server guide</a>), or start PC mode again. The data folder was not touched.</li>
+    <li><b>Report the false positive</b> to the vendor with the file or its SHA-256 and the release link, so later versions aren't caught. For example Kaspersky: <a href="https://opentip.kaspersky.com/">opentip.kaspersky.com</a>, or a request to Kaspersky support on a business licence; Microsoft: <a href="https://www.microsoft.com/wdsi/filesubmission">microsoft.com/wdsi/filesubmission</a>. Other vendors have their own false positive form.</li>
+  </ol>
+  <div class="call warn"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 2.5 20h19z"/><path d="M12 10v4M12 17h.01"/></svg><div><p>Every exclusion is a hole in your protection. Exclude <code>fanar.exe</code> only, never <span class="path">C:\ProgramData\Fanar</span>, a download folder or a whole drive, and check the SHA-256 again before you allow a new version.</p></div></div>
 </div></details>
 <details><summary>The install line fails with "404" or "Not Found"</summary><div>
   <p>The one-line install downloads from GitHub without signing in, so it works only while the repository is public and has a release. While it's private, <a href="install.html#by-hand">install by hand</a> from the Releases page while signed in to GitHub.</p>
@@ -173,6 +208,7 @@
 </div></details>
 
 <h2 id="server">Server mode</h2>
+<p>For a clean install with a check after each step, see <a href="#server-step-by-step">Server install, step by step</a> below.</p>
 <details id="which-address"><summary>The localhost page doesn't open</summary><div>
   <p>The address depends on how Fanar runs:</p>
   <div class="tbl"><table>
@@ -237,6 +273,57 @@ Get-WinEvent -FilterHashtable @{LogName='System'; ProviderName='Service Control 
   </ol>
 </div></details>
 
+<h2 id="server-step-by-step">Server install, step by step, with checks</h2>
+<p>A clean install of server mode with a check after each step and a way back. Use it for a first install, or to start again after a failed one. Run everything on the server, in PowerShell opened with <span class="ui">Run as administrator</span>. Replace <code>X.Y.Z</code> with the version you download, such as <code>1.14.1</code>.</p>
+<ol class="steps">
+  <li><b>Get ready</b>
+    <ul>
+      <li>If an older Fanar service is there or stuck, remove it first, as in <a href="server.html#force-remove">When the service won't stop or won't go away</a>. This must answer <em>1060: The specified service does not exist</em>:
+<pre data-lang="powershell"><code>sc.exe query Fanar</code></pre></li>
+      <li>Quit Fanar in PC mode on this machine: right-click the lighthouse near the clock, <span class="ui">Quit and stop monitoring</span>.</li>
+      <li>Nothing may be listening on port 8443. This must print nothing:
+<pre data-lang="powershell"><code>Get-NetTCPConnection -LocalPort 8443 -State Listen -ErrorAction SilentlyContinue</code></pre></li>
+      <li>If an antivirus or EDR runs on the server, get <code>fanar.exe</code> allowed first, as in <a href="#antivirus">The antivirus or EDR deletes fanar.exe</a>.</li>
+    </ul>
+  </li>
+  <li><b>Download and check the program</b>From the newest release on the <a href="https://github.com/AhmedElbedfy/fanar/releases/latest">Releases page</a>, download <code>fanar-vX.Y.Z.exe</code> and <code>fanar-vX.Y.Z.exe.sha256</code> into one folder, for example <span class="path">C:\Tools\Fanar</span>. Then compare them; the two lines must be the same:
+<pre data-lang="powershell"><code>cd C:\Tools\Fanar
+(Get-FileHash .\fanar-vX.Y.Z.exe -Algorithm SHA256).Hash.ToLower()
+(Get-Content .\fanar-vX.Y.Z.exe.sha256).Trim()</code></pre>
+    If they differ, delete both files and download them again.</li>
+  <li><b>Install the service</b>
+<pre data-lang="powershell"><code>.\fanar-vX.Y.Z.exe service install | Out-Host</code></pre>
+    It copies the program to <span class="path">C:\Program Files\Fanar\fanar.exe</span>, makes <span class="path">C:\ProgramData\Fanar</span> that only administrators and the service can open, adds the service <strong>Fanar</strong> (automatic start, runs as LocalService), adds the firewall rule <strong>Fanar</strong> (TCP 8443, local subnet only) and starts it. It prints the address and where the setup code is.</li>
+  <li><b>Check that it runs</b>
+<pre data-lang="powershell"><code>&amp; 'C:\Program Files\Fanar\fanar.exe' service status | Out-Host      # running (process N)
+Get-NetTCPConnection -LocalPort 8443 -State Listen                    # one line, state Listen
+Get-Content C:\ProgramData\Fanar\fanar.log -Tail 10                   # "server mode on https://..."</code></pre>
+    If it isn't running, see <a href="#service-wont-start">The service won't start</a>.</li>
+  <li><b>Create the first admin</b>
+    <ul>
+      <li>Read the setup code:
+<pre data-lang="powershell"><code>Get-Content C:\ProgramData\Fanar\setup-code.txt</code></pre></li>
+      <li>Open <code>https://localhost:8443/</code> on the server. Note <strong>https</strong> and port 8443; <code>http://127.0.0.1:8470/</code> is PC mode.</li>
+      <li>The browser warns about the certificate. Before you continue, compare its SHA-256 fingerprint with this line:
+<pre data-lang="powershell"><code>Select-String -Path C:\ProgramData\Fanar\fanar.log -Pattern 'certificate SHA-256' | Select-Object -Last 1</code></pre></li>
+      <li>Enter the setup code, then a name and a password of at least 12 characters.</li>
+    </ul>
+  </li>
+  <li><b>Check from another PC</b>On a PC in the office network:
+<pre data-lang="powershell"><code>Test-NetConnection SERVER-NAME -Port 8443        # TcpTestSucceeded : True</code></pre>
+    Then open <code>https://SERVER-NAME:8443/</code>. A PC on another subnet or a VPN can't connect until you widen the firewall rule and add its network to <code>allow</code> in <span class="path">C:\ProgramData\Fanar\server.json</span>, as in <a href="server.html#firewall">The firewall rule</a>. For example, for 198.51.100.0/24:
+<pre data-lang="powershell"><code>netsh advfirewall firewall set rule name="Fanar" new remoteip=localsubnet,198.51.100.0/24</code></pre></li>
+  <li><b>Bring your map and people</b>In PC mode, <span class="ui">Settings &gt; Your map &gt; Download the map</span>; on the server, <span class="ui">Load a map file</span>. Enter the Telegram, Discord, email and SNMP keys again on the server, because Windows seals them to the account that saved them. Add people in <span class="ui">Settings &gt; People</span>.</li>
+  <li><b>Check after a restart</b>Restart the server once and run the checks of step 4 again. The service starts by itself.</li>
+</ol>
+<h3 id="server-rollback">Roll back</h3>
+<p>To remove the service and its firewall rule and keep the data (maps, accounts, keys):</p>
+<pre data-lang="powershell"><code>&amp; 'C:\Program Files\Fanar\fanar.exe' service uninstall | Out-Host
+sc.exe query Fanar                                                    # 1060: does not exist</code></pre>
+<p>PC mode works again as before. Installing again later keeps the data. To also delete the program and every map, account, key and history, <a href="backup.html#snapshot">make a backup file</a> first if you may need it, then:</p>
+<pre data-lang="powershell"><code>Remove-Item -Recurse -Force 'C:\Program Files\Fanar', 'C:\ProgramData\Fanar'</code></pre>
+<div class="call stop"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8.5 8.5 7 7M15.5 8.5l-7 7"/></svg><div><p>That last command can't be undone.</p></div></div>
+
 <h2 id="still">Still stuck</h2>
 <p>Open an issue on GitHub with the version (in <span class="ui">Settings &gt; About</span>), what you did and what you saw. Remove addresses, names and keys first. For a security problem, use <a href="security.html#report">a private report</a> instead.</p>
 
@@ -256,6 +343,8 @@ Get-WinEvent -FilterHashtable @{LogName='System'; ProviderName='Service Control 
         <li class="l2"><a href="#snmp">SNMP</a></li>
         <li class="l2"><a href="#alerts">Alerts</a></li>
         <li class="l2"><a href="#server">Server mode</a></li>
+        <li class="l2"><a href="#server-step-by-step">Server install, step by step, with checks</a></li>
+        <li class="l3"><a href="#server-rollback">Roll back</a></li>
         <li class="l2"><a href="#still">Still stuck</a></li>
       </ul>
       <p class="top-link"><a href="#text">Back to top</a></p>

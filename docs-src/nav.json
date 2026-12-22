@@ -20,7 +20,7 @@
     {"slug": "signing", "title": "Code signing policy", "desc": "How the Windows program is signed, who approves a signature, and what the program sends over the network."}
   ]},
   {"name": "Help", "pages": [
-    {"slug": "troubleshooting", "title": "Troubleshooting", "desc": "Symptoms and fixes: SmartScreen, certificate warnings, devices that look down, alerts that don't arrive, and locked accounts."},
+    {"slug": "troubleshooting", "title": "Troubleshooting", "desc": "Symptoms and fixes: SmartScreen, antivirus false positives, a server install step by step, a service that won't start, certificate warnings, devices that look down, alerts that don't arrive, and locked accounts."},
     {"slug": "faq", "title": "Questions and answers", "desc": "Short answers to the questions people ask most about Fanar."},
     {"slug": "develop", "title": "Build and contribute", "desc": "Build fanar.exe from source, the code map, the rules for changes, releases, and how these docs are made."},
     {"slug": "changelog", "title": "Changelog", "desc": "What changed in each version of Fanar."}
