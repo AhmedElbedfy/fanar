@@ -79,7 +79,7 @@ llvm-rc -no-preprocess -fo fanar.res fanar.rc
 llvm-cvtres -machine:x64 -out:../rsrc_windows_amd64.syso fanar.res</code></pre>
 
 <h2 id="docs">These docs</h2>
-<p>The pages are written by hand as HTML fragments in <code>docs-src/pages</code>. <code>tools/docsgen</code> wraps them in <code>docs-src/layout.html</code>, builds the side bar, the search index and this changelog from <code>CHANGELOG.md</code>, puts the version from <code>internal/core</code> in, copies the window's fonts, and checks every link between pages. It writes the site to <code>docs/</code>, which GitHub Pages serves as it is.</p>
+<p>The pages are written by hand as HTML fragments in <code>docs-src/pages</code>. <code>tools/docsgen</code> wraps them in <code>docs-src/layout.html</code>, builds the side bar, the search index, <code>llms.txt</code> (a list of these pages for AI tools) and the changelog from <code>CHANGELOG.md</code>, puts the version from <code>internal/core</code> in, copies the window's fonts, and checks every link between pages. It writes the site to <code>docs/</code>, which GitHub Pages serves as it is.</p>
 <pre data-lang="bash"><code>go run ./tools/docsgen          # write docs/ after you edit docs-src/
 go run ./tools/docsgen -check   # what CI runs: fails if docs/ is out of date</code></pre>
 <ul>
