@@ -11,7 +11,8 @@
 -->
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
      xmlns:fw="http://wixtoolset.org/schemas/v4/wxs/firewall"
-     xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
+     xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui"
+     xmlns:util="http://wixtoolset.org/schemas/v4/wxs/util">
 
   <Package Name="Fanar" Manufacturer="Fanar" Version="$(var.Version)" Language="1033"
            UpgradeCode="4ED8CE51-D585-49DE-91C1-34E5514AF47F"
@@ -110,11 +111,11 @@
                         Description="Checks the network and serves the Fanar window over HTTPS on the office network."
                         Type="ownProcess" Start="auto" ErrorControl="normal" Vital="yes"
                         Account="NT AUTHORITY\LocalService"
-                        Arguments="-server -data &quot;[CommonAppDataFolder]Fanar&quot;" />
-        <ServiceConfigFailureActions OnInstall="yes" OnReinstall="yes" ResetPeriod="86400">
-          <Failure Action="restartService" Delay="10000" />
-          <Failure Action="restartService" Delay="60000" />
-        </ServiceConfigFailureActions>
+                        Arguments="-server -data &quot;[CommonAppDataFolder]Fanar&quot;">
+          <!-- Restart after a crash, twice a day at most. -->
+          <util:ServiceConfig FirstFailureActionType="restart" SecondFailureActionType="restart" ThirdFailureActionType="none"
+                              RestartServiceDelayInSeconds="10" ResetPeriodInDays="1" />
+        </ServiceInstall>
         <!-- Remove on install too: it takes over a service that "fanar
              service install" made before. An update stops it, swaps the
              program and starts it again. -->

@@ -106,6 +106,55 @@
 <div class="call note"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v5h1"/></svg><div><p>The one-line install downloads from GitHub without signing in, so it works only while the repository is public. While it is private, sign in to GitHub, <a href="#by-hand">install by hand</a> from the Releases page, or <a href="develop.html#build">build it yourself</a>.</p></div></div>
 <div class="call tip"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg><div><p>If Fanar is already running, the script stops and asks you to quit it first: right-click the lighthouse near the clock and choose <span class="ui">Quit and stop monitoring</span>, then run the line again.</p></div></div>
 
+<h2 id="msi">Install with the installer (MSI)</h2>
+<p>From 1.15.0 each release also has <code>fanar-vX.Y.Z.msi</code>: a Windows installer for every user of the PC, with a choice of <strong>PC mode</strong>, <strong>Server mode</strong> or both. It needs an administrator. Use it on a server, on a PC that several people share, or where an antivirus or EDR blocks <code>service install</code>: Windows Installer, not <code>fanar.exe</code>, then adds the service, the firewall rules and the folder permissions. See <a href="troubleshooting.html#hips">Kaspersky or another HIPS blocks service install</a>.</p>
+<ol class="steps">
+  <li><b>Download both files</b><code>fanar-vX.Y.Z.msi</code> and <code>fanar-vX.Y.Z.msi.sha256</code>, from the newest release on the <a href="https://github.com/AhmedElbedfy/fanar/releases/latest">Releases page</a>.</li>
+  <li><b>Check the download</b>The two lines must be the same.
+<pre data-lang="powershell"><code>(Get-FileHash .\fanar-vX.Y.Z.msi -Algorithm SHA256).Hash.ToLower()
+(Get-Content .\fanar-vX.Y.Z.msi.sha256).Trim()</code></pre></li>
+  <li><b>Run it</b>Double-click the MSI and choose <span class="ui">Next</span>. If SmartScreen warns, see <a href="#smartscreen">"Windows protected your PC"</a>.</li>
+  <li><b>Pick the modes</b>On the feature list, PC mode is on and Server mode is off. Click a mode to turn it on or off. Under PC mode, <span class="ui">Start with Windows</span> starts Fanar in the tray whenever someone signs in.</li>
+  <li><b>Install</b>Windows asks for an administrator. The last page says where to go next.</li>
+</ol>
+<div class="tbl"><table>
+  <thead><tr><th></th><th>PC mode</th><th>Server mode</th></tr></thead>
+  <tbody>
+    <tr><td>Program</td><td><span class="path">C:\Program Files\Fanar\fanar.exe</span>, and a Start menu shortcut for everyone</td><td>Its own copy, <span class="path">C:\Program Files\Fanar\Server\fanar.exe</span>, run by the service <strong>Fanar</strong> as LocalService</td></tr>
+    <tr><td>Data</td><td>Each Windows user's own <span class="path">%LOCALAPPDATA%\Fanar</span></td><td><span class="path">C:\ProgramData\Fanar</span>, only administrators, SYSTEM and the service</td></tr>
+    <tr><td>Address</td><td><code>http://127.0.0.1:8470/</code>, this PC only</td><td><code>https://SERVER-NAME:8443/</code>, firewall rules for the local subnet</td></tr>
+  </tbody>
+</table></div>
+<p><span class="path">C:\Program Files\Fanar\fanar.exe</span> is installed in both modes, so the commands such as <code>fanar.exe user list</code> are always there.</p>
+
+<h3 id="both">PC mode and Server mode on one machine</h3>
+<p>Pick both, and each keeps its own data: PC mode in your <span class="path">%LOCALAPPDATA%\Fanar</span>, the service in <span class="path">C:\ProgramData\Fanar</span>. They use different ports (8470 and 8443) and different copies of the program, so neither holds the other's files. Two things to know:</p>
+<ul>
+  <li>They are two separate Fanars. If both have the same devices on their maps, each checks them, so every device is pinged twice and alerts can come twice.</li>
+  <li>A map moves between them only by hand: <span class="ui">Download the map</span> in one, <span class="ui">Load a map file</span> in the other.</li>
+</ul>
+
+<h3 id="msi-silent">Silent install, for many PCs or servers</h3>
+<p>In PowerShell or a command prompt opened as an administrator:</p>
+<pre data-lang="powershell"><code>msiexec /i fanar-vX.Y.Z.msi /qn                      # PC mode
+msiexec /i fanar-vX.Y.Z.msi MODE=server /qn          # Server mode only
+msiexec /i fanar-vX.Y.Z.msi MODE=both /qn            # both
+msiexec /i fanar-vX.Y.Z.msi MODE=pc STARTUP=1 /qn    # PC mode, started at sign-in
+msiexec /i fanar-vX.Y.Z.msi MODE=server SERVERPORT=9443 /qn
+msiexec /i fanar-vX.Y.Z.msi /qn /l*v fanar-install.log   # with a log, for when it fails</code></pre>
+<p><code>SERVERPORT</code> only sets the port the firewall rules allow; Fanar's own port is <code>addr</code> in <a href="server.html#settings">server.json</a>, so set both. The installer remembers it for updates.</p>
+
+<h3 id="msi-update">Update with the installer</h3>
+<p>Run the newer MSI, by double-click or with <code>msiexec /i fanar-vX.Y.Z.msi /qn</code>. It keeps the modes you picked and the port, stops the service, replaces the program and starts the service again. Your maps, accounts, keys and history stay as they are, in both modes. An older MSI does not replace a newer one.</p>
+<p>Quit PC mode first (the lighthouse, <span class="ui">Quit and stop monitoring</span>), for every user who runs it. With the window open, the installer asks to close Fanar; in a silent update it may need a restart of Windows to replace the program.</p>
+<p>To change the modes later, open <span class="ui">Settings &gt; Apps &gt; Fanar &gt; Modify</span>, or run a newer MSI with <code>MODE=</code>.</p>
+
+<h3 id="msi-move">Moving from the one-line install or service install</h3>
+<ul>
+  <li><strong>The one-line install:</strong> the first time the installed PC mode starts, it copies your map, settings, keys and history from <span class="path">%LOCALAPPDATA%\Programs\Fanar\data</span> to <span class="path">%LOCALAPPDATA%\Fanar</span>. The old folder is left as it was. When the new one shows your map, quit the old Fanar, then delete <span class="path">%LOCALAPPDATA%\Programs\Fanar</span> and the old Fanar shortcut in your own Start menu, so only one Fanar starts.</li>
+  <li><strong><code>service install</code>:</strong> pick Server mode. The installer stops and replaces the old <strong>Fanar</strong> service and removes its firewall rule <strong>Fanar</strong>, and keeps <span class="path">C:\ProgramData\Fanar</span>. After that, update with the MSI; <code>fanar.exe service install</code> and <code>service uninstall</code> refuse to change a service the installer owns.</li>
+</ul>
+
 <h2 id="by-hand">Install by hand</h2>
 <ol class="steps">
   <li><b>Download both files</b>From the newest release on the <a href="https://github.com/AhmedElbedfy/fanar/releases">Releases page</a>, download the program and its checksum. From 1.14.0 on, their names carry the version, such as <code>fanar-v1.14.1.exe</code> and <code>fanar-v1.14.1.exe.sha256</code>, so you can tell your copies apart. Earlier releases use <code>fanar.exe</code>.</li>
@@ -144,19 +193,20 @@ fanar.exe -data D:\Fanar   use another data folder</code></pre>
 <p>The window is served on <code>127.0.0.1</code> only, so other PCs can't open it. To share Fanar with your team, use <a href="server.html">server mode</a>.</p>
 
 <h2 id="update">Update</h2>
-<p>Two ways, and both keep your maps, settings and history:</p>
+<p>Each way keeps your maps, settings and history:</p>
 <ul>
+  <li><strong>With the installer:</strong> run the newer MSI. See <a href="#msi-update">Update with the installer</a>.</li>
   <li><strong>With the install line:</strong> quit Fanar from the tray, then run the same line again. It downloads the newest release, checks it and starts it.</li>
   <li><strong>By hand:</strong> quit Fanar, put the new program in the same folder (named <code>fanar.exe</code> if a shortcut points to that name), and start it again. The <span class="path">data</span> folder stays as it is.</li>
 </ul>
-<p>For a server, run <code>service install</code> again with the new program, such as <code>fanar-v1.14.1.exe</code>. See <a href="server.html#update">Update the server</a>.</p>
+<p>For a server installed with <code>service install</code>, run it again with the new program, such as <code>fanar-v1.14.1.exe</code>. See <a href="server.html#update">Update the server</a>.</p>
 <p>Which version you run is at the bottom of the side bar and in <span class="ui">Settings &gt; About</span>: <code>v1.15.0</code> for a release from GitHub, or <code>1.15.0 dev (commit abc1234)</code> for a build of your own.</p>
 
 <h2 id="remove">Remove Fanar</h2>
 <ol class="steps">
   <li><b>Quit it</b>Right-click the lighthouse and choose <span class="ui">Quit and stop monitoring</span>.</li>
   <li><b>Keep a copy of your map, if you want it</b>Copy the <span class="path">data</span> folder somewhere safe, or <a href="backup.html#snapshot">make a backup file</a>.</li>
-  <li><b>Delete the folder</b>For the one-line install, delete <span class="path">%LOCALAPPDATA%\Programs\Fanar</span> and the Fanar shortcut in the Start menu, and remove any shortcut you put in <code>shell:startup</code>.</li>
+  <li><b>Remove it</b>Installed with the MSI: <span class="ui">Settings &gt; Apps &gt; Fanar &gt; Uninstall</span>, or <code>msiexec /x fanar-vX.Y.Z.msi /qn</code>. This removes the program, the shortcut, the service and its firewall rules, and keeps the data folders (<span class="path">%LOCALAPPDATA%\Fanar</span> and <span class="path">C:\ProgramData\Fanar</span>); delete them yourself if you want them gone. For the one-line install, delete <span class="path">%LOCALAPPDATA%\Programs\Fanar</span> and the Fanar shortcut in the Start menu, and remove any shortcut you put in <code>shell:startup</code>.</li>
 </ol>
 <p>To remove the server version, see <a href="server.html#uninstall">Uninstall the service</a>.</p>
 
@@ -172,6 +222,11 @@ fanar.exe -data D:\Fanar   use another data folder</code></pre>
       <p class="toc-h">On this page</p>
       <ul>
         <li class="l2"><a href="#one-line">Install with one line</a></li>
+        <li class="l2"><a href="#msi">Install with the installer (MSI)</a></li>
+        <li class="l3"><a href="#both">PC mode and Server mode on one machine</a></li>
+        <li class="l3"><a href="#msi-silent">Silent install, for many PCs or servers</a></li>
+        <li class="l3"><a href="#msi-update">Update with the installer</a></li>
+        <li class="l3"><a href="#msi-move">Moving from the one-line install or service install</a></li>
         <li class="l2"><a href="#by-hand">Install by hand</a></li>
         <li class="l3"><a href="#smartscreen">&#34;Windows protected your PC&#34;</a></li>
         <li class="l2"><a href="#start">Start Fanar</a></li>

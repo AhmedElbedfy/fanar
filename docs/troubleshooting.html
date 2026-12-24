@@ -96,6 +96,15 @@
 <details id="smartscreen"><summary>"Windows protected your PC" when I run fanar.exe</summary><div>
   <p><code>fanar.exe</code> isn't code-signed. Check the download's SHA-256 against its <code>.sha256</code> file from the same release, as in <a href="install.html#by-hand">Install by hand</a>. If they match, choose <span class="ui">More info</span>, then <span class="ui">Run anyway</span>. If they don't, delete the file.</p>
 </div></details>
+<details id="hips"><summary>Kaspersky or another HIPS blocks service install</summary><div>
+  <p>Fanar runs fine, but <code>fanar.exe service install</code> fails, stops halfway, or Kaspersky reports that it blocked an action.</p>
+  <p><b>Why</b> <code>service install</code> makes protected changes itself: it copies the program to <span class="path">C:\Program Files</span>, sets the data folder's permissions with <code>icacls</code>, adds a service and an event log source, and adds a firewall rule with <code>netsh</code>. Host intrusion prevention, such as Kaspersky's Host Intrusion Prevention, puts a new program that isn't signed in a restricted trust group, and that group may not do these things. Monitoring itself isn't affected.</p>
+  <p><b>Fix</b> Use the installer, <code>fanar-vX.Y.Z.msi</code> from 1.15.0, as in <a href="server.html#install-msi">Install it with the installer</a>. Windows Installer (<code>msiexec</code>, signed by Microsoft) makes the changes instead, and Fanar only runs as the service afterwards. It also takes over a half-made service from an earlier try. If <span class="path">C:\Program Files\Fanar\fanar.exe</span> was deleted or quarantined, allow it first as in the next answer.</p>
+  <p>If the MSI fails too, run it with a log and look for <em>Return value 3</em>, which marks the step that failed:</p>
+<pre data-lang="powershell"><code>msiexec /i fanar-vX.Y.Z.msi MODE=server /qn /l*v fanar-install.log
+Select-String -Path fanar-install.log -Pattern 'Return value 3' -Context 20,0</code></pre>
+  <p>On a managed PC, the security admin can also add <code>fanar.exe</code> to a trusted group, or allow its actions, in the policy for that server.</p>
+</div></details>
 <details id="antivirus"><summary>The antivirus or EDR deletes, quarantines or blocks fanar.exe</summary><div>
   <p>This applies to any antivirus or EDR product, such as Kaspersky, Microsoft Defender, ESET, Sophos, Bitdefender, Trend Micro, Symantec or CrowdStrike.</p>
   <p><b>Signs</b></p>
