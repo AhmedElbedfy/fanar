@@ -1,6 +1,6 @@
 # service
 
-Stamp: 1.14.1
+Stamp: 1.15.0
 
 Server mode as a Windows service. Linux, Proxmox and Docker come later; on those systems the functions return an error that says to run `fanar -server` in the foreground.
 
