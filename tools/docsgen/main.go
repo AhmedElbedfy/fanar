@@ -84,6 +84,7 @@ const (
 	srcDir   = "docs-src"
 	outDir   = "docs"
 	repoURL  = "https://github.com/AhmedElbedfy/fanar"
+	siteURL  = "https://ahmedelbedfy.github.io/fanar/"
 	maxEntry = 700 // characters of text kept per search entry
 )
 
@@ -234,6 +235,7 @@ func Build(root string) (map[string][]byte, error) {
 	}
 	out["assets/search-index.js"] = []byte("// Made by tools/docsgen. Do not edit.\nwindow.FANAR_DOCS_INDEX = " + string(js) + ";\n")
 	out[".nojekyll"] = []byte{}
+	out["llms.txt"] = llmsTxt(groups)
 
 	if err := copyDir(filepath.Join(src, "assets"), "assets", out); err != nil {
 		return nil, err
@@ -249,6 +251,24 @@ func Build(root string) (map[string][]byte, error) {
 	}
 	out["assets/app-icon.svg"] = icon
 	return out, nil
+}
+
+// llmsTxt is a short Markdown map of the docs for AI tools, made from
+// nav.json so it always lists the same pages as the side bar. The format
+// follows https://llmstxt.org/: a title, a one-line summary, then one list of
+// links per side-bar group.
+func llmsTxt(groups []Group) []byte {
+	var b strings.Builder
+	b.WriteString("# Fanar\n\n")
+	b.WriteString("> " + groups[0].Pages[0].Desc + "\n\n")
+	b.WriteString("This is the documentation for Fanar " + core.Version + ". Fanar runs in PC mode (one person, this PC only) or server mode (a team, over HTTPS on the office network, with accounts). Source code: " + repoURL + "\n")
+	for _, g := range groups {
+		b.WriteString("\n## " + g.Name + "\n\n")
+		for _, p := range g.Pages {
+			b.WriteString("- [" + p.Title + "](" + siteURL + p.Slug + ".html): " + p.Desc + "\n")
+		}
+	}
+	return []byte(b.String())
 }
 
 // pageBody reads a page's HTML fragment. The changelog page is made from

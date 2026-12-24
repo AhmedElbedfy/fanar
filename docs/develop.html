@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Build and contribute · Fanar docs</title>
 <meta name="description" content="Build fanar.exe from source, the code map, the rules for changes, releases, and how these docs are made.">
@@ -171,7 +171,7 @@ llvm-rc -no-preprocess -fo fanar.res fanar.rc
 llvm-cvtres -machine:x64 -out:../rsrc_windows_amd64.syso fanar.res</code></pre>
 
 <h2 id="docs">These docs</h2>
-<p>The pages are written by hand as HTML fragments in <code>docs-src/pages</code>. <code>tools/docsgen</code> wraps them in <code>docs-src/layout.html</code>, builds the side bar, the search index and this changelog from <code>CHANGELOG.md</code>, puts the version from <code>internal/core</code> in, copies the window's fonts, and checks every link between pages. It writes the site to <code>docs/</code>, which GitHub Pages serves as it is.</p>
+<p>The pages are written by hand as HTML fragments in <code>docs-src/pages</code>. <code>tools/docsgen</code> wraps them in <code>docs-src/layout.html</code>, builds the side bar, the search index, <code>llms.txt</code> (a list of these pages for AI tools) and the changelog from <code>CHANGELOG.md</code>, puts the version from <code>internal/core</code> in, copies the window's fonts, and checks every link between pages. It writes the site to <code>docs/</code>, which GitHub Pages serves as it is.</p>
 <pre data-lang="bash"><code>go run ./tools/docsgen          # write docs/ after you edit docs-src/
 go run ./tools/docsgen -check   # what CI runs: fails if docs/ is out of date</code></pre>
 <ul>

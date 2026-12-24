@@ -1,0 +1,36 @@
+# Fanar
+
+> Fanar is a light network monitor for Windows: draw your network, see at a glance what is up and what is down, and get an alert when something goes down.
+
+This is the documentation for Fanar 1.14.1. Fanar runs in PC mode (one person, this PC only) or server mode (a team, over HTTPS on the office network, with accounts). Source code: https://github.com/AhmedElbedfy/fanar
+
+## Get started
+
+- [Overview](https://ahmedelbedfy.github.io/fanar/index.html): Fanar is a light network monitor for Windows: draw your network, see at a glance what is up and what is down, and get an alert when something goes down.
+- [Install and update](https://ahmedelbedfy.github.io/fanar/install.html): Put Fanar on a Windows PC with one line, check the download, start it with Windows, and update it later.
+- [First run and the window](https://ahmedelbedfy.github.io/fanar/first-run.html): What you see when Fanar opens, what each color and shape means, the keys, and a sample map to try.
+
+## Monitoring
+
+- [Maps and devices](https://ahmedelbedfy.github.io/fanar/maps.html): Add devices by hand, from a list, by scanning or from LLDP and CDP, and arrange them in maps inside maps.
+- [Checks and states](https://ahmedelbedfy.github.io/fanar/checks.html): How Fanar decides that a device is up, slow, down or unreachable, and how flapping, maintenance, ISP links and renewals work.
+- [SNMP, ports and traffic](https://ahmedelbedfy.github.io/fanar/snmp.html): Read uptime, CPU, memory and every port's traffic from FortiGate, Cisco and other devices over read-only SNMP.
+- [Alerts and reports](https://ahmedelbedfy.github.io/fanar/alerts.html): Telegram, Discord, email and Windows alerts, quiet hours, escalation, the weekly uptime report, outage notes and Wazuh.
+
+## For a team
+
+- [Server mode](https://ahmedelbedfy.github.io/fanar/server.html): Run one Fanar on a Windows Server as a service, over HTTPS on port 8443, for everyone on the office network.
+- [Users, roles and sign-in](https://ahmedelbedfy.github.io/fanar/accounts.html): Accounts, the Admin, Operator and Viewer roles, two-step login, lockouts, Active Directory sign-in and the audit log.
+
+## Keeping it safe
+
+- [Security](https://ahmedelbedfy.github.io/fanar/security.html): What Fanar protects, what it sends and never sends, where its keys are kept, and how to report a problem.
+- [Backups and data](https://ahmedelbedfy.github.io/fanar/backup.html): Back up and restore Fanar, nightly configuration backups of your devices, and every file in the data folder.
+- [Code signing policy](https://ahmedelbedfy.github.io/fanar/signing.html): How the Windows program is signed, who approves a signature, and what the program sends over the network.
+
+## Help
+
+- [Troubleshooting](https://ahmedelbedfy.github.io/fanar/troubleshooting.html): Symptoms and fixes: SmartScreen, antivirus false positives, a server install step by step, a service that won't start, certificate warnings, devices that look down, alerts that don't arrive, and locked accounts.
+- [Questions and answers](https://ahmedelbedfy.github.io/fanar/faq.html): Short answers to the questions people ask most about Fanar.
+- [Build and contribute](https://ahmedelbedfy.github.io/fanar/develop.html): Build fanar.exe from source, the code map, the rules for changes, releases, and how these docs are made.
+- [Changelog](https://ahmedelbedfy.github.io/fanar/changelog.html): What changed in each version of Fanar.

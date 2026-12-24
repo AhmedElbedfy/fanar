@@ -15,12 +15,12 @@ The documentation site, written by hand. `go run ./tools/docsgen` builds it into
 | `assets/theme.js` | Sets light or dark before the page is drawn |
 | `assets/icon.svg` | The docs' own favicon, different from the app's so the tabs differ |
 
-docsgen also copies `ui/fonts` and `ui/icon.svg` into `docs/assets`, writes the search index, and puts the version from `internal/core` where a page says `@VERSION@`.
+docsgen also copies `ui/fonts` and `ui/icon.svg` into `docs/assets`, writes the search index and `llms.txt` (a Markdown map of the pages for AI tools, made from `nav.json`), and puts the version from `internal/core` where a page says `@VERSION@`.
 
 ## Rules
 
 - Every `h2` and `h3` needs an `id`; docsgen fails without one. Links between pages are checked.
-- No inline scripts, `style` attributes or outside requests: each page has a strict Content Security Policy.
+- No inline scripts, `style` attributes or outside requests: each page has a strict Content Security Policy. It allows `connect-src 'self'` only so tools such as Lighthouse can read `llms.txt` from the page; outside hosts stay blocked.
 - Diagrams are inline SVG with the `d-*` classes from `docs.css`, so they follow the theme.
 - Documentation addresses only (192.0.2.0/24, 198.51.100.0/24, 203.0.113.0/24), no real names or keys, as everywhere in Fanar.
 - Write what the code does, not what it should do. Check commands against the code.

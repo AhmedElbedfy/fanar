@@ -129,3 +129,33 @@ func TestPlain(t *testing.T) {
 		t.Errorf("plain = %q", got)
 	}
 }
+
+// llms.txt lists every page of the side bar, with its full address.
+func TestLlmsTxt(t *testing.T) {
+	files, err := Build(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	llms := string(files["llms.txt"])
+	if !strings.HasPrefix(llms, "# Fanar\n\n> ") {
+		t.Fatalf("llms.txt should start with a title and a summary, got %q", llms[:min(len(llms), 40)])
+	}
+	var groups []Group
+	b, err := os.ReadFile(filepath.Join(root, srcDir, "nav.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(b, &groups); err != nil {
+		t.Fatal(err)
+	}
+	for _, g := range groups {
+		if !strings.Contains(llms, "\n## "+g.Name+"\n") {
+			t.Errorf("llms.txt has no section for %q", g.Name)
+		}
+		for _, p := range g.Pages {
+			if !strings.Contains(llms, "]("+siteURL+p.Slug+".html)") {
+				t.Errorf("llms.txt does not link %s.html", p.Slug)
+			}
+		}
+	}
+}
