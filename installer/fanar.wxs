@@ -1,0 +1,179 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The Fanar installer: one MSI with two features, PC mode and Server mode,
+  either or both. Windows Installer (msiexec, signed by Microsoft) makes the
+  protected changes: the service, the firewall rules, the data folder's
+  permissions and the event log source. Build it with installer/build.ps1;
+  read installer/NOTES.md before changing it.
+
+  Never change the UpgradeCode: it is how a newer MSI finds and replaces an
+  older one.
+-->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:fw="http://wixtoolset.org/schemas/v4/wxs/firewall"
+     xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui"
+     xmlns:util="http://wixtoolset.org/schemas/v4/wxs/util">
+
+  <Package Name="Fanar" Manufacturer="Fanar" Version="$(var.Version)" Language="1033"
+           UpgradeCode="4ED8CE51-D585-49DE-91C1-34E5514AF47F"
+           Scope="perMachine" InstallerVersion="500" Compressed="yes">
+    <SummaryInformation Description="Fanar network monitor" />
+
+    <!-- An update removes the older version first (keeping the data), then
+         installs this one with the same features. Never a downgrade. -->
+    <MajorUpgrade Schedule="afterInstallInitialize" AllowSameVersionUpgrades="yes"
+                  DowngradeErrorMessage="A newer version of Fanar is already installed, so this older one was not installed. Your maps and settings are unchanged." />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+
+    <Icon Id="fanar.ico" SourceFile="$(var.RepoDir)\res\fanar.ico" />
+    <Property Id="ARPPRODUCTICON" Value="fanar.ico" />
+    <Property Id="ARPURLINFOABOUT" Value="https://ahmedelbedfy.github.io/fanar/" />
+    <Property Id="ARPHELPLINK" Value="https://ahmedelbedfy.github.io/fanar/troubleshooting.html" />
+
+    <!-- MODE=pc, server or both sets the features, mainly for silent
+         installs. Without it, a new install has PC mode and an update keeps
+         the features that were installed. STARTUP=1 also starts PC mode in
+         the tray when anyone signs in. -->
+    <Property Id="MODE" Secure="yes" />
+    <Property Id="STARTUP" Secure="yes" />
+    <Launch Condition='NOT MODE OR MODE~="pc" OR MODE~="server" OR MODE~="both"'
+            Message="MODE must be pc, server or both." />
+    <SetProperty Action="ModePC" Id="ADDLOCAL" Value="Core,PC" Before="CostInitialize" Sequence="both" Condition='NOT ADDLOCAL AND MODE~="pc"' />
+    <SetProperty Action="ModeServer" Id="ADDLOCAL" Value="Core,Server" Before="CostInitialize" Sequence="both" Condition='NOT ADDLOCAL AND MODE~="server"' />
+    <SetProperty Action="ModeBoth" Id="ADDLOCAL" Value="Core,PC,Server" Before="CostInitialize" Sequence="both" Condition='NOT ADDLOCAL AND MODE~="both"' />
+    <SetProperty Action="ModeStartup" Id="ADDLOCAL" Value="[ADDLOCAL],PCStartup" After="ModeBoth" Sequence="both" Condition='STARTUP="1" AND (MODE~="pc" OR MODE~="both")' />
+
+    <!-- SERVERPORT is the port the firewall rules allow (8443 by default).
+         It is remembered, so an update keeps it. It must match addr in
+         server.json. -->
+    <Property Id="SERVERPORT" Secure="yes" />
+    <Property Id="SERVERPORT_SAVED">
+      <RegistrySearch Id="SavedServerPort" Root="HKLM" Key="SOFTWARE\Fanar" Name="ServerPort" Type="raw" Bitness="always64" />
+    </Property>
+    <SetProperty Action="UseSavedServerPort" Id="SERVERPORT" Value="[SERVERPORT_SAVED]" After="AppSearch" Sequence="both" Condition="NOT SERVERPORT AND SERVERPORT_SAVED" />
+    <SetProperty Action="UseDefaultServerPort" Id="SERVERPORT" Value="8443" After="UseSavedServerPort" Sequence="both" Condition="NOT SERVERPORT" />
+
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="Fanar">
+        <!-- The service's own copy, so a PC-mode Fanar running from the
+             folder above never holds the service's program open. -->
+        <Directory Id="SERVERFOLDER" Name="Server" />
+      </Directory>
+    </StandardDirectory>
+    <StandardDirectory Id="CommonAppDataFolder">
+      <Directory Id="DATAFOLDER" Name="Fanar" />
+    </StandardDirectory>
+
+    <!-- The program itself, always: the commands (fanar user ..., fanar
+         service status) run from here in both modes. -->
+    <Feature Id="Core" Title="Fanar" Level="1" AllowAbsent="no" Display="hidden">
+      <ComponentRef Id="Program" />
+    </Feature>
+
+    <Feature Id="PC" Title="PC mode"
+             Description="Fanar for the people who sign in to this PC: a Start menu shortcut and the tray icon. Each Windows user has their own maps in %LOCALAPPDATA%\Fanar. No sign-in, and only this PC can open it."
+             Level="1" AllowAbsent="yes">
+      <ComponentRef Id="StartMenu" />
+      <Feature Id="PCStartup" Title="Start with Windows"
+               Description="Start Fanar in the tray, without its window, whenever someone signs in to this PC."
+               Level="1000" AllowAbsent="yes">
+        <Level Value="1" Condition='STARTUP="1"' />
+        <ComponentRef Id="Startup" />
+      </Feature>
+    </Feature>
+
+    <Feature Id="Server" Title="Server mode"
+             Description="Fanar as a Windows service for your team: HTTPS on port 8443 from the local subnet, with accounts. It runs as LocalService and keeps its data in C:\ProgramData\Fanar, apart from PC mode's."
+             Level="1000" AllowAbsent="yes">
+      <ComponentGroupRef Id="ServerParts" />
+    </Feature>
+
+    <Component Id="Program" Directory="INSTALLFOLDER">
+      <File Id="FanarExe" Source="$(var.Exe)" Name="fanar.exe" KeyPath="yes" />
+    </Component>
+
+    <Component Id="StartMenu" Directory="INSTALLFOLDER">
+      <Shortcut Id="FanarShortcut" Directory="ProgramMenuFolder" Name="Fanar" Description="Fanar network monitor"
+                Target="[INSTALLFOLDER]fanar.exe" WorkingDirectory="INSTALLFOLDER" />
+      <RegistryValue Root="HKLM" Key="SOFTWARE\Fanar" Name="PCMode" Type="integer" Value="1" KeyPath="yes" />
+    </Component>
+
+    <Component Id="Startup" Directory="INSTALLFOLDER">
+      <RegistryValue Root="HKLM" Key="SOFTWARE\Microsoft\Windows\CurrentVersion\Run" Name="Fanar"
+                     Type="string" Value="&quot;[INSTALLFOLDER]fanar.exe&quot; -hidden" KeyPath="yes" />
+    </Component>
+
+    <ComponentGroup Id="ServerParts">
+      <!-- The service: the same settings as "fanar service install". -->
+      <Component Id="ServiceProgram" Directory="SERVERFOLDER">
+        <File Id="ServiceFanarExe" Source="$(var.Exe)" Name="fanar.exe" KeyPath="yes" />
+        <ServiceInstall Id="FanarService" Name="Fanar" DisplayName="Fanar network monitor"
+                        Description="Checks the network and serves the Fanar window over HTTPS on the office network."
+                        Type="ownProcess" Start="auto" ErrorControl="normal" Vital="yes"
+                        Account="NT AUTHORITY\LocalService"
+                        Arguments="-server -data &quot;[CommonAppDataFolder]Fanar&quot;">
+          <!-- Restart after a crash, twice a day at most. -->
+          <util:ServiceConfig FirstFailureActionType="restart" SecondFailureActionType="restart" ThirdFailureActionType="none"
+                              RestartServiceDelayInSeconds="10" ResetPeriodInDays="1" />
+        </ServiceInstall>
+        <!-- Remove on install too: it takes over a service that "fanar
+             service install" made before. An update stops it, swaps the
+             program and starts it again. -->
+        <ServiceControl Id="FanarServiceControl" Name="Fanar" Start="install" Stop="both" Remove="both" Wait="yes" />
+      </Component>
+
+      <!-- The data folder: SYSTEM and Administrators full control,
+           LocalService modify, no one else, not inherited (the same as the
+           icacls line in internal/service). Kept on uninstall and update. -->
+      <Component Id="DataFolder" Directory="DATAFOLDER">
+        <CreateFolder>
+          <PermissionEx Sddl="D:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;0x1301bf;;;LS)" />
+        </CreateFolder>
+        <RegistryValue Root="HKLM" Key="SOFTWARE\Fanar" Name="ServerData" Type="string" Value="[CommonAppDataFolder]Fanar" KeyPath="yes" />
+      </Component>
+
+      <!-- The port from the local subnet only, on domain and private
+           networks. -->
+      <Component Id="Firewall" Directory="INSTALLFOLDER">
+        <fw:FirewallException Id="FirewallDomain" Name="Fanar server (domain)" Port="[SERVERPORT]" Protocol="tcp" Scope="localSubnet" Profile="domain" />
+        <fw:FirewallException Id="FirewallPrivate" Name="Fanar server (private)" Port="[SERVERPORT]" Protocol="tcp" Scope="localSubnet" Profile="private" />
+        <RegistryValue Root="HKLM" Key="SOFTWARE\Fanar" Name="ServerPort" Type="string" Value="[SERVERPORT]" KeyPath="yes" />
+      </Component>
+
+      <!-- Its own source in the Application log, as eventlog.InstallAsEventCreate makes it. -->
+      <Component Id="EventSource" Directory="INSTALLFOLDER">
+        <RegistryKey Root="HKLM" Key="SYSTEM\CurrentControlSet\Services\EventLog\Application\Fanar" ForceDeleteOnUninstall="yes">
+          <RegistryValue Name="EventMessageFile" Type="expandable" Value="%SystemRoot%\System32\EventCreate.exe" KeyPath="yes" />
+          <RegistryValue Name="TypesSupported" Type="integer" Value="7" />
+          <RegistryValue Name="CustomSource" Type="integer" Value="1" />
+        </RegistryKey>
+      </Component>
+    </ComponentGroup>
+
+    <!-- "fanar service install" named its firewall rule "Fanar". The
+         service it made is taken over above; this removes its rule, so only
+         the installer's rules are left. -->
+    <SetProperty Id="RemoveOldFirewallRule" Value="&quot;[System64Folder]netsh.exe&quot; advfirewall firewall delete rule name=Fanar"
+                 Before="RemoveOldFirewallRule" Sequence="execute" />
+    <CustomAction Id="RemoveOldFirewallRule" BinaryRef="Wix4UtilCA_X64" DllEntry="WixQuietExec"
+                  Execute="deferred" Return="ignore" Impersonate="no" />
+    <InstallExecuteSequence>
+      <Custom Action="RemoveOldFirewallRule" Before="InstallFiles" Condition="&amp;Server=3" />
+      <!-- An update keeps the installed features, unless MODE says otherwise. -->
+      <MigrateFeatureStates Condition="NOT MODE" />
+    </InstallExecuteSequence>
+    <InstallUISequence>
+      <MigrateFeatureStates Condition="NOT MODE" />
+    </InstallUISequence>
+
+    <!-- The usual dialogs, without a license to accept (Fanar is GPL 3.0,
+         which asks nothing of the person who runs it). -->
+    <UI>
+      <ui:WixUI Id="WixUI_FeatureTree" />
+      <Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog" Value="CustomizeDlg" Order="99" Condition="NOT Installed" />
+      <Publish Dialog="CustomizeDlg" Control="Back" Event="NewDialog" Value="WelcomeDlg" Order="99" Condition="NOT Installed" />
+    </UI>
+    <Property Id="WIXUI_EXITDIALOGOPTIONALTEXT"
+              Value="PC mode: open Fanar from the Start menu. Server mode: the service is running. Open https://this-server:8443/ in a browser. The setup code for the first admin is in C:\ProgramData\Fanar\setup-code.txt." />
+  </Package>
+</Wix>

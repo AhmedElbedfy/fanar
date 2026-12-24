@@ -39,6 +39,45 @@ jobs:
           go vet ./...
           go build -trimpath -ldflags "-s -w -H windowsgui" -o fanar.exe .
 
+  installer:
+    # Builds the MSI and installs, updates and removes it on a real Windows
+    # Server (the runner), checking the service, firewall rules, data folder
+    # permissions and both modes. See installer/NOTES.md.
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: stable
+      - name: Build fanar.exe
+        shell: pwsh
+        env:
+          CGO_ENABLED: "0"
+        run: go build -trimpath -ldflags "-s -w -H windowsgui" -o fanar.exe .
+      - name: Install WiX
+        shell: pwsh
+        run: |
+          ./installer/setup-wix.ps1
+          Join-Path $HOME '.dotnet\tools' | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
+      - name: Build the MSI, and a newer one for the update test
+        shell: pwsh
+        run: |
+          ./installer/build.ps1 -Exe fanar.exe -Out fanar.msi
+          $v = (Select-String internal/core/version.go -Pattern 'const Version = "(\d+)\.(\d+)\.(\d+)"').Matches[0].Groups
+          ./installer/build.ps1 -Exe fanar.exe -Version "$($v[1]).$($v[2]).$([int]$v[3].Value + 1)" -Out fanar-next.msi
+      - name: Install, update and remove it
+        shell: pwsh
+        run: ./installer/test.ps1 -Exe fanar.exe -Msi fanar.msi -Next fanar-next.msi
+      - name: Windows Installer logs
+        if: failure()
+        shell: pwsh
+        run: |
+          Get-ChildItem msi-logs -ErrorAction SilentlyContinue | ForEach-Object {
+            Write-Host "::group::$($_.Name)"
+            Get-Content $_.FullName | Select-String -Pattern 'Return value 3|Error 1|Feature: |ADDLOCAL|MigrateFeatureStates|Property\(S\): MODE' -Context 3,1 | Select-Object -First 40 | Out-Host
+            Write-Host "::endgroup::"
+          }
+
   security:
     runs-on: ubuntu-latest
     permissions:

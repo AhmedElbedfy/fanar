@@ -1,5 +1,6 @@
-# Push a tag such as v1.14.0 to publish fanar-v1.14.0.exe as a GitHub release.
-# install.ps1 downloads the newest release.
+# Push a tag such as v1.15.0 to publish fanar-v1.15.0.exe as a GitHub release,
+# then fanar-v1.15.0.msi built from that same exe. install.ps1 downloads the
+# newest exe.
 name: release
 
 on:
@@ -48,3 +49,46 @@ jobs:
           else
             gh release create "$GITHUB_REF_NAME" "$FANAR_EXE" "$FANAR_EXE.sha256" --title "Fanar $GITHUB_REF_NAME" --generate-notes --notes "Check the download against its .sha256 file. [Code signing policy](https://ahmedelbedfy.github.io/fanar/signing.html)"
           fi
+
+  msi:
+    # The installer, built around the exe the release job just published,
+    # after the same install, update and remove checks as pull requests.
+    needs: release
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install WiX
+        shell: pwsh
+        run: |
+          ./installer/setup-wix.ps1
+          Join-Path $HOME '.dotnet\tools' | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
+      - name: Download the released exe and check its SHA-256
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $exe = "fanar-$env:GITHUB_REF_NAME.exe"
+          gh release download $env:GITHUB_REF_NAME -p $exe -p "$exe.sha256"
+          if ($LASTEXITCODE) { throw "Downloading $exe failed." }
+          $want = (Get-Content -Raw "$exe.sha256").Trim().Split(' ')[0].ToLower()
+          $got = (Get-FileHash $exe -Algorithm SHA256).Hash.ToLower()
+          if ($want -ne $got) { throw "$exe does not match its checksum." }
+      - name: Build the MSI
+        shell: pwsh
+        run: |
+          $v = $env:GITHUB_REF_NAME.TrimStart('v')
+          $p = $v.Split('.')
+          ./installer/build.ps1 -Exe "fanar-$env:GITHUB_REF_NAME.exe" -Version $v -Out "fanar-$env:GITHUB_REF_NAME.msi"
+          ./installer/build.ps1 -Exe "fanar-$env:GITHUB_REF_NAME.exe" -Version "$($p[0]).$($p[1]).$([int]$p[2] + 1)" -Out fanar-next.msi
+      - name: Install, update and remove it
+        shell: pwsh
+        run: ./installer/test.ps1 -Exe "fanar-$env:GITHUB_REF_NAME.exe" -Msi "fanar-$env:GITHUB_REF_NAME.msi" -Next fanar-next.msi
+      - name: Publish
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $msi = "fanar-$env:GITHUB_REF_NAME.msi"
+          (Get-FileHash $msi -Algorithm SHA256).Hash.ToLower() | Set-Content -NoNewline -Encoding ascii "$msi.sha256"
+          gh release upload $env:GITHUB_REF_NAME $msi "$msi.sha256" --clobber
+          if ($LASTEXITCODE) { throw "Uploading $msi failed." }

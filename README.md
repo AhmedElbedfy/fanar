@@ -2,7 +2,7 @@
 
 A light network monitor for Windows. Draw your network, see at a glance what is up and what is down, and get an alert when something goes down. Run it on one PC for yourself, or on a Windows Server for your team.
 
-Version 1.13.0. What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
+Version 1.15.0. What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
 
 **Documentation:** https://ahmedelbedfy.github.io/fanar/ is the full site, with search, diagrams and light and dark themes. It is built from [`docs-src/`](docs-src/) into [`docs/`](docs/) with `go run ./tools/docsgen`, and GitHub Pages publishes it from `docs/` on `main`.
 
@@ -43,6 +43,8 @@ irm https://raw.githubusercontent.com/AhmedElbedfy/fanar/main/install.ps1 | iex
 ```
 
 It downloads the newest release from [Releases](https://github.com/AhmedElbedfy/fanar/releases), checks its SHA-256, puts it in `%LOCALAPPDATA%\Programs\Fanar` as `fanar.exe`, adds Fanar to the Start menu and starts it. Run the same line again to update. Your maps stay as they are, and the Start menu shortcut keeps working because the installed name doesn't change.
+
+**With the installer (MSI), for every user of the PC or for a server:** from 1.15.0 each release also has `fanar-vX.Y.Z.msi` and its `.sha256`. Run it as an administrator and pick **PC mode**, **Server mode** or both. Windows Installer then adds the Start menu shortcut, and for Server mode the Windows service, its firewall rules and the data folder's permissions, so an antivirus or HIPS that blocks `service install` (such as Kaspersky) doesn't get in the way. PC mode keeps each user's data in `%LOCALAPPDATA%\Fanar` and copies a one-line install's map there the first time; the service keeps its own in `C:\ProgramData\Fanar`. Run a newer MSI to update: it keeps the modes, the port and all the data. Silent: `msiexec /i fanar-vX.Y.Z.msi MODE=server /qn` (`MODE=pc`, `server` or `both`). See [Install with the installer](https://ahmedelbedfy.github.io/fanar/install.html#msi).
 
 To install by hand, download the program and its checksum from the newest release. From 1.14.0 on, their names carry the version, such as `fanar-v1.14.1.exe` and `fanar-v1.14.1.exe.sha256`, so you can tell your copies apart; earlier releases use `fanar.exe`. Put the program in a folder you can write to, for example `C:\Tools\Fanar`. Or [build it](#build) yourself. Check the download before you run it, using the name you downloaded: the two values must be the same.
 
@@ -532,6 +534,8 @@ One Fanar on a Windows Server, opened from any browser on the office network, wi
 | Runs as | You, with a tray icon | A Windows service that starts on boot |
 
 ### Install it on Windows Server
+
+The easiest way from 1.15.0 is the installer: run `fanar-vX.Y.Z.msi` as an administrator and turn on **Server mode**, or `msiexec /i fanar-vX.Y.Z.msi MODE=server /qn`, then carry on from step 3 below. It makes the same changes through Windows Installer, takes over a service that `service install` made before, and updates by running the newer MSI. With the command instead:
 
 1. Copy `fanar.exe` to the server.
 2. Open PowerShell with **Run as administrator** in that folder, and run:

@@ -2,7 +2,7 @@
 
 > Fanar is a light network monitor for Windows: draw your network, see at a glance what is up and what is down, and get an alert when something goes down.
 
-This is the documentation for Fanar 1.14.1. Fanar runs in PC mode (one person, this PC only) or server mode (a team, over HTTPS on the office network, with accounts). Source code: https://github.com/AhmedElbedfy/fanar
+This is the documentation for Fanar 1.15.0. Fanar runs in PC mode (one person, this PC only) or server mode (a team, over HTTPS on the office network, with accounts). Source code: https://github.com/AhmedElbedfy/fanar
 
 ## Get started
 

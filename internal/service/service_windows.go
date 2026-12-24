@@ -65,6 +65,10 @@ func Install(o Options) (Installed, error) {
 	}
 	defer m.Disconnect()
 	if s, err := m.OpenService(Name); err == nil { // reinstall: stop it so the exe can be replaced
+		if c, err := s.Config(); err == nil && fromInstaller(c.BinaryPathName) {
+			s.Close()
+			return Installed{}, errInstaller
+		}
 		err := stopAndWait(s)
 		s.Close()
 		if err != nil {
@@ -136,6 +140,10 @@ func Uninstall() error {
 	s, err := m.OpenService(Name)
 	if err != nil {
 		return errors.New("the Fanar service is not installed")
+	}
+	if c, err := s.Config(); err == nil && fromInstaller(c.BinaryPathName) {
+		s.Close()
+		return errInstaller
 	}
 	stopErr := stopAndWait(s)
 	exec.Command("netsh", "advfirewall", "firewall", "delete", "rule", "name="+Name).Run()

@@ -5,7 +5,7 @@
 <h2 id="policy">Code signing policy</h2>
 <p>Free code signing provided by <a href="https://signpath.io">SignPath.io</a>, certificate by <a href="https://signpath.org">SignPath Foundation</a>.</p>
 <ul>
-  <li>Only <code>fanar-vX.Y.Z.exe</code> from this project's <a href="https://github.com/AhmedElbedfy/fanar/releases">Releases</a> is signed. It is built from the tagged source in this repository by the GitHub Actions workflow <code>.github/workflows/release.yml</code>, never on a personal PC.</li>
+  <li>Only <code>fanar-vX.Y.Z.exe</code> and the installer <code>fanar-vX.Y.Z.msi</code> from this project's <a href="https://github.com/AhmedElbedfy/fanar/releases">Releases</a> are signed. They are built from the tagged source in this repository by the GitHub Actions workflow <code>.github/workflows/release.yml</code>, never on a personal PC. The MSI is built from <code>installer/fanar.wxs</code> around the released exe; once signing starts, the exe is signed before the MSI is built, and then the MSI is signed.</li>
   <li>Each release is signed only after an approver approves its signing request.</li>
   <li>The signed program carries the product name <strong>Fanar</strong> and the same version as the tag, in its Windows version information.</li>
   <li>Nothing else is signed: no third-party programs, and no builds made outside the release workflow.</li>
@@ -27,5 +27,6 @@
 <h2 id="system-changes">What it changes on Windows, and how to remove it</h2>
 <ul>
   <li>PC mode: the one-line install puts <code>fanar.exe</code> in <span class="path">%LOCALAPPDATA%\Programs\Fanar</span> and adds a Start menu shortcut. See <a href="install.html">Install and update</a>.</li>
+  <li>The installer (MSI): <span class="path">C:\Program Files\Fanar</span>, a Start menu shortcut for PC mode, and for Server mode the service <strong>Fanar</strong>, the firewall rules <strong>Fanar server (domain)</strong> and <strong>Fanar server (private)</strong>, the event log source <strong>Fanar</strong> and <span class="path">C:\ProgramData\Fanar</span>. <span class="ui">Settings &gt; Apps &gt; Fanar &gt; Uninstall</span> removes all of it except the data folders. See <a href="install.html#msi">Install with the installer</a>.</li>
   <li>Server mode: <code>service install</code> adds the service <strong>Fanar</strong>, a firewall rule, and the folders <span class="path">C:\Program Files\Fanar</span> and <span class="path">C:\ProgramData\Fanar</span>. <code>service uninstall</code> removes the service and the rule. See <a href="server.html#uninstall">Uninstall the service</a>.</li>
 </ul>

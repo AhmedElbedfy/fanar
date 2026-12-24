@@ -1,6 +1,6 @@
 # service
 
-Stamp: 1.14.1
+Stamp: 1.15.0
 
 Server mode as a Windows service. Linux, Proxmox and Docker come later; on those systems the functions return an error that says to run `fanar -server` in the foreground.
 
@@ -23,6 +23,10 @@ Server mode as a Windows service. Linux, Proxmox and Docker come later; on those
 7. Starts it.
 
 Uninstall removes the service, the firewall rule and the event log source, and keeps the data folder.
+
+## The installer (MSI)
+
+`installer/fanar.wxs` makes the same changes through Windows Installer, for machines where host intrusion prevention blocks `fanar.exe` from making them. Its service runs `%ProgramFiles%\Fanar\Server\fanar.exe` and its firewall rules have other names ("Fanar server (domain)", "Fanar server (private)"). Install and Uninstall refuse a service whose path is that one (`fromInstaller`), so Windows Installer's record stays true. Keep the two in step: a change to the service settings here goes in `fanar.wxs` too.
 
 ## Stopping and removal
 

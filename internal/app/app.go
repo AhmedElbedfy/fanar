@@ -7,7 +7,6 @@ import (
 	"net"
 	"net/http"
 	"os"
-	"path/filepath"
 	"runtime"
 	"runtime/debug"
 	"sync"
@@ -203,31 +202,43 @@ func listen(port int) (net.Listener, string, bool) {
 }
 
 // openData prefers a data folder next to the program, so the whole app is one
-// folder to copy or back up.
+// folder to copy or back up. A program installed under Program Files (the
+// MSI) uses the person's own %LOCALAPPDATA%\Fanar instead, and copies the
+// one-line install's data there the first time (see pcdata.go).
 func openData(want string) (*core.Store, string, error) {
 	if want != "" {
 		s, err := openStore(want)
 		return s, want, err
 	}
+	exe, _ := os.Executable()
+	local, err := os.UserConfigDir()
+	if runtime.GOOS == "windows" && os.Getenv("LOCALAPPDATA") != "" {
+		local, err = os.Getenv("LOCALAPPDATA"), nil
+	}
+	if err != nil {
+		local = ""
+	}
+	p := placesFor(exe, local, []string{os.Getenv("ProgramFiles"), os.Getenv("ProgramFiles(x86)"), os.Getenv("ProgramW6432")})
 	var first error
-	if exe, err := os.Executable(); err == nil {
-		dir := filepath.Join(filepath.Dir(exe), "data")
-		s, err := openStore(dir)
+	if p.beside != "" {
+		s, err := openStore(p.beside)
 		if err == nil {
-			return s, dir, nil
+			return s, p.beside, nil
 		}
 		first = err
 	}
-	base, err := os.UserConfigDir()
-	if runtime.GOOS == "windows" && os.Getenv("LOCALAPPDATA") != "" {
-		base, err = os.Getenv("LOCALAPPDATA"), nil
-	}
-	if err != nil {
+	if p.user == "" {
 		return nil, "", first
 	}
-	dir := filepath.Join(base, "Fanar")
-	s, err := openStore(dir)
-	return s, dir, err
+	if _, err := copyOnce(p.old, p.user); err != nil {
+		// The old folder is untouched, so keep using it rather than start empty.
+		s, err2 := openStore(p.old)
+		if err2 == nil {
+			return s, p.old, nil
+		}
+	}
+	s, err := openStore(p.user)
+	return s, p.user, err
 }
 
 // restored is the folder the data was moved to when a restore was finished

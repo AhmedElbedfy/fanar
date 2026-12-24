@@ -23,7 +23,7 @@
 <header class="top">
   <button class="ib only-narrow" id="menu" type="button" aria-label="Open the list of pages" aria-controls="side" aria-expanded="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
   <a class="brand" href="index.html"><img src="assets/app-icon.svg" alt="" width="30" height="30"><b>Fanar</b><span class="tag">Docs</span></a>
-  <a class="ver" href="changelog.html" title="What changed in each version">v1.14.1</a>
+  <a class="ver" href="changelog.html" title="What changed in each version">v1.15.0</a>
   <div class="find" id="find">
     <label class="box"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><input id="q" type="search" placeholder="Search the docs" aria-label="Search the docs" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="hits" aria-autocomplete="list"><kbd>/</kbd></label>
     <div id="hits" role="listbox" aria-label="Search results" hidden></div>
@@ -80,7 +80,7 @@
     <div class="seg theme-seg only-narrow" role="group" aria-label="Appearance">
       <button type="button" data-t="auto" aria-pressed="true">Auto</button><button type="button" data-t="light" aria-pressed="false">Light</button><button type="button" data-t="dark" aria-pressed="false">Dark</button>
     </div>
-    <p class="side-foot">Fanar v1.14.1 · <a href="changelog.html">What's new</a></p>
+    <p class="side-foot">Fanar v1.15.0 · <a href="changelog.html">What's new</a></p>
   </nav>
   <div class="scrim" id="scrim" hidden></div>
   <main class="main" id="text" tabindex="-1">
@@ -95,6 +95,15 @@
 <h2 id="install">Installing and starting</h2>
 <details id="smartscreen"><summary>"Windows protected your PC" when I run fanar.exe</summary><div>
   <p><code>fanar.exe</code> isn't code-signed. Check the download's SHA-256 against its <code>.sha256</code> file from the same release, as in <a href="install.html#by-hand">Install by hand</a>. If they match, choose <span class="ui">More info</span>, then <span class="ui">Run anyway</span>. If they don't, delete the file.</p>
+</div></details>
+<details id="hips"><summary>Kaspersky or another HIPS blocks service install</summary><div>
+  <p>Fanar runs fine, but <code>fanar.exe service install</code> fails, stops halfway, or Kaspersky reports that it blocked an action.</p>
+  <p><b>Why</b> <code>service install</code> makes protected changes itself: it copies the program to <span class="path">C:\Program Files</span>, sets the data folder's permissions with <code>icacls</code>, adds a service and an event log source, and adds a firewall rule with <code>netsh</code>. Host intrusion prevention, such as Kaspersky's Host Intrusion Prevention, puts a new program that isn't signed in a restricted trust group, and that group may not do these things. Monitoring itself isn't affected.</p>
+  <p><b>Fix</b> Use the installer, <code>fanar-vX.Y.Z.msi</code> from 1.15.0, as in <a href="server.html#install-msi">Install it with the installer</a>. Windows Installer (<code>msiexec</code>, signed by Microsoft) makes the changes instead, and Fanar only runs as the service afterwards. It also takes over a half-made service from an earlier try. If <span class="path">C:\Program Files\Fanar\fanar.exe</span> was deleted or quarantined, allow it first as in the next answer.</p>
+  <p>If the MSI fails too, run it with a log and look for <em>Return value 3</em>, which marks the step that failed:</p>
+<pre data-lang="powershell"><code>msiexec /i fanar-vX.Y.Z.msi MODE=server /qn /l*v fanar-install.log
+Select-String -Path fanar-install.log -Pattern 'Return value 3' -Context 20,0</code></pre>
+  <p>On a managed PC, the security admin can also add <code>fanar.exe</code> to a trusted group, or allow its actions, in the policy for that server.</p>
 </div></details>
 <details id="antivirus"><summary>The antivirus or EDR deletes, quarantines or blocks fanar.exe</summary><div>
   <p>This applies to any antivirus or EDR product, such as Kaspersky, Microsoft Defender, ESET, Sophos, Bitdefender, Trend Micro, Symantec or CrowdStrike.</p>
@@ -332,7 +341,7 @@ sc.exe query Fanar                                                    # 1060: do
           <a class="prev" href="signing.html"><span>Previous</span><b>Code signing policy</b></a>
           <a class="next" href="faq.html"><span>Next</span><b>Questions and answers</b></a>
         </nav>
-        <p class="edit"><a href="https://github.com/AhmedElbedfy/fanar/blob/main/docs-src/pages/troubleshooting.html">See this page's source on GitHub</a> · Fanar v1.14.1</p>
+        <p class="edit"><a href="https://github.com/AhmedElbedfy/fanar/blob/main/docs-src/pages/troubleshooting.html">See this page's source on GitHub</a> · Fanar v1.15.0</p>
       </footer>
     </article>
     <aside class="toc" aria-label="On this page">
