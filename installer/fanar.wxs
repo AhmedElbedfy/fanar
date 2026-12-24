@@ -159,7 +159,12 @@
                   Execute="deferred" Return="ignore" Impersonate="no" />
     <InstallExecuteSequence>
       <Custom Action="RemoveOldFirewallRule" Before="InstallFiles" Condition="&amp;Server=3" />
+      <!-- An update keeps the installed features, unless MODE says otherwise. -->
+      <MigrateFeatureStates Condition="NOT MODE" />
     </InstallExecuteSequence>
+    <InstallUISequence>
+      <MigrateFeatureStates Condition="NOT MODE" />
+    </InstallUISequence>
 
     <!-- The usual dialogs, without a license to accept (Fanar is GPL 3.0,
          which asks nothing of the person who runs it). -->

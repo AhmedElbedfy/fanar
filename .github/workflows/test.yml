@@ -74,7 +74,7 @@ jobs:
         run: |
           Get-ChildItem msi-logs -ErrorAction SilentlyContinue | ForEach-Object {
             Write-Host "::group::$($_.Name)"
-            Get-Content $_.FullName | Select-String -Pattern 'Return value 3|error|Error 1' -Context 8,2 | Select-Object -First 30 | Out-Host
+            Get-Content $_.FullName | Select-String -Pattern 'Return value 3|Error 1|Feature: |ADDLOCAL|MigrateFeatureStates|Property\(S\): MODE' -Context 3,1 | Select-Object -First 40 | Out-Host
             Write-Host "::endgroup::"
           }
 
