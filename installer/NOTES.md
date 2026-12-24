@@ -27,7 +27,7 @@ CI: the `installer` job in `.github/workflows/test.yml` builds the exe, two MSIs
 
 ## Properties
 
-- `MODE=pc|server|both` sets `ADDLOCAL` before costing. Without it, a new install has PC mode and an update keeps the installed features (MigrateFeatureStates).
+- `MODE=pc|server|both` sets `ADDLOCAL` before costing, and turns off MigrateFeatureStates (it ignores an `ADDLOCAL` set by an action, not typed, and would put the old features back). Without `MODE`, a new install has PC mode and an update keeps the installed features.
 - `STARTUP=1` adds PCStartup. `SERVERPORT` (default 8443, or the saved one) is only the firewall port; Fanar's own port is `addr` in `server.json`.
 
 ## Updates
