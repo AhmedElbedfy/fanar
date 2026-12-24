@@ -91,7 +91,19 @@
         <p class="desc">What changed in each version of Fanar.</p>
       </header>
       <p class="lede">Newest first. This page is made from <a href="https://github.com/AhmedElbedfy/fanar/blob/main/CHANGELOG.md"><code>CHANGELOG.md</code></a> in the repository.</p>
-<h2 id="v1-14-1" class="ver latest">1.14.1 <span class="date">2026-12-21</span> <span class="pill">newest</span></h2>
+<h2 id="v1-15-0" class="ver latest">1.15.0 <span class="date">2026-12-24</span> <span class="pill">newest</span></h2>
+<p>An installer (MSI) with PC mode, Server mode or both, so Windows Installer, not <code>fanar.exe</code>, makes the changes that host intrusion prevention blocks.</p>
+<ul class="changes">
+<li><strong>The installer:</strong> each release gets <code>fanar-vX.Y.Z.msi</code> and its <code>.sha256</code>, built around the published <code>fanar-vX.Y.Z.exe</code> after its checksum is checked. Pick <strong>PC mode</strong> (on by default; a Start menu shortcut for every user, and optionally Start with Windows), <strong>Server mode</strong> (the service as LocalService, automatic start, restart after a crash, the data folder only administrators, SYSTEM and the service can open, firewall rules &#34;Fanar server (domain)&#34; and &#34;Fanar server (private)&#34; for TCP 8443 from the local subnet, the event log source) or both. Silent installs: <code>msiexec /i fanar-vX.Y.Z.msi MODE=pc|server|both [STARTUP=1] [SERVERPORT=8443] /qn</code>.</li>
+<li><strong>Why:</strong> Kaspersky&#39;s Host Intrusion Prevention, and others like it, put an unsigned new program in a restricted group that may not add a service, change folder permissions or add firewall rules, so <code>fanar.exe service install</code> was blocked while Fanar itself ran fine. Windows Installer (<code>msiexec</code>, signed by Microsoft) now makes those changes.</li>
+<li><strong>Updates:</strong> run the newer MSI, by double-click or silently. It keeps the modes and the port, stops the service, replaces the program and starts it again; the data folders are never removed or rewritten. An older MSI does not replace a newer one. Uninstall in Settings &gt; Apps removes the program, shortcut, service, rules and event source, and keeps the data.</li>
+<li><strong>Both modes on one machine:</strong> each keeps its own data (PC mode per user in <code>%LOCALAPPDATA%\Fanar</code>, the service in <code>C:\ProgramData\Fanar</code>), on its own port and its own copy of the program (<code>C:\Program Files\Fanar\fanar.exe</code> and <code>C:\Program Files\Fanar\Server\fanar.exe</code>). Devices on both maps are checked twice.</li>
+<li><strong>PC mode&#39;s data folder:</strong> a <code>fanar.exe</code> under Program Files keeps its data in <code>%LOCALAPPDATA%\Fanar</code>, never beside the program. The first time, it copies a one-line install&#39;s <code>%LOCALAPPDATA%\Programs\Fanar\data</code> there, through a temporary folder; the old folder is left as it was. Copies of <code>fanar.exe</code> anywhere else keep their <code>data</code> folder beside them as before.</li>
+<li><strong>Moving from <code>service install</code>:</strong> the MSI stops and replaces the old service, removes its firewall rule &#34;Fanar&#34; and keeps <code>C:\ProgramData\Fanar</code>. <code>fanar service install</code> and <code>service uninstall</code> now refuse to change a service the installer owns, and say to use the MSI or Settings &gt; Apps.</li>
+<li><strong>Tested in CI on Windows Server</strong> (GitHub&#39;s <code>windows-latest</code>), on every pull request and before each MSI is published: taking over a <code>service install</code> service, the service running as LocalService and answering on 8443, the firewall rules, the data folder&#39;s permissions, an update keeping the mode and data, a downgrade refused, uninstall keeping the data, PC mode&#39;s map copy, and both modes together. Not tested: Kaspersky or another HIPS, and the tray on a real desktop. The MSI is not signed yet (see Code signing policy).</li>
+<li><strong>Docs:</strong> Install with the installer, both modes on one machine, silent installs, updates and moving from older installs (Install and update); Install it with the installer (Server mode); Kaspersky or another HIPS blocks service install (Troubleshooting); the MSI in Code signing policy.</li>
+</ul>
+<h2 id="v1-14-1" class="ver">1.14.1 <span class="date">2026-12-21</span></h2>
 <p>The Windows service says why it didn&#39;t start, and uninstall works on a stuck service.</p>
 <ul class="changes">
 <li><strong>Why it didn&#39;t start:</strong> when the service stops with an error, the reason now goes to <code>fanar.log</code> in the data folder and to the Application event log under the source <strong>Fanar</strong>. Before, it was lost, so a service that kept failing showed only &#34;Starting&#34; and &#34;Stopped&#34;. <code>service install</code> adds the event log source and <code>service uninstall</code> removes it.</li>
@@ -240,7 +252,8 @@
     <aside class="toc" aria-label="On this page">
       <p class="toc-h">On this page</p>
       <ul>
-        <li class="l2"><a href="#v1-14-1">1.14.1 2026-12-21 newest</a></li>
+        <li class="l2"><a href="#v1-15-0">1.15.0 2026-12-24 newest</a></li>
+        <li class="l2"><a href="#v1-14-1">1.14.1 2026-12-21</a></li>
         <li class="l2"><a href="#v1-14-0">1.14.0 2026-12-21</a></li>
         <li class="l2"><a href="#v1-13-0">1.13.0 2026-12-20</a></li>
         <li class="l2"><a href="#v1-12-0">1.12.0 2026-12-19</a></li>

@@ -24,6 +24,10 @@ Server mode as a Windows service. Linux, Proxmox and Docker come later; on those
 
 Uninstall removes the service, the firewall rule and the event log source, and keeps the data folder.
 
+## The installer (MSI)
+
+`installer/fanar.wxs` makes the same changes through Windows Installer, for machines where host intrusion prevention blocks `fanar.exe` from making them. Its service runs `%ProgramFiles%\Fanar\Server\fanar.exe` and its firewall rules have other names ("Fanar server (domain)", "Fanar server (private)"). Install and Uninstall refuse a service whose path is that one (`fromInstaller`), so Windows Installer's record stays true. Keep the two in step: a change to the service settings here goes in `fanar.wxs` too.
+
 ## Stopping and removal
 
 - `stopAndWait` asks the service to stop and waits 20 seconds. If it still runs (a service in StartPending can't take a stop request), it ends the service's process by its PID from the SCM, never its own.

@@ -2,6 +2,19 @@
 
 One entry per version. Newest first.
 
+## 1.15.0 (2026-12-24)
+
+An installer (MSI) with PC mode, Server mode or both, so Windows Installer, not `fanar.exe`, makes the changes that host intrusion prevention blocks.
+
+- **The installer:** each release gets `fanar-vX.Y.Z.msi` and its `.sha256`, built around the published `fanar-vX.Y.Z.exe` after its checksum is checked. Pick **PC mode** (on by default; a Start menu shortcut for every user, and optionally Start with Windows), **Server mode** (the service as LocalService, automatic start, restart after a crash, the data folder only administrators, SYSTEM and the service can open, firewall rules "Fanar server (domain)" and "Fanar server (private)" for TCP 8443 from the local subnet, the event log source) or both. Silent installs: `msiexec /i fanar-vX.Y.Z.msi MODE=pc|server|both [STARTUP=1] [SERVERPORT=8443] /qn`.
+- **Why:** Kaspersky's Host Intrusion Prevention, and others like it, put an unsigned new program in a restricted group that may not add a service, change folder permissions or add firewall rules, so `fanar.exe service install` was blocked while Fanar itself ran fine. Windows Installer (`msiexec`, signed by Microsoft) now makes those changes.
+- **Updates:** run the newer MSI, by double-click or silently. It keeps the modes and the port, stops the service, replaces the program and starts it again; the data folders are never removed or rewritten. An older MSI does not replace a newer one. Uninstall in Settings > Apps removes the program, shortcut, service, rules and event source, and keeps the data.
+- **Both modes on one machine:** each keeps its own data (PC mode per user in `%LOCALAPPDATA%\Fanar`, the service in `C:\ProgramData\Fanar`), on its own port and its own copy of the program (`C:\Program Files\Fanar\fanar.exe` and `C:\Program Files\Fanar\Server\fanar.exe`). Devices on both maps are checked twice.
+- **PC mode's data folder:** a `fanar.exe` under Program Files keeps its data in `%LOCALAPPDATA%\Fanar`, never beside the program. The first time, it copies a one-line install's `%LOCALAPPDATA%\Programs\Fanar\data` there, through a temporary folder; the old folder is left as it was. Copies of `fanar.exe` anywhere else keep their `data` folder beside them as before.
+- **Moving from `service install`:** the MSI stops and replaces the old service, removes its firewall rule "Fanar" and keeps `C:\ProgramData\Fanar`. `fanar service install` and `service uninstall` now refuse to change a service the installer owns, and say to use the MSI or Settings > Apps.
+- **Tested in CI on Windows Server** (GitHub's `windows-latest`), on every pull request and before each MSI is published: taking over a `service install` service, the service running as LocalService and answering on 8443, the firewall rules, the data folder's permissions, an update keeping the mode and data, a downgrade refused, uninstall keeping the data, PC mode's map copy, and both modes together. Not tested: Kaspersky or another HIPS, and the tray on a real desktop. The MSI is not signed yet (see Code signing policy).
+- **Docs:** Install with the installer, both modes on one machine, silent installs, updates and moving from older installs (Install and update); Install it with the installer (Server mode); Kaspersky or another HIPS blocks service install (Troubleshooting); the MSI in Code signing policy.
+
 ## 1.14.1 (2026-12-21)
 
 The Windows service says why it didn't start, and uninstall works on a stuck service.

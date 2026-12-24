@@ -13,6 +13,7 @@ As a Windows service, an error that stops server mode is written to `fanar.log` 
 | File | Job |
 |---|---|
 | `app.go` | `Run`: the commands, flags, the features every mode runs (`start`: engine, alerts, SNMP, ISP links, renewals, the Wazuh link, the weekly report, configuration backups (off with a reason if `backup.json` can't be opened), notes on outages; `shutdown`), and PC mode |
+| `pcdata.go` | Where PC mode keeps its data, and the one-time copy from the one-line install |
 | `server.go` | Server mode (`serve`), the setup code for the first admin, `fanar service ...` and `fanar user list/unlock/reset` |
 | `console_windows.go` | Lets the commands print in the terminal, since `fanar.exe` is a window app |
 
@@ -29,6 +30,10 @@ fanar user reset NAME [-totp]       new temporary password; -totp also removes t
 ```
 
 In PowerShell, add `| Out-Host` so it waits for the command and shows its output.
+
+## PC mode's data folder
+
+`-data`, else `data` beside the program. A program under Program Files (the MSI) uses `%LOCALAPPDATA%\Fanar` instead, one per Windows user, and the first time copies the one-line install's `%LOCALAPPDATA%\Programs\Fanar\data` there (`pcdata.go`: to a temporary folder, then renamed; the old folder is never changed; if the copy fails it keeps using the old folder). It never uses the service's `%ProgramData%\Fanar`, so PC mode and the service can run on one machine.
 
 ## What server mode does at start
 

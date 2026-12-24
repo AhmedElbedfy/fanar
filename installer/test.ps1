@@ -65,15 +65,15 @@ function CheckServer {
     Check (WaitFor 'the setup code' { Test-Path (Join-Path $data 'setup-code.txt') }) 'it wrote the setup code in ProgramData\Fanar'
     $fail = & sc.exe qfailure Fanar | Out-String
     Check ($fail -match 'RESTART') 'it restarts after a crash'
-    Check ((Rules 'Fanar server (domain)').Count -eq 1 -and (Rules 'Fanar server (private)').Count -eq 1) 'the installer added its two firewall rules'
-    foreach ($r in (Rules 'Fanar server (domain)') + (Rules 'Fanar server (private)')) {
+    Check (@(Rules 'Fanar server (domain)').Count -eq 1 -and @(Rules 'Fanar server (private)').Count -eq 1) 'the installer added its two firewall rules'
+    foreach ($r in @(Rules 'Fanar server (domain)') + @(Rules 'Fanar server (private)')) {
         $port = $r | Get-NetFirewallPortFilter
         $addr = $r | Get-NetFirewallAddressFilter
         Check ($r.Direction -eq 'Inbound' -and $r.Action -eq 'Allow' -and $port.Protocol -eq 'TCP' -and $port.LocalPort -eq '8443') "$($r.DisplayName) allows TCP 8443 in"
         Check (($addr.RemoteAddress -join ',') -eq 'LocalSubnet') "$($r.DisplayName) is for the local subnet only ($($addr.RemoteAddress -join ','))"
         Check ($r.Profile -notmatch 'Public|Any') "$($r.DisplayName) is not on public networks ($($r.Profile))"
     }
-    Check ((Rules 'Fanar').Count -eq 0) 'no rule from "fanar service install" is left'
+    Check (@(Rules 'Fanar').Count -eq 0) 'no rule from "fanar service install" is left'
     $acl = Get-Acl $data
     Check $acl.AreAccessRulesProtected 'the data folder does not inherit permissions'
     $who = $acl.Access | ForEach-Object { $_.IdentityReference.Value }
@@ -83,13 +83,13 @@ function CheckServer {
 }
 function CheckNoServer {
     Check ($null -eq (Svc)) 'no Fanar service'
-    Check ((Rules 'Fanar server (domain)').Count + (Rules 'Fanar server (private)').Count -eq 0) 'no installer firewall rules'
+    Check (@(Rules 'Fanar server (domain)').Count + @(Rules 'Fanar server (private)').Count -eq 0) 'no installer firewall rules'
 }
 
 Step 'An older "fanar service install" is taken over by the MSI'
 & $Exe service install | Out-Host
 Check ($LASTEXITCODE -eq 0) 'fanar service install worked'
-Check ((Rules 'Fanar').Count -ge 1) 'it added its firewall rule "Fanar"'
+Check (@(Rules 'Fanar').Count -ge 1) 'it added its firewall rule "Fanar"'
 Check (WaitFor 'the old service' { Ping 'https://127.0.0.1:8443/api/ping' }) 'the old service answers'
 Set-Content (Join-Path $data 'keep-me.txt') 'made before the MSI'
 Msi $Msi @('MODE=server')
