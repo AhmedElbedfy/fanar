@@ -155,29 +155,104 @@
 <div class="call tip"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg><div><p><span class="t">Better: your company's certificate</span>Put a certificate and key in PEM form from your company's certificate authority on the server, and give their paths as <code>cert</code> and <code>key</code> in <code>server.json</code>. Keep both files in a folder inside <span class="path">C:\ProgramData\Fanar</span>, as in the example below, so the service can read them and other users can't. Browsers that trust your CA then show no warning, and phones can add Fanar to the home screen without trusting it by hand.</p></div></div>
 
 <h2 id="settings">Settings on the server: server.json</h2>
-<p>Edit <span class="path">C:\ProgramData\Fanar\server.json</span> as an administrator, then restart the service. An example:</p>
+<p>The server's settings are in <span class="path">C:\ProgramData\Fanar\server.json</span>, whether you installed with the MSI or with <code>service install</code>. The window doesn't change them. Fanar writes this file the first time server mode starts:</p>
+<pre data-lang="json"><code>{
+ "addr": ":8443",
+ "allow": [
+  "127.0.0.0/8",
+  "10.0.0.0/8",
+  "172.16.0.0/12",
+  "192.168.0.0/16",
+  "100.64.0.0/10",
+  "::1/128",
+  "fc00::/7",
+  "fe80::/10"
+ ],
+ "hosts": null,
+ "cert": "",
+ "key": "",
+ "syslog": ""
+}</code></pre>
+<p>An example with every key set:</p>
 <pre data-lang="json"><code>{
  "addr": ":8443",
  "allow": ["10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"],
- "hosts": ["fanar.corp.example"],
+ "hosts": ["localhost", "fanar", "fanar.corp.example", "192.0.2.10"],
  "cert": "C:\\ProgramData\\Fanar\\certs\\fanar.crt",
  "key": "C:\\ProgramData\\Fanar\\certs\\fanar.key",
  "syslog": "192.0.2.20:514"
 }</code></pre>
 <div class="tbl"><table>
-  <thead><tr><th>Key</th><th>What it does</th></tr></thead>
+  <thead><tr><th>Key</th><th>Type</th><th>What it does</th></tr></thead>
   <tbody>
-    <tr><td><code>addr</code></td><td>The port, or an address and port, such as <code>:8443</code> or <code>192.0.2.10:8443</code>.</td></tr>
-    <tr><td><code>allow</code></td><td>The networks that may connect. Everything else is refused, and the whole internet (<code>0.0.0.0/0</code>) is never accepted. With no <code>server.json</code>, Fanar writes one that allows the private ranges: 127.0.0.0/8, 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, and the IPv6 ::1, fc00::/7 and fe80::/10.</td></tr>
-    <tr><td><code>hosts</code></td><td>The names people use, like <code>fanar.corp.example</code>, to refuse any other name. Empty allows any.</td></tr>
-    <tr><td><code>cert</code>, <code>key</code></td><td>Paths to your own certificate and key in PEM. Empty uses Fanar's own.</td></tr>
-    <tr><td><code>syslog</code></td><td><code>host:port</code> to send the audit log to a syslog server over UDP. See also <a href="alerts.html#wazuh">Wazuh and syslog</a>.</td></tr>
+    <tr><td><code>addr</code></td><td>Text</td><td>The port, or an address and port, such as <code>":8443"</code> or <code>"192.0.2.10:8443"</code>. A port alone without the colon, like <code>"8443"</code>, is refused.</td></tr>
+    <tr><td><code>allow</code></td><td>List</td><td>The networks that may connect, each with its prefix length, like <code>"10.0.0.0/8"</code>. One address is written as a network of one: <code>"192.0.2.15/32"</code>. Everything else is refused, and a whole-internet network such as <code>0.0.0.0/0</code> is never accepted. Leave the key out to keep the private ranges above; an empty list <code>[]</code> is refused, because no one could connect.</td></tr>
+    <tr><td><code>hosts</code></td><td>List</td><td>The names and addresses people may type in the browser. Any other name gets <em>wrong host</em>. <code>null</code> or <code>[]</code> allows any name. See <a href="#hosts">hosts: every name people type</a>.</td></tr>
+    <tr><td><code>cert</code>, <code>key</code></td><td>Text</td><td>Paths to your own certificate and key in PEM. Give both or neither. Leave both <code>""</code> to use Fanar's own, which it keeps and renews in <span class="path">C:\ProgramData\Fanar\tls</span>.</td></tr>
+    <tr><td><code>syslog</code></td><td>Text</td><td><code>host:port</code> to send the audit log to a syslog server over UDP, or <code>""</code> for none. See also <a href="alerts.html#wazuh">Wazuh and syslog</a>.</td></tr>
   </tbody>
 </table></div>
-<p>Backslashes in JSON paths are written twice, as above. To restart:</p>
-<pre data-lang="powershell"><code>.\fanar.exe service stop | Out-Host
-.\fanar.exe service start | Out-Host</code></pre>
-<div class="call warn"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 2.5 20h19z"/><path d="M12 10v4M12 17h.01"/></svg><div><p><span class="t">Changing the port</span>The firewall rule is made from the port in <code>server.json</code> when you run <code>service install</code>. After you change <code>addr</code>, run <code>.\fanar.exe service install | Out-Host</code> again instead of stop and start, so the rule follows the new port.</p></div></div>
+<div class="call warn"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 2.5 20h19z"/><path d="M12 10v4M12 17h.01"/></svg><div><p><span class="t">Don't point cert and key at Fanar's own files</span>Paths to <span class="path">C:\ProgramData\Fanar\tls\fanar.crt</span> and <span class="path">fanar.key</span> work, but Fanar then treats them as your own certificate and stops renewing them, so the site breaks when that certificate ends. For Fanar's own certificate, leave both <code>""</code>.</p></div></div>
+<p>A key name Fanar doesn't know, such as <code>"host"</code> for <code>"hosts"</code>, is ignored without a warning, so check the spelling.</p>
+
+<h3 id="lists">allow and hosts are always lists</h3>
+<p>Write <code>allow</code> and <code>hosts</code> in square brackets, even with one item, with each item in double quotes and a comma between items. A plain text value stops Fanar with <a href="troubleshooting.html#server-json-unreadable"><em>cannot unmarshal string into Go struct field Config.hosts of type []string</em></a>.</p>
+<div class="tbl"><table>
+  <thead><tr><th>Wrong</th><th>Right</th></tr></thead>
+  <tbody>
+    <tr><td><code>"hosts": "fanar.corp.example"</code></td><td><code>"hosts": ["fanar.corp.example"]</code></td></tr>
+    <tr><td><code>"hosts": "fanar, 192.0.2.10"</code></td><td><code>"hosts": ["fanar", "192.0.2.10"]</code></td></tr>
+    <tr><td><code>"hosts": ""</code></td><td><code>"hosts": []</code>, which allows any name</td></tr>
+    <tr><td><code>"allow": "10.0.0.0/8"</code></td><td><code>"allow": ["10.0.0.0/8"]</code></td></tr>
+    <tr><td><code>"allow": ["192.0.2.15"]</code></td><td><code>"allow": ["192.0.2.15/32"]</code></td></tr>
+  </tbody>
+</table></div>
+
+<h3 id="hosts">hosts: every name people type</h3>
+<p>Fanar compares the name in the browser's address bar with each item in <code>hosts</code>:</p>
+<ul>
+  <li><strong>Exact:</strong> no wildcards and no parts of names. <code>fanar</code> doesn't let in <code>fanar.corp.example</code>, and <code>*.corp.example</code> matches nothing.</li>
+  <li><strong>Capital letters don't matter</strong>, and the port is left out: list <code>fanar</code>, not <code>fanar:8443</code>.</li>
+  <li><strong>Nothing is added for you.</strong> <code>localhost</code>, <code>127.0.0.1</code> and the server's own addresses are refused unless they are in the list, so add <code>localhost</code> to open Fanar on the server itself.</li>
+  <li><strong>IPv6 addresses</strong> go in without brackets, like <code>"2001:db8::10"</code>.</li>
+</ul>
+<p>So list every way people reach the server: <code>localhost</code>, the short name, the full name (FQDN), each IP address they may type, and any DNS alias. For example, with <code>"hosts": ["localhost", "fanar"]</code>:</p>
+<div class="tbl"><table>
+  <thead><tr><th>Address typed</th><th>Result</th></tr></thead>
+  <tbody>
+    <tr><td><code>https://localhost:8443/</code></td><td>Opens</td></tr>
+    <tr><td><code>https://FANAR:8443/</code></td><td>Opens</td></tr>
+    <tr><td><code>https://fanar.corp.example:8443/</code></td><td><em>wrong host</em>: the full name isn't listed</td></tr>
+    <tr><td><code>https://192.0.2.10:8443/</code></td><td><em>wrong host</em>: the address isn't listed</td></tr>
+    <tr><td><code>https://127.0.0.1:8443/</code></td><td><em>wrong host</em>: only <code>localhost</code> is listed</td></tr>
+  </tbody>
+</table></div>
+<p>To find the names and addresses, run this on the server in PowerShell. The last line prints a <code>hosts</code> line to paste, with <code>localhost</code>, the short name, the full name and the IPv4 addresses. Add any DNS alias people use, and remove addresses nobody types:</p>
+<pre data-lang="powershell"><code>$env:COMPUTERNAME                                          # short name
+[System.Net.Dns]::GetHostEntry($env:COMPUTERNAME).HostName # full name (FQDN)
+Get-NetIPAddress -AddressFamily IPv4 | Where-Object PrefixOrigin -ne 'WellKnown' | Select-Object IPAddress, InterfaceAlias
+$names = @('localhost', $env:COMPUTERNAME, [System.Net.Dns]::GetHostEntry($env:COMPUTERNAME).HostName) +
+  @(Get-NetIPAddress -AddressFamily IPv4 | Where-Object PrefixOrigin -ne 'WellKnown' | ForEach-Object IPAddress)
+'"hosts": ' + (ConvertTo-Json -InputObject @($names | ForEach-Object { $_.ToLower() } | Select-Object -Unique) -Compress)</code></pre>
+<p><code>hosts</code> is an extra lock on top of <code>allow</code>: it stops a page that reaches Fanar under another name, as in DNS rebinding. If you'd rather not keep the list, <code>"hosts": []</code> lets any name in, and <code>allow</code> and the firewall still keep Fanar to the office network.</p>
+
+<h3 id="apply">Check and apply a change</h3>
+<ol class="steps">
+  <li><b>Open the file</b>In PowerShell opened with <span class="ui">Run as administrator</span>, because only administrators and the service can read the data folder:
+<pre data-lang="powershell"><code>notepad C:\ProgramData\Fanar\server.json</code></pre>
+    Backslashes in paths are written twice, as in the example above.</li>
+  <li><b>Check it before you restart</b>The first line shows a red error if the file isn't valid JSON, such as a word without quotes or a comma too many. The second warns when <code>allow</code> or <code>hosts</code> is text instead of a list. It prints nothing when both are right.
+<pre data-lang="powershell"><code>$c = Get-Content C:\ProgramData\Fanar\server.json -Raw | ConvertFrom-Json
+foreach ($k in 'allow', 'hosts') { if ($null -ne $c.$k -and $c.$k -isnot [array]) { Write-Warning "$k must be a list in [ ]" } }</code></pre></li>
+  <li><b>Restart the service</b>This works for both kinds of install:
+<pre data-lang="powershell"><code>Restart-Service Fanar</code></pre>
+    Or, in <span class="path">C:\Program Files\Fanar</span>, <code>.\fanar.exe service stop | Out-Host</code> and then <code>.\fanar.exe service start | Out-Host</code>.</li>
+  <li><b>Read the log</b>It must show <code>Fanar X.Y.Z server mode on https://...</code> from this start. A line that starts <code>server.json</code> says what to fix; see <a href="troubleshooting.html#server-json-errors">server.json errors</a>.
+<pre data-lang="powershell"><code>Get-Content C:\ProgramData\Fanar\fanar.log -Tail 5</code></pre></li>
+</ol>
+<div class="call warn"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 2.5 20h19z"/><path d="M12 10v4M12 17h.01"/></svg><div><p><span class="t">Changing the port</span>The firewall doesn't follow <code>addr</code> by itself. With <code>service install</code>, run <code>.\fanar.exe service install | Out-Host</code> again after you change <code>addr</code>, instead of a restart: it makes the rule <strong>Fanar</strong> for the new port. With the MSI, the rules follow <code>SERVERPORT</code> instead, and <code>service install</code> refuses to change an MSI service. Change both rules now, then give the same port to the next update, such as <code>msiexec /i fanar-vX.Y.Z.msi SERVERPORT=9443 /qn</code>, or it makes them again for the old one:</p>
+<pre data-lang="powershell"><code>netsh advfirewall firewall set rule name="Fanar server (domain)" new localport=9443
+netsh advfirewall firewall set rule name="Fanar server (private)" new localport=9443</code></pre></div></div>
 
 <h2 id="firewall">The firewall rule</h2>
 <p>The install adds an inbound Windows Firewall rule named <strong>Fanar</strong>: TCP on Fanar's port, from the <strong>local subnet</strong> only, on the domain and private profiles. People on another subnet, a VPN or another branch can't connect until you widen it. For example, to also allow <code>198.51.100.0/24</code>:</p>
@@ -263,6 +338,9 @@ Remove-Item 'HKLM:\SYSTEM\CurrentControlSet\Services\EventLog\Application\Fanar'
         <li class="l3"><a href="#move-map">Move your map from a PC</a></li>
         <li class="l2"><a href="#certificate">The certificate</a></li>
         <li class="l2"><a href="#settings">Settings on the server: server.json</a></li>
+        <li class="l3"><a href="#lists">allow and hosts are always lists</a></li>
+        <li class="l3"><a href="#hosts">hosts: every name people type</a></li>
+        <li class="l3"><a href="#apply">Check and apply a change</a></li>
         <li class="l2"><a href="#firewall">The firewall rule</a></li>
         <li class="l2"><a href="#commands">Commands</a></li>
         <li class="l2"><a href="#update">Update the server</a></li>

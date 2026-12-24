@@ -54,11 +54,11 @@ func Changelog(md string) string {
 					b.WriteString(` <span class="pill">newest</span>`)
 				}
 				b.WriteString("</h2>\n")
+				first = false // the "newest" mark goes on the first version, after any "Unreleased"
 			} else {
 				id := strings.Trim(regexp.MustCompile(`[^a-z0-9]+`).ReplaceAllString(strings.ToLower(h), "-"), "-")
 				b.WriteString(`<h2 id="` + id + `">` + inline(h) + "</h2>\n")
 			}
-			first = false
 		case strings.HasPrefix(t, "- "):
 			if inPara {
 				b.WriteString("</p>\n")

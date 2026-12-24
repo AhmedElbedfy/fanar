@@ -106,6 +106,16 @@ func TestIcons(t *testing.T) {
 	}
 }
 
+func TestChangelogUnreleased(t *testing.T) {
+	got := Changelog("# Changelog\n\n## Unreleased\n\n- Docs\n\n## 1.2.0 (2026-12-18)\n\n- Two\n")
+	if !strings.Contains(got, `<h2 id="unreleased">Unreleased</h2>`) {
+		t.Errorf("no Unreleased heading:\n%s", got)
+	}
+	if !strings.Contains(got, `<h2 id="v1-2-0" class="ver latest">1.2.0 <span class="date">2026-12-18</span> <span class="pill">newest</span></h2>`) {
+		t.Errorf("the first version should be marked newest:\n%s", got)
+	}
+}
+
 func TestChangelog(t *testing.T) {
 	md := "# Changelog\n\nOne entry.\n\n## 1.2.0 (2026-12-18)\n\nIntro <b>line</b>.\n\n- **Bold** and `a <tag> **not bold**` and [link](https://go.dev/x)\n- Two\n\n## 1.1.0\n\n- Old\n"
 	got := Changelog(md)
