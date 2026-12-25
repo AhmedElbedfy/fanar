@@ -12,7 +12,7 @@ Fanar's server mode on Linux as the systemd service `fanar`: the unit, the Debia
 | `fanar-server` | POSIX sh helper, installed to `/usr/sbin`. `configure` (user, data folder, enable, restart, wait for the start, firewall, print the details), `info` (address, fingerprint, setup code), `remove` (stop, disable, close the firewall) |
 | `deb/` | `control` (with `@VERSION@`, `@ARCH@`, `@SIZE@`), `postinst` (runs `configure --no-code`), `prerm` (runs `remove` on removal, not on update), `postrm` (keeps the data, even on purge) |
 | `build.sh` | `build.sh BINARY TAG ARCH OUTDIR`: `fanar-TAG-linux-ARCH.tar.gz` and `.deb`, each with a `.sha256` holding only the hash. Dates from `SOURCE_DATE_EPOCH` (the last commit), so the same input gives the same files |
-| `test.sh` | CI only, as root on a systemd machine: install, 38 checks (ping in the sandbox too), crash restart, update, downgrade refused, uninstall, reinstall over the kept data |
+| `test.sh` | CI only, as root on a systemd machine: install, about 40 checks (ping in the sandbox too), crash restart, update, downgrade refused, uninstall, reinstall over the kept data |
 | `../../install.sh` | Finds the newest release (GitHub API), downloads the .deb (apt systems) or the tarball (others) for amd64 or arm64, checks the SHA-256, refuses a downgrade, installs, then `fanar-server configure` or `info`. `--uninstall`, `--version vX.Y.Z`, `--from DIR` |
 
 CI: the `linux` job in `.github/workflows/test.yml` runs `test.sh` on `ubuntu-latest` (the .deb and the tarball, ufw on), `ubuntu-24.04-arm` (the .deb) and in a Rocky Linux 9 container on the runner (the tarball, firewalld on). The `linux` job in `release.yml` builds, packs and tests each architecture from the tag, then uploads the files and `install.sh`.

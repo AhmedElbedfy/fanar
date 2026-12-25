@@ -31,7 +31,7 @@ if command -v ufw >/dev/null 2>&1; then
 elif command -v firewall-cmd >/dev/null 2>&1; then
     systemctl start firewalld && fw=firewalld
 fi
-echo "# firewall: $fw, method: ${FANAR_METHOD:-deb}, $(uname -m)"
+echo "# firewall: $fw, $(uname -m)"
 
 fw_has() { # fw_has PORT: a rule for the port exists
     case $fw in
@@ -52,6 +52,11 @@ fw_none() {
 out=$(sh "$repo/install.sh" --from "$dir") || { echo "$out"; fail "install.sh installs it"; }
 echo "$out" | sed 's/^/# /'
 ok "install.sh installs it"
+if [ -f /usr/lib/fanar/version ]; then how=tarball; else how=.deb; fi
+echo "# installed from the $how"
+if [ "${FANAR_METHOD:-}" = tar ]; then
+    check "FANAR_METHOD=tar installed the tarball" test $how = tarball
+fi
 check "the service is active" systemctl is-active --quiet fanar
 check "it starts on boot" systemctl is-enabled --quiet fanar
 check "the system user fanar exists, with no login shell" sh -c 'getent passwd fanar | grep -Eq ":(/usr/sbin/nologin|/sbin/nologin|/usr/bin/false|/bin/false)$"'

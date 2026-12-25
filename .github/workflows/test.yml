@@ -113,9 +113,8 @@ jobs:
           packaging/linux/build.sh fanar-linux "v$next" ${{ matrix.arch }} dist-next
       - name: Install, update and remove it
         if: matrix.method != 'rocky'
-        env:
-          FANAR_METHOD: ${{ matrix.method }}
-        run: sudo -E sh packaging/linux/test.sh dist dist-next
+        # sudo drops the environment, so FANAR_METHOD goes on its command line.
+        run: sudo FANAR_METHOD=${{ matrix.method }} sh packaging/linux/test.sh dist dist-next
       - name: Install, update and remove it in Rocky Linux 9 (tarball, firewalld)
         if: matrix.method == 'rocky'
         run: |
