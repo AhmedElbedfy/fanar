@@ -46,11 +46,12 @@ var (
 )
 
 // skip says which files never go into a backup: temporary files, the
-// one-time setup code, earlier restores, and the log of the server itself.
+// one-time setup code, earlier restores, the log of the server itself and
+// what it wrote about this start (server-info.json).
 func skip(rel string) bool {
 	base := path.Base(rel)
 	top := strings.SplitN(rel, "/", 2)[0]
-	return top == Pending || strings.HasPrefix(top, before) || base == ".write-test" || base == "setup-code.txt" ||
+	return top == Pending || strings.HasPrefix(top, before) || base == ".write-test" || base == "setup-code.txt" || base == "server-info.json" ||
 		strings.HasSuffix(base, ".tmp") || strings.HasSuffix(base, ".damaged") || base == "fanar.log"
 }
 

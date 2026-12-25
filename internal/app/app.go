@@ -38,10 +38,11 @@ import (
 //	fanar user list                list the accounts, and which are locked
 //	fanar user unlock NAME         end a lock now
 //	fanar user reset NAME [-totp]  new temporary password for an account
+//	fanar setup-info [-window]     server mode: addresses, setup code, certificate
 func Run() {
 	if len(os.Args) > 1 {
 		switch os.Args[1] {
-		case "service", "user", "-server", "--server":
+		case "service", "user", "setup-info", "-server", "--server":
 			console()
 		}
 		switch os.Args[1] {
@@ -49,9 +50,11 @@ func Run() {
 			os.Exit(serviceCmd(os.Args[2:]))
 		case "user":
 			os.Exit(userCmd(os.Args[2:]))
+		case "setup-info":
+			os.Exit(setupInfoCmd(os.Args[2:]))
 		}
 	}
-	port := flag.Int("port", 8470, "local port (PC mode)")
+	port := flag.Int("port", 8470, "port: PC mode's local port, or with -server the port to listen on instead of the one in server.json (the MSI passes SERVERPORT this way)")
 	data := flag.String("data", "", "data folder")
 	hidden := flag.Bool("hidden", false, "start in the tray without opening the window (PC mode)")
 	remote := flag.Bool("server", false, "server mode: HTTPS on the office network, with accounts")
@@ -61,7 +64,13 @@ func Run() {
 	debug.SetMemoryLimit(96 << 20)
 
 	if *remote || service.IsService() {
-		runServer(*data)
+		serverPort := 0 // 0: the port in server.json
+		flag.Visit(func(f *flag.Flag) {
+			if f.Name == "port" {
+				serverPort = *port
+			}
+		})
+		runServer(*data, serverPort)
 		return
 	}
 	runPC(*port, *data, *hidden)

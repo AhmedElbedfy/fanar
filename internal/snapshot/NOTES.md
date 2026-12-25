@@ -1,6 +1,6 @@
 # snapshot
 
-Stamp: 1.11.0
+Stamp: 1.16.0
 
 Backup and restore of Fanar itself: the whole data folder in one file, encrypted with a passphrase.
 

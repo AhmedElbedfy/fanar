@@ -57,7 +57,7 @@
 <div class="tbl"><table>
   <thead><tr><th>Threat</th><th>Defence</th></tr></thead>
   <tbody>
-    <tr><td>Anyone on the internet or another network</td><td>Source address must be in <code>allow</code> (never <code>0.0.0.0/0</code>); Windows Firewall rule for the local subnet only; optional <code>hosts</code> list</td></tr>
+    <tr><td>Anyone on the internet or another network</td><td>Source address must be in <code>allow</code> (never <code>0.0.0.0/0</code>); Windows Firewall rule for the local subnet only (or the networks given to the MSI as <code>SERVERREMOTE</code>, never every address); optional <code>hosts</code> list, which always lets in the server's own names and addresses</td></tr>
     <tr><td>Someone on the office network reading traffic</td><td>HTTPS only, TLS 1.2 or newer, HSTS; the certificate fingerprint is printed so people can check the browser warning</td></tr>
     <tr><td>Guessed or stolen passwords</td><td>Argon2id, 12-character minimum, <a href="accounts.html#lockout">lockouts and address blocks</a>, the same error for a wrong name or password, optional or required two-step login</td></tr>
     <tr><td>Stolen or forged requests</td><td>Random 256-bit session token stored hashed; <code>__Host-</code> cookie, HttpOnly, Secure, SameSite=Strict; a CSRF token on every change; 30-minute idle and 12-hour absolute timeouts</td></tr>

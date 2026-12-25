@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"crypto/subtle"
+	"fmt"
 	"net"
 	"net/http"
 	"net/netip"
@@ -99,14 +100,14 @@ func clientIP(r *http.Request) netip.Addr {
 	return ip.Unmap()
 }
 
-func (s *Server) hostAllowed(host string) bool {
-	if len(s.net.Hosts) == 0 {
-		return true
+// wrongHost is the page for a name that isn't in hosts in server.json. It
+// names what the browser sent (as text, cut short), so the admin knows what
+// to add.
+func wrongHost(host string) string {
+	if len(host) > 100 {
+		host = host[:100]
 	}
-	if h, _, err := net.SplitHostPort(host); err == nil {
-		host = h
-	}
-	return slices.ContainsFunc(s.net.Hosts, func(x string) bool { return strings.EqualFold(x, host) })
+	return fmt.Sprintf("wrong host: Fanar got the name %q, which is not in hosts in server.json. Add it there and restart the Fanar service, or use the server's own name or address.", host)
 }
 
 // authz checks the session, the CSRF token and the role on every request in

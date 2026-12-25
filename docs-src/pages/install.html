@@ -23,13 +23,14 @@
 (Get-Content .\fanar-vX.Y.Z.msi.sha256).Trim()</code></pre></li>
   <li><b>Run it</b>Double-click the MSI and choose <span class="ui">Next</span>. If SmartScreen warns, see <a href="#smartscreen">"Windows protected your PC"</a>.</li>
   <li><b>Pick the modes</b>On the feature list, PC mode is on and Server mode is off. Click a mode to turn it on or off. Under PC mode, <span class="ui">Start with Windows</span> starts Fanar in the tray whenever someone signs in.</li>
-  <li><b>Install</b>Windows asks for an administrator. The last page says where to go next.</li>
+  <li><b>Install</b>Windows asks for an administrator. The last page says where to go next, and <a href="#after-setup">After setup</a> below lists what is left for each mode.</li>
 </ol>
 <div class="tbl"><table>
   <thead><tr><th></th><th>PC mode</th><th>Server mode</th></tr></thead>
   <tbody>
     <tr><td>Program</td><td><span class="path">C:\Program Files\Fanar\fanar.exe</span>, and a Start menu shortcut for everyone</td><td>Its own copy, <span class="path">C:\Program Files\Fanar\Server\fanar.exe</span>, run by the service <strong>Fanar</strong> as LocalService</td></tr>
     <tr><td>Data</td><td>Each Windows user's own <span class="path">%LOCALAPPDATA%\Fanar</span></td><td><span class="path">C:\ProgramData\Fanar</span>, only administrators, SYSTEM and the service</td></tr>
+    <tr><td>Start menu</td><td><span class="ui">Fanar</span></td><td><span class="ui">Fanar server</span> (opens it on the server) and <span class="ui">Fanar server setup</span> (addresses, setup code and certificate fingerprint, for administrators)</td></tr>
     <tr><td>Address</td><td><code>http://127.0.0.1:8470/</code>, this PC only</td><td><code>https://SERVER-NAME:8443/</code>, firewall rules for the local subnet</td></tr>
   </tbody>
 </table></div>
@@ -49,8 +50,18 @@ msiexec /i fanar-vX.Y.Z.msi MODE=server /qn          # Server mode only
 msiexec /i fanar-vX.Y.Z.msi MODE=both /qn            # both
 msiexec /i fanar-vX.Y.Z.msi MODE=pc STARTUP=1 /qn    # PC mode, started at sign-in
 msiexec /i fanar-vX.Y.Z.msi MODE=server SERVERPORT=9443 /qn
+msiexec /i fanar-vX.Y.Z.msi MODE=server SERVERREMOTE="LocalSubnet,198.51.100.0/24" /qn
 msiexec /i fanar-vX.Y.Z.msi /qn /l*v fanar-install.log   # with a log, for when it fails</code></pre>
-<p><code>SERVERPORT</code> only sets the port the firewall rules allow; Fanar's own port is <code>addr</code> in <a href="server.html#settings">server.json</a>, so set both. The installer remembers it for updates.</p>
+<div class="tbl"><table>
+  <thead><tr><th>Property</th><th>Default</th><th>What it does</th></tr></thead>
+  <tbody>
+    <tr><td><code>MODE</code></td><td>PC mode on a new install; an update keeps the modes</td><td><code>pc</code>, <code>server</code> or <code>both</code></td></tr>
+    <tr><td><code>STARTUP</code></td><td>off</td><td><code>1</code> starts PC mode in the tray when anyone signs in</td></tr>
+    <tr><td><code>SERVERPORT</code></td><td>8443</td><td>From 1.16.0, the port Fanar listens on and the firewall rules allow, both at once (1.15.0 set only the rules)</td></tr>
+    <tr><td><code>SERVERREMOTE</code></td><td><code>LocalSubnet</code></td><td>From 1.16.0, who the firewall rules let in, such as <code>LocalSubnet,198.51.100.0/24</code> for another subnet, branch or VPN. Never every address</td></tr>
+  </tbody>
+</table></div>
+<p>The installer remembers <code>SERVERPORT</code> and <code>SERVERREMOTE</code>, so an update without them keeps what you gave before. They are read at an install or an update to a newer version: the same MSI run again over itself changes nothing, so to change them on the version you have, remove Fanar in <span class="ui">Settings &gt; Apps</span> (the data stays) and install again with the new values.</p>
 
 <h3 id="msi-update">Update with the installer</h3>
 <p>Run the newer MSI, by double-click or with <code>msiexec /i fanar-vX.Y.Z.msi /qn</code>. It keeps the modes you picked and the port, stops the service, replaces the program and starts the service again. Your maps, accounts, keys and history stay as they are, in both modes. An older MSI does not replace a newer one.</p>
@@ -62,6 +73,23 @@ msiexec /i fanar-vX.Y.Z.msi /qn /l*v fanar-install.log   # with a log, for when 
   <li><strong>The one-line install:</strong> the first time the installed PC mode starts, it copies your map, settings, keys and history from <span class="path">%LOCALAPPDATA%\Programs\Fanar\data</span> to <span class="path">%LOCALAPPDATA%\Fanar</span>. The old folder is left as it was. When the new one shows your map, quit the old Fanar, then delete <span class="path">%LOCALAPPDATA%\Programs\Fanar</span> and the old Fanar shortcut in your own Start menu, so only one Fanar starts.</li>
   <li><strong><code>service install</code>:</strong> pick Server mode. The installer stops and replaces the old <strong>Fanar</strong> service and removes its firewall rule <strong>Fanar</strong>, and keeps <span class="path">C:\ProgramData\Fanar</span>. After that, update with the MSI; <code>fanar.exe service install</code> and <code>service uninstall</code> refuse to change a service the installer owns.</li>
 </ul>
+
+<h2 id="after-setup">After setup: what's automatic and what's left</h2>
+<p>From 1.16.0 the MSI leaves no file to edit by hand. What it does, and what you still do, for each mode:</p>
+<div class="tbl"><table>
+  <thead><tr><th>Mode</th><th>Done for you</th><th>Left for you</th></tr></thead>
+  <tbody>
+    <tr><td>PC mode</td><td>The program, the <span class="ui">Fanar</span> Start menu shortcut, <span class="ui">Start with Windows</span> if picked, each user's data folder, and a one-time copy of a one-line install's map</td><td>Nothing. Open <span class="ui">Fanar</span> from the Start menu. Moving from the one-line install: quit and delete the old copy, as in <a href="#msi-move">Moving</a>.</td></tr>
+    <tr><td>Server mode</td><td>The service, running as LocalService and started with Windows; the locked data folder; <code>server.json</code> with the private ranges in <code>allow</code> and any name allowed; the certificate, made and renewed; the port (<code>SERVERPORT</code>) in Fanar and the firewall rules together; the firewall rules for <code>SERVERREMOTE</code>; a setup code; <span class="ui">Fanar server</span> and <span class="ui">Fanar server setup</span> in the Start menu</td><td>Three steps, below, once. They stay on purpose: they are how you know you're talking to your own server and that nobody else on the network creates the first admin.</td></tr>
+    <tr><td>Both</td><td>Everything in both rows</td><td>The Server mode steps</td></tr>
+  </tbody>
+</table></div>
+<ol class="steps">
+  <li><b>Open Fanar server setup</b>On the server, in the Start menu, open <span class="ui">Fanar server setup</span> and choose <span class="ui">Yes</span> when Windows asks for an administrator. It lists the addresses to open Fanar at, the setup code for the first admin and the certificate fingerprint. <span class="ui">Ctrl+C</span> copies the text. Without the Start menu: <code>&amp; 'C:\Program Files\Fanar\fanar.exe' setup-info | Out-Host</code> in PowerShell as an administrator.</li>
+  <li><b>Open Fanar and check the certificate</b>Open <span class="ui">Fanar server</span> on the server, or one of the addresses from another PC. The browser warns about the certificate the first time, because Fanar made it itself: go on only if the certificate it shows has the fingerprint from step 1. With your company's certificate there is no warning; see <a href="server.html#certificate">The certificate</a>.</li>
+  <li><b>Create the first admin</b>Enter the setup code, a name and a password of 12 characters or more. Then add people in <span class="ui">Settings &gt; People</span>.</li>
+</ol>
+<p>Only when you need them: let other subnets or a VPN in with <code>SERVERREMOTE</code> (and their networks in <code>allow</code> if they aren't private ranges), use your <a href="server.html#certificate">company's certificate</a>, limit the names with <a href="server.html#hosts">hosts</a>, or turn on <a href="accounts.html#ad">Active Directory sign-in</a>.</p>
 
 <h2 id="by-hand">Install by hand</h2>
 <ol class="steps">

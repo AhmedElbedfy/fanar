@@ -1,6 +1,6 @@
 # auth
 
-Stamp: 1.11.0
+Stamp: 1.16.0
 
 Fanar's own accounts for server mode. No HTTP here; `internal/server` calls it.
 

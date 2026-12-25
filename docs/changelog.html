@@ -23,7 +23,7 @@
 <header class="top">
   <button class="ib only-narrow" id="menu" type="button" aria-label="Open the list of pages" aria-controls="side" aria-expanded="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
   <a class="brand" href="index.html"><img src="assets/app-icon.svg" alt="" width="30" height="30"><b>Fanar</b><span class="tag">Docs</span></a>
-  <a class="ver" href="changelog.html" title="What changed in each version">v1.15.0</a>
+  <a class="ver" href="changelog.html" title="What changed in each version">v1.16.0</a>
   <div class="find" id="find">
     <label class="box"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><input id="q" type="search" placeholder="Search the docs" aria-label="Search the docs" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="hits" aria-autocomplete="list"><kbd>/</kbd></label>
     <div id="hits" role="listbox" aria-label="Search results" hidden></div>
@@ -80,7 +80,7 @@
     <div class="seg theme-seg only-narrow" role="group" aria-label="Appearance">
       <button type="button" data-t="auto" aria-pressed="true">Auto</button><button type="button" data-t="light" aria-pressed="false">Light</button><button type="button" data-t="dark" aria-pressed="false">Dark</button>
     </div>
-    <p class="side-foot">Fanar v1.15.0 · <a href="changelog.html">What's new</a></p>
+    <p class="side-foot">Fanar v1.16.0 · <a href="changelog.html">What's new</a></p>
   </nav>
   <div class="scrim" id="scrim" hidden></div>
   <main class="main" id="text" tabindex="-1">
@@ -91,16 +91,20 @@
         <p class="desc">What changed in each version of Fanar.</p>
       </header>
       <p class="lede">Newest first. This page is made from <a href="https://github.com/AhmedElbedfy/fanar/blob/main/CHANGELOG.md"><code>CHANGELOG.md</code></a> in the repository.</p>
-<h2 id="unreleased">Unreleased</h2>
-<p>Docs only: clearer server.json, after a service stopped on <code>hosts</code> written as text and then showed &#34;wrong host&#34; for <code>localhost</code>.</p>
+<h2 id="v1-16-0" class="ver latest">1.16.0 <span class="date">2026-12-25</span> <span class="pill">newest</span></h2>
+<p>No hand edits after the MSI: a Server mode install now works without touching <code>server.json</code>, and the steps that stay are in one Start menu item.</p>
 <ul class="changes">
-<li><strong>Settings on the server: server.json</strong> (Server mode) now shows the file Fanar writes, says which keys are lists, and has a wrong and right table for <code>allow</code> and <code>hosts</code>. New sections: <strong>hosts: every name people type</strong> (exact match, capital letters and the port ignored, no wildcards, <code>localhost</code> and the server&#39;s IPs not added for you, <code>[]</code> or <code>null</code> allows any, with PowerShell that prints a <code>hosts</code> line from the server&#39;s names and IPv4 addresses) and <strong>Check and apply a change</strong> (a PowerShell check for invalid JSON and for <code>allow</code> or <code>hosts</code> written as text, <code>Restart-Service Fanar</code> for the MSI and <code>service install</code> alike, and the log line to look for).</li>
-<li><strong>Corrected:</strong> one address in <code>allow</code> needs <code>/32</code>; leaving <code>allow</code> out keeps the private ranges while <code>[]</code> is refused; pointing <code>cert</code> and <code>key</code> at Fanar&#39;s own files in <code>tls</code> stops their renewal; a misspelled key is ignored; changing the port with the MSI means changing both firewall rules and giving <code>SERVERPORT</code> to the next update, because <code>service install</code> refuses an MSI service.</li>
-<li><strong>Troubleshooting:</strong> the error *server.json could not be read: json: cannot unmarshal string into Go struct field Config.hosts of type []string* and the *wrong host* page, each word for word with its cause and fix, and a table of the other server.json errors in <code>fanar.log</code>.</li>
-<li>README&#39;s server.json section says the same in short.</li>
-<li>The changelog page puts its &#34;newest&#34; mark on the newest version, after an Unreleased section like this one.</li>
+<li><strong>Fanar server setup</strong> (Start menu, Server mode): shows an administrator the addresses to open Fanar at, the setup code for the first admin while there is no account, and the certificate fingerprint to compare with the browser&#39;s warning. Windows asks for administrator rights first (UAC), because the data folder stays closed to everyone else. The same as text: <code>fanar setup-info</code> (any install). <strong>Fanar server</strong> in the Start menu opens <code>https://localhost:PORT/</code>. The installer&#39;s last page points to both.</li>
+<li><strong>The port in one place:</strong> the MSI starts the service with <code>-port SERVERPORT</code>, so <code>SERVERPORT</code> sets the port Fanar listens on and the firewall rules together; <code>addr</code>&#39;s port in <code>server.json</code> isn&#39;t used then, and <code>fanar.log</code> says so. In 1.15.0 it set only the rules. <code>-port</code> also works with <code>-server</code> in a terminal.</li>
+<li><strong>SERVERREMOTE</strong> (MSI): who the firewall rules let in, <code>LocalSubnet</code> by default, such as <code>SERVERREMOTE=&#34;LocalSubnet,198.51.100.0/24&#34;</code> for other subnets, branches or a VPN. Both are remembered for updates and read at an install or an update to a newer version. A value that lets every address in (<code>*</code>, <code>Any</code>, <code>/0</code>) is refused and nothing is installed.</li>
+<li><strong>hosts lets in the server&#39;s own names:</strong> with a <code>hosts</code> list, <code>localhost</code>, <code>127.0.0.1</code>, <code>::1</code>, the computer name, its full DNS name and its current IP addresses always work, so the list only needs extra names such as a DNS alias. They can&#39;t be a DNS rebinding name, which is what the list guards against. The *wrong host* page now names the host Fanar got. Fanar writes <code>&#34;hosts&#34;: []</code> instead of <code>null</code>.</li>
+<li><strong>allow and hosts take text too:</strong> <code>&#34;hosts&#34;: &#34;fanar, 192.0.2.10&#34;</code> is read as a list instead of stopping the service. Each item is checked as before, so <code>0.0.0.0/0</code> and an empty <code>allow</code> are still refused.</li>
+<li><strong>cert and key pointing at Fanar&#39;s own files</strong> in the <code>tls</code> folder now count as none, so Fanar keeps renewing its certificate. <code>fanar.log</code> says so, and names any key in <code>server.json</code> that Fanar doesn&#39;t know.</li>
+<li><strong>Fixed:</strong> a custom <code>allow</code> list could overwrite the built-in private ranges for the next read of <code>server.json</code> in the same process.</li>
+<li><strong>Docs:</strong> After setup (Install and update) lists what is automatic and what is left for PC mode, Server mode and both; the MSI properties table; server.json, hosts, Changing the port and The firewall rule (Server mode) and Troubleshooting follow these changes. README has the same in short. Also from Dec 25: server.json&#39;s lists, hosts matching and its errors, each with its fix, and the changelog page marks the newest version after an Unreleased section.</li>
+<li><strong>Tested in CI on Windows Server:</strong> the Start menu items, <code>fanar setup-info</code> showing the setup code, addresses and fingerprint, an install with <code>SERVERPORT=9443</code> and <code>SERVERREMOTE</code> putting the service, the rules and the answer on 9443, the next update keeping them, and <code>SERVERREMOTE</code> that allows everyone refused. Not tested: the UAC prompt and window of Fanar server setup, the installer&#39;s pages, Kaspersky or another HIPS.</li>
 </ul>
-<h2 id="v1-15-0" class="ver latest">1.15.0 <span class="date">2026-12-24</span> <span class="pill">newest</span></h2>
+<h2 id="v1-15-0" class="ver">1.15.0 <span class="date">2026-12-24</span></h2>
 <p>An installer (MSI) with PC mode, Server mode or both, so Windows Installer, not <code>fanar.exe</code>, makes the changes that host intrusion prevention blocks.</p>
 <ul class="changes">
 <li><strong>The installer:</strong> each release gets <code>fanar-vX.Y.Z.msi</code> and its <code>.sha256</code>, built around the published <code>fanar-vX.Y.Z.exe</code> after its checksum is checked. Pick <strong>PC mode</strong> (on by default; a Start menu shortcut for every user, and optionally Start with Windows), <strong>Server mode</strong> (the service as LocalService, automatic start, restart after a crash, the data folder only administrators, SYSTEM and the service can open, firewall rules &#34;Fanar server (domain)&#34; and &#34;Fanar server (private)&#34; for TCP 8443 from the local subnet, the event log source) or both. Silent installs: <code>msiexec /i fanar-vX.Y.Z.msi MODE=pc|server|both [STARTUP=1] [SERVERPORT=8443] /qn</code>.</li>
@@ -255,14 +259,14 @@
           <a class="prev" href="develop.html"><span>Previous</span><b>Build and contribute</b></a>
           
         </nav>
-        <p class="edit"><a href="https://github.com/AhmedElbedfy/fanar/blob/main/CHANGELOG.md">See this page's source on GitHub</a> · Fanar v1.15.0</p>
+        <p class="edit"><a href="https://github.com/AhmedElbedfy/fanar/blob/main/CHANGELOG.md">See this page's source on GitHub</a> · Fanar v1.16.0</p>
       </footer>
     </article>
     <aside class="toc" aria-label="On this page">
       <p class="toc-h">On this page</p>
       <ul>
-        <li class="l2"><a href="#unreleased">Unreleased</a></li>
-        <li class="l2"><a href="#v1-15-0">1.15.0 2026-12-24 newest</a></li>
+        <li class="l2"><a href="#v1-16-0">1.16.0 2026-12-25 newest</a></li>
+        <li class="l2"><a href="#v1-15-0">1.15.0 2026-12-24</a></li>
         <li class="l2"><a href="#v1-14-1">1.14.1 2026-12-21</a></li>
         <li class="l2"><a href="#v1-14-0">1.14.0 2026-12-21</a></li>
         <li class="l2"><a href="#v1-13-0">1.13.0 2026-12-20</a></li>

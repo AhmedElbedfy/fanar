@@ -4,6 +4,7 @@ import (
 	"crypto/rand"
 	"crypto/tls"
 	"encoding/base32"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -29,16 +30,16 @@ import (
 // runServer runs server mode: HTTPS on the office network, with accounts.
 // As a Windows service, Windows starts and stops it; otherwise Ctrl+C stops
 // it.
-func runServer(data string) {
+func runServer(data string, port int) {
 	if data == "" {
 		data = service.DefaultData()
 	}
-	run := func(stop <-chan struct{}) error { return serve(data, stop) }
+	run := func(stop <-chan struct{}) error { return serve(data, port, stop) }
 	if service.IsService() {
 		// As a service nobody sees the error, so it goes in fanar.log too
 		// (the service also writes it to the Application event log).
 		run = func(stop <-chan struct{}) error {
-			err := serve(data, stop)
+			err := serve(data, port, stop)
 			if err != nil {
 				if f, e := os.OpenFile(filepath.Join(data, "fanar.log"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600); e == nil {
 					f.WriteString(time.Now().Format("2006-01-02 15:04:05 ") + "Fanar could not start: " + err.Error() + "\n")
@@ -63,7 +64,10 @@ func runServer(data string) {
 }
 
 // serve starts everything for server mode and returns when stop closes.
-func serve(data string, stop <-chan struct{}) error {
+// port, when not 0, replaces the port in server.json's addr: the MSI starts
+// the service with -port SERVERPORT, so the port and its firewall rules are
+// set in one place.
+func serve(data string, port int, stop <-chan struct{}) error {
 	st, err := openStore(data)
 	if err != nil {
 		return fmt.Errorf("Fanar cannot write its data folder %s: %w", data, err)
@@ -79,6 +83,16 @@ func serve(data string, stop <-chan struct{}) error {
 	conf, err := https.Load(st.Path("server.json"))
 	if err != nil {
 		return err
+	}
+	for _, n := range conf.Notes {
+		say("%s", n)
+	}
+	if port != 0 {
+		host, was, _ := net.SplitHostPort(conf.Addr)
+		if was != strconv.Itoa(port) {
+			say("Using port %d from the service's -port (the installer's SERVERPORT) instead of %s in server.json. To change it, give SERVERPORT to the installer.", port, was)
+		}
+		conf.Addr = net.JoinHostPort(host, strconv.Itoa(port))
 	}
 	tlsConf, fingerprint, err := conf.TLS(data)
 	if err != nil {
@@ -111,7 +125,7 @@ func serve(data string, stop <-chan struct{}) error {
 		a.SetSetupCode(code)
 		text := "Fanar has no accounts yet. Open Fanar in a browser and enter this setup code to create the first admin:\n\n    " + code + "\n\nThis file is deleted once the admin exists. The code changes each time Fanar starts.\n"
 		core.WriteAtomic(codeFile, []byte(text))
-		say("No accounts yet. The setup code for the first admin is in %s", codeFile)
+		say("No accounts yet. The setup code for the first admin is in %s. An administrator on the server sees it with the addresses and the certificate fingerprint in Start > Fanar server setup, or with: fanar setup-info", codeFile)
 		al.Add(audit.Entry{Action: "setup-code", OK: true, Detail: "written to setup-code.txt"})
 		go func() { // delete the code once it has been used
 			for {
@@ -157,6 +171,11 @@ func serve(data string, stop <-chan struct{}) error {
 	}
 	go srv.Serve(tls.NewListener(ln, tlsConf))
 	say("Fanar %s server mode on https://%s (certificate SHA-256 %s)", core.Version, displayAddr(conf.Addr), fingerprint)
+	_, p, _ := net.SplitHostPort(conf.Addr)
+	info := serverInfo{Version: core.Version, Port: p, Fingerprint: fingerprint, Started: time.Now().Unix()}
+	if b, err := json.MarshalIndent(info, "", " "); err == nil {
+		core.WriteAtomic(st.Path(infoFile), b)
+	}
 	al.Add(audit.Entry{Action: "start", OK: true, Detail: "version " + core.Version})
 	<-stop
 	srv.Close()
@@ -211,7 +230,7 @@ func serviceCmd(args []string) int {
 		var done service.Installed
 		if done, err = service.Install(service.Options{Exe: exe, Data: dir, Port: port}); err == nil {
 			fmt.Printf("Fanar is installed as a Windows service and running.\n\n  Program:  %s\n  Data:     %s\n  Address:  https://%s:%d/\n\n", done.Exe, done.Data, hostname(), port)
-			fmt.Printf("Open the address in a browser. Your browser warns about the certificate the first time,\nbecause Fanar made it itself. The setup code for the first admin is in:\n\n  %s\n\n", filepath.Join(done.Data, "setup-code.txt"))
+			fmt.Printf("Open the address in a browser. Your browser warns about the certificate the first time,\nbecause Fanar made it itself. The setup code for the first admin is in:\n\n  %s\n\nfanar setup-info shows it with every address and the certificate's fingerprint.\n\n", filepath.Join(done.Data, "setup-code.txt"))
 			fmt.Println("Settings such as the port, the allowed networks or your own certificate are in server.json in the data folder. Restart the service after changing it.")
 		}
 	case "uninstall":

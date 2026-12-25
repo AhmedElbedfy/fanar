@@ -40,6 +40,7 @@ func dataFolder(t *testing.T) string {
 	write(t, dir, "backups/fw1/1797600000.cfg", "encrypted bytes")
 	write(t, dir, "audit.jsonl", `{"action":"login"}`+"\n")
 	write(t, dir, "setup-code.txt", "SETUP-CODE-1234")
+	write(t, dir, "server-info.json", `{"port":"8443"}`)
 	write(t, dir, "fanar.log", "log line")
 	return dir
 }
@@ -75,7 +76,7 @@ func TestRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if b.Has("setup-code.txt") || b.Has("fanar.log") || !b.Has("backups/fw1/1797600000.cfg") {
+	if b.Has("setup-code.txt") || b.Has("server-info.json") || b.Has("fanar.log") || !b.Has("backups/fw1/1797600000.cfg") {
 		t.Errorf("files: %v", b.Files())
 	}
 	// Inside the file the keys are opened; on restore they are sealed again.

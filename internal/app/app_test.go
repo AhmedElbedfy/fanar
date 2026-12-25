@@ -1,12 +1,16 @@
 package app
 
 import (
+	"crypto/tls"
+	"encoding/json"
 	"net"
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 )
 
 // listen must bind to this PC only, and must spot a Fanar already running.
@@ -127,5 +131,77 @@ func TestCopyOnceLeavesAFolderWithOtherFiles(t *testing.T) {
 	}
 	if hasMap(dst) {
 		t.Error("copied over a folder that holds other files")
+	}
+}
+
+func TestSetupInfo(t *testing.T) {
+	dir := t.TempDir()
+	if _, err := setupInfo(dir, 0); err == nil || !strings.Contains(err.Error(), "hasn't started") {
+		t.Errorf("no server-info.json: %v", err)
+	}
+	os.WriteFile(filepath.Join(dir, infoFile), []byte(`{"version":"1.16.0","port":"9443","fingerprint":"AB:CD","started":1798200000}`), 0o600)
+	os.WriteFile(filepath.Join(dir, "setup-code.txt"), []byte("Fanar has no accounts yet...\n\n    ABCD-EFGH-2345\n\nThis file is deleted"), 0o600)
+	text, err := setupInfo(dir, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"ABCD-EFGH-2345", "AB:CD", "https://localhost:9443/", "1.16.0"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("no %q in:\n%s", want, text)
+		}
+	}
+	if host, _ := os.Hostname(); host != "" && !strings.Contains(text, "https://"+host+":9443/") {
+		t.Errorf("the server's name is missing:\n%s", text)
+	}
+	os.WriteFile(filepath.Join(dir, "users.json"), []byte(`{"users":[{"id":"a","name":"admin","role":"admin"}]}`), 0o600)
+	if text, _ := setupInfo(dir, 0); strings.Contains(text, "ABCD-EFGH-2345") || !strings.Contains(text, "admin account exists") {
+		t.Errorf("with an account there is no code:\n%s", text)
+	}
+}
+
+// The MSI starts the service with -port SERVERPORT: that port wins over
+// addr in server.json, and server-info.json says which port and certificate
+// are in use, for "fanar setup-info".
+func TestServePortAndInfo(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Skip(err)
+	}
+	port := ln.Addr().(*net.TCPAddr).Port
+	ln.Close()
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, "server.json"), []byte(`{"addr":"127.0.0.1:8443","hosts":"fanar.corp.example","nope":1}`), 0o600)
+	stop := make(chan struct{})
+	done := make(chan error, 1)
+	go func() { done <- serve(dir, port, stop) }()
+	defer func() { close(stop); <-done }()
+	var info serverInfo
+	for i := 0; i < 100; i++ {
+		if b, err := os.ReadFile(filepath.Join(dir, infoFile)); err == nil && json.Unmarshal(b, &info) == nil {
+			break
+		}
+		select {
+		case err := <-done:
+			t.Fatalf("serve stopped: %v", err)
+		case <-time.After(100 * time.Millisecond):
+		}
+	}
+	if info.Port != strconv.Itoa(port) || len(info.Fingerprint) != 95 {
+		t.Fatalf("server-info.json: %+v", info)
+	}
+	c := &http.Client{Timeout: 5 * time.Second, Transport: &http.Transport{TLSClientConfig: &tls.Config{InsecureSkipVerify: true}}}
+	r, err := c.Get("https://localhost:" + info.Port + "/api/ping")
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.Body.Close()
+	if r.StatusCode != 200 {
+		t.Errorf("localhost with a hosts list: %d", r.StatusCode)
+	}
+	log, _ := os.ReadFile(filepath.Join(dir, "fanar.log"))
+	for _, want := range []string{"instead of 8443", `the key "nope"`} {
+		if !strings.Contains(string(log), want) {
+			t.Errorf("no %q in fanar.log:\n%s", want, log)
+		}
 	}
 }
