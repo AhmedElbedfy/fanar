@@ -2,7 +2,7 @@
 
 A light network monitor for Windows. Draw your network, see at a glance what is up and what is down, and get an alert when something goes down. Run it on one PC for yourself, or on a Windows Server for your team.
 
-Version 1.15.0. What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
+Version 1.16.0. What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
 
 **Documentation:** https://ahmedelbedfy.github.io/fanar/ is the full site, with search, diagrams and light and dark themes. It is built from [`docs-src/`](docs-src/) into [`docs/`](docs/) with `go run ./tools/docsgen`, and GitHub Pages publishes it from `docs/` on `main`.
 
@@ -44,7 +44,7 @@ irm https://raw.githubusercontent.com/AhmedElbedfy/fanar/main/install.ps1 | iex
 
 It downloads the newest release from [Releases](https://github.com/AhmedElbedfy/fanar/releases), checks its SHA-256, puts it in `%LOCALAPPDATA%\Programs\Fanar` as `fanar.exe`, adds Fanar to the Start menu and starts it. Run the same line again to update. Your maps stay as they are, and the Start menu shortcut keeps working because the installed name doesn't change.
 
-**With the installer (MSI), for every user of the PC or for a server:** from 1.15.0 each release also has `fanar-vX.Y.Z.msi` and its `.sha256`. Run it as an administrator and pick **PC mode**, **Server mode** or both. Windows Installer then adds the Start menu shortcut, and for Server mode the Windows service, its firewall rules and the data folder's permissions, so an antivirus or HIPS that blocks `service install` (such as Kaspersky) doesn't get in the way. PC mode keeps each user's data in `%LOCALAPPDATA%\Fanar` and copies a one-line install's map there the first time; the service keeps its own in `C:\ProgramData\Fanar`. Run a newer MSI to update: it keeps the modes, the port and all the data. Silent: `msiexec /i fanar-vX.Y.Z.msi MODE=server /qn` (`MODE=pc`, `server` or `both`). See [Install with the installer](https://ahmedelbedfy.github.io/fanar/install.html#msi).
+**With the installer (MSI), for every user of the PC or for a server:** from 1.15.0 each release also has `fanar-vX.Y.Z.msi` and its `.sha256`. Run it as an administrator and pick **PC mode**, **Server mode** or both. Windows Installer then adds the Start menu shortcut, and for Server mode the Windows service, its firewall rules and the data folder's permissions, so an antivirus or HIPS that blocks `service install` (such as Kaspersky) doesn't get in the way. PC mode keeps each user's data in `%LOCALAPPDATA%\Fanar` and copies a one-line install's map there the first time; the service keeps its own in `C:\ProgramData\Fanar`. Run a newer MSI to update: it keeps the modes, the port and all the data. Silent: `msiexec /i fanar-vX.Y.Z.msi MODE=server /qn` (`MODE=pc`, `server` or `both`; for Server mode also `SERVERPORT=9443` and `SERVERREMOTE="LocalSubnet,198.51.100.0/24"`). Nothing needs editing by hand afterwards: see [After setup](#after-setup) for the three first-time steps in Server mode, and [Install with the installer](https://ahmedelbedfy.github.io/fanar/install.html#msi).
 
 To install by hand, download the program and its checksum from the newest release. From 1.14.0 on, their names carry the version, such as `fanar-v1.14.1.exe` and `fanar-v1.14.1.exe.sha256`, so you can tell your copies apart; earlier releases use `fanar.exe`. Put the program in a folder you can write to, for example `C:\Tools\Fanar`. Or [build it](#build) yourself. Check the download before you run it, using the name you downloaded: the two values must be the same.
 
@@ -535,7 +535,7 @@ One Fanar on a Windows Server, opened from any browser on the office network, wi
 
 ### Install it on Windows Server
 
-The easiest way from 1.15.0 is the installer: run `fanar-vX.Y.Z.msi` as an administrator and turn on **Server mode**, or `msiexec /i fanar-vX.Y.Z.msi MODE=server /qn`, then carry on from step 3 below. It makes the same changes through Windows Installer, takes over a service that `service install` made before, and updates by running the newer MSI. With the command instead:
+The easiest way from 1.15.0 is the installer: run `fanar-vX.Y.Z.msi` as an administrator and turn on **Server mode**, or `msiexec /i fanar-vX.Y.Z.msi MODE=server /qn`. It makes the same changes through Windows Installer, takes over a service that `service install` made before, and updates by running the newer MSI. Then follow **After setup** below. With the command instead:
 
 1. Copy `fanar.exe` to the server.
 2. Open PowerShell with **Run as administrator** in that folder, and run:
@@ -545,7 +545,7 @@ The easiest way from 1.15.0 is the installer: run `fanar-vX.Y.Z.msi` as an admin
    ```
 
    It copies Fanar to `C:\Program Files\Fanar`, keeps its data in `C:\ProgramData\Fanar` (only administrators and the service can open it), runs it as the low-privilege LocalService account, allows port 8443 from the local subnet in Windows Firewall, and starts it.
-3. Open `C:\ProgramData\Fanar\setup-code.txt` on the server and copy the setup code.
+3. Open `C:\ProgramData\Fanar\setup-code.txt` on the server and copy the setup code, or run `.\fanar.exe setup-info | Out-Host`, which also shows every address and the certificate fingerprint.
 4. In a browser, open `https://SERVER-NAME:8443/`. The browser warns about the certificate the first time, because Fanar made it itself. Its fingerprint is in `C:\ProgramData\Fanar\fanar.log`, so you can check that the browser shows the same one. Enter the setup code and create the admin account.
 5. In **Settings > People**, add an account for each person and pick a role. You can change it any time:
 
@@ -555,30 +555,46 @@ The easiest way from 1.15.0 is the installer: run `fanar-vX.Y.Z.msi` as an admin
    | **Operator** | Edit the map, start and end maintenance, press Check now |
    | **Viewer** | Look at everything and press Check now |
 
+### After setup
+
+From 1.16.0 the MSI leaves no file to edit by hand.
+
+| Mode | Done for you | Left for you |
+|---|---|---|
+| **PC** | Program, **Fanar** in the Start menu, optional Start with Windows, each user's data folder, a one-time copy of a one-line install's map | Nothing: open **Fanar** from the Start menu |
+| **Server** | Service as LocalService started with Windows, locked data folder, `server.json` with working defaults, certificate made and renewed, `SERVERPORT` in Fanar and the firewall together, firewall rules for `SERVERREMOTE`, setup code, **Fanar server** and **Fanar server setup** in the Start menu | The three steps below, once |
+| **Both** | Both rows | The Server steps |
+
+1. On the server, open **Fanar server setup** from the Start menu and choose **Yes** for administrator rights. It shows the addresses, the setup code and the certificate fingerprint (or run `fanar.exe setup-info` as an administrator).
+2. Open **Fanar server**, or an address from another PC. At the browser's certificate warning, go on only if the fingerprint matches step 1.
+3. Enter the setup code and create the first admin.
+
+These steps stay on purpose: only an administrator at the server can read the code, so nobody else on the network can create the first admin, and the fingerprint is how you know the browser reached your server. Only if you need them: `SERVERREMOTE="LocalSubnet,198.51.100.0/24"` for other subnets or a VPN, your company's certificate, `hosts`, Active Directory. See [After setup](https://ahmedelbedfy.github.io/fanar/install.html#after-setup).
+
 To move an existing map, use **Settings > Your map > Download the map** in PC mode, then **Load a map file** in server mode. Enter the Telegram, Discord and SNMP keys again there, because Windows seals them to the account that saved them.
 
 ### Settings on the server
 
-Edit `C:\ProgramData\Fanar\server.json` as an administrator (the same file with the MSI and with `service install`), then run `Restart-Service Fanar`:
+The defaults work, so change this only when you need one of the keys below. Edit `C:\ProgramData\Fanar\server.json` as an administrator (the same file with the MSI and with `service install`), then run `Restart-Service Fanar`:
 
 ```json
 {
  "addr": ":8443",
  "allow": ["10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"],
- "hosts": ["localhost", "fanar", "fanar.corp.example", "192.0.2.10"],
+ "hosts": [],
  "cert": "",
  "key": "",
  "syslog": ""
 }
 ```
 
-- **addr:** the port, or an address and port, like `":8443"`.
+- **addr:** the port, or an address and port, like `":8443"`. With the MSI the port is `SERVERPORT` instead: run the MSI again with `SERVERPORT=9443` to change it, and it changes the firewall rules too.
 - **allow:** a list of the networks that may connect, each with its prefix, like `"10.0.0.0/8"` or `"192.0.2.15/32"` for one address. Everything else is refused, and the whole internet (`0.0.0.0/0`) is never accepted.
-- **hosts:** a list of every name and address people type in the browser. Matching is exact (capital letters and the port don't matter, no wildcards), and nothing is added for you, so include `localhost` to open it on the server itself, the short name, the full name and the IP. Any other name gets "wrong host". `[]` or `null` allows any name.
-- **cert, key:** paths to your own certificate and key in PEM, for example from your company's certificate authority. Leave both `""` for Fanar's own, which it renews; don't point them at Fanar's own files in the `tls` folder.
+- **hosts:** optional extra names, like a DNS alias `fanar.corp.example`. `[]` (the default) allows any name. With names listed, those and the server's own names and addresses (`localhost`, `127.0.0.1`, the computer name, its full name and its IPs, found by Fanar itself) work, and any other name gets "wrong host", which says the name Fanar got.
+- **cert, key:** paths to your own certificate and key in PEM, for example from your company's certificate authority. Leave both `""` for Fanar's own, which it renews. Paths to Fanar's own files in the `tls` folder count as `""`.
 - **syslog:** `host:port` to send the audit log to a syslog server over UDP, for example `192.0.2.20:514`.
 
-`allow` and `hosts` are always lists in square brackets, even with one item: `"hosts": "fanar"` stops the service with *cannot unmarshal string into Go struct field Config.hosts of type []string*. The docs' [server.json section](https://ahmedelbedfy.github.io/fanar/server.html#settings) has PowerShell that lists the server's names and checks the file before a restart, and [Troubleshooting](https://ahmedelbedfy.github.io/fanar/troubleshooting.html#server-json-errors) lists each error.
+`allow` and `hosts` are lists in square brackets. From 1.16.0 one text value such as `"hosts": "fanar, 192.0.2.10"` is read as a list too (1.15.0 stopped with *cannot unmarshal string into Go struct field Config.hosts of type []string*). An unknown key is ignored and named in `fanar.log`. The docs' [server.json section](https://ahmedelbedfy.github.io/fanar/server.html#settings) has a check to run before a restart, and [Troubleshooting](https://ahmedelbedfy.github.io/fanar/troubleshooting.html#server-json-errors) lists each error.
 
 ### Accounts and security
 

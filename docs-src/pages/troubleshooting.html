@@ -155,16 +155,15 @@ Get-WinEvent -FilterHashtable @{LogName='System'; ProviderName='Service Control 
   <p>After a failed start, Windows tries again after 10 seconds and after a minute, so Services may show <span class="ui">Starting</span> and <span class="ui">Stopped</span> in turn. Press F5 in Services: it doesn't refresh by itself.</p>
 </div></details>
 <details id="server-json-unreadable"><summary>"server.json could not be read: json: cannot unmarshal string into Go struct field Config.hosts of type []string"</summary><div>
-  <p>The service stops at once, and <span class="path">fanar.log</span> or the Application event log says <em>Fanar stopped: server.json could not be read: json: cannot unmarshal string into Go struct field Config.hosts of type []string</em>. The same with <code>Config.allow</code> is the same problem in <code>allow</code>.</p>
-  <p><b>Why</b> <code>hosts</code> (or <code>allow</code>) is written as text, like <code>"hosts": "fanar"</code>. Both must be lists in square brackets, even with one item.</p>
-  <p><b>Fix</b> Write it as a list, as in <a href="server.html#lists">allow and hosts are always lists</a>:</p>
-<pre data-lang="json"><code>"hosts": ["localhost", "fanar", "fanar.corp.example", "192.0.2.10"]</code></pre>
-  <p>Or <code>"hosts": []</code> to allow any name. Then <a href="server.html#apply">check the file and restart</a>.</p>
+  <p>In 1.15.0 and older, the service stops at once, and <span class="path">fanar.log</span> or the Application event log says <em>Fanar stopped: server.json could not be read: json: cannot unmarshal string into Go struct field Config.hosts of type []string</em>. The same with <code>Config.allow</code> is the same problem in <code>allow</code>.</p>
+  <p><b>Why</b> <code>hosts</code> (or <code>allow</code>) is written as text, like <code>"hosts": "fanar"</code>, and those versions take only lists in square brackets.</p>
+  <p><b>Fix</b> Update to 1.16.0 or newer, which reads text as a list. Or write it as a list, as in <a href="server.html#lists">allow and hosts are lists</a>, or set <code>"hosts": []</code>, which allows any name and is the default. Then <a href="server.html#apply">check the file and restart</a>.</p>
+  <p>From 1.16.0, a value that is neither text nor a list, such as a number, stops Fanar with <em>allow and hosts are lists in square brackets</em>.</p>
 </div></details>
-<details id="wrong-host"><summary>The browser shows only "wrong host"</summary><div>
-  <p>The page is blank apart from the words <em>wrong host</em>, often right after you filled in <code>hosts</code> in <code>server.json</code>.</p>
-  <p><b>Why</b> The name or address in the browser's address bar isn't in <code>hosts</code>. Fanar compares it exactly, ignoring capital letters and the port, with no wildcards, and adds nothing by itself: <code>localhost</code>, <code>127.0.0.1</code>, the full name and the server's IP addresses are refused unless they are listed.</p>
-  <p><b>Fix</b> Add every name and address people type, including <code>localhost</code> for the server itself, then <a href="server.html#apply">check the file and restart</a>. <a href="server.html#hosts">hosts: every name people type</a> has a PowerShell line that prints them for you. Or set <code>"hosts": []</code> to allow any name; <code>allow</code> and the firewall still keep Fanar to the office network.</p>
+<details id="wrong-host"><summary>The browser shows "wrong host"</summary><div>
+  <p>From 1.16.0 the page says <em>wrong host: Fanar got the name "..."</em>, with the name your browser used. Older versions show only the words <em>wrong host</em>.</p>
+  <p><b>Why</b> <code>hosts</code> in <code>server.json</code> has names, and the name in the address bar is neither one of them nor one of the server's own names and addresses. From 1.16.0 <code>localhost</code>, <code>127.0.0.1</code>, the computer name, its full name and its IP addresses always work. In 1.15.0 and older they had to be listed too.</p>
+  <p><b>Fix</b> Add the name from the page to <code>hosts</code> (only the name, without the port), or set <code>"hosts": []</code> to allow any name, as in <a href="server.html#hosts">hosts: optional extra names</a>. Then <a href="server.html#apply">check the file and restart</a>. <code>allow</code>, the firewall and the sign-in still keep Fanar to the office network.</p>
   <p>In PC mode the same words mean the address isn't <code>http://127.0.0.1:8470/</code> or <code>http://localhost:8470/</code>.</p>
 </div></details>
 <details id="server-json-errors"><summary>Other server.json errors in fanar.log</summary><div>
@@ -192,9 +191,9 @@ Get-WinEvent -FilterHashtable @{LogName='System'; ProviderName='Service Control 
 <details><summary>Other PCs can't open https://SERVER-NAME:8443/</summary><div>
   <ol>
     <li>On the server, <code>.\fanar.exe service status | Out-Host</code> must say running.</li>
-    <li>The Windows Firewall rule <strong>Fanar</strong> allows the local subnet only. For another subnet or a VPN, <a href="server.html#firewall">widen the rule</a>.</li>
+    <li>The Windows Firewall rules (<strong>Fanar server (domain)</strong> and <strong>(private)</strong> with the MSI, <strong>Fanar</strong> with <code>service install</code>) allow the local subnet only. For another subnet or a VPN, give it to the MSI as <code>SERVERREMOTE</code> or <a href="server.html#firewall">widen the rule</a>.</li>
     <li>The client's network must be in <code>allow</code> in <code>server.json</code>.</li>
-    <li>If <code>hosts</code> in <code>server.json</code> has names, people must type one of them exactly; anything else gets <a href="#wrong-host"><em>wrong host</em></a>.</li>
+    <li>If <code>hosts</code> in <code>server.json</code> has names, people must type one of them or one of the server's own names or addresses; anything else gets <a href="#wrong-host"><em>wrong host</em></a>.</li>
     <li>From the client, test the port: <code>Test-NetConnection SERVER-NAME -Port 8443</code>.</li>
   </ol>
 </div></details>
@@ -202,7 +201,7 @@ Get-WinEvent -FilterHashtable @{LogName='System'; ProviderName='Service Control 
   <p>Expected with Fanar's own certificate. Compare the fingerprint the browser shows with the one in <code>fanar.log</code>, as in <a href="server.html#certificate">The certificate</a>, then continue. To get rid of the warning for everyone, use a certificate from your company's CA.</p>
 </div></details>
 <details><summary>The setup code is not right</summary><div>
-  <p>The code changes each time Fanar starts. Read <span class="path">C:\ProgramData\Fanar\setup-code.txt</span> again, as an administrator. If the file is gone, an admin already exists: sign in, or use <code>user list</code> and <code>user reset</code> at the server.</p>
+  <p>The code changes each time Fanar starts. Open <span class="ui">Fanar server setup</span> in the Start menu again (MSI), or read <span class="path">C:\ProgramData\Fanar\setup-code.txt</span> again, as an administrator. If the file is gone, an admin already exists: sign in, or use <code>user list</code> and <code>user reset</code> at the server.</p>
 </div></details>
 <details><summary>Someone, or every admin, is locked out</summary><div>
   <p>An admin unlocks accounts in <span class="ui">Settings &gt; People</span>. If every admin is locked, run this on the server as an administrator; the server itself is never blocked:</p>

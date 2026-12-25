@@ -188,8 +188,8 @@ func (s *Server) guard(next http.Handler) http.Handler {
 				http.Error(w, "Fanar answers the office network only", http.StatusForbidden)
 				return
 			}
-			if !s.hostAllowed(r.Host) {
-				http.Error(w, "wrong host", http.StatusForbidden)
+			if !s.net.HostAllowed(r.Host) {
+				http.Error(w, wrongHost(r.Host), http.StatusForbidden)
 				return
 			}
 		}

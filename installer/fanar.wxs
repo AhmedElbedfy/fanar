@@ -43,15 +43,32 @@
     <SetProperty Action="ModeBoth" Id="ADDLOCAL" Value="Core,PC,Server" Before="CostInitialize" Sequence="both" Condition='NOT ADDLOCAL AND MODE~="both"' />
     <SetProperty Action="ModeStartup" Id="ADDLOCAL" Value="[ADDLOCAL],PCStartup" After="ModeBoth" Sequence="both" Condition='STARTUP="1" AND (MODE~="pc" OR MODE~="both")' />
 
-    <!-- SERVERPORT is the port the firewall rules allow (8443 by default).
-         It is remembered, so an update keeps it. It must match addr in
-         server.json. -->
+    <!-- SERVERPORT is the port Fanar listens on (the service gets it as
+         -port, in place of the port in server.json) and the one the
+         firewall rules allow, 8443 by default. It is remembered, so an
+         update keeps it. -->
     <Property Id="SERVERPORT" Secure="yes" />
     <Property Id="SERVERPORT_SAVED">
       <RegistrySearch Id="SavedServerPort" Root="HKLM" Key="SOFTWARE\Fanar" Name="ServerPort" Type="raw" Bitness="always64" />
     </Property>
     <SetProperty Action="UseSavedServerPort" Id="SERVERPORT" Value="[SERVERPORT_SAVED]" After="AppSearch" Sequence="both" Condition="NOT SERVERPORT AND SERVERPORT_SAVED" />
     <SetProperty Action="UseDefaultServerPort" Id="SERVERPORT" Value="8443" After="UseSavedServerPort" Sequence="both" Condition="NOT SERVERPORT" />
+    <Launch Condition='NOT SERVERPORT OR (SERVERPORT &gt;= 1 AND SERVERPORT &lt;= 65535)'
+            Message="SERVERPORT must be a port number from 1 to 65535." />
+
+    <!-- SERVERREMOTE is who the firewall rules let in: LocalSubnet by
+         default, or a list such as "LocalSubnet,198.51.100.0/24" for other
+         subnets, branches or a VPN. Fanar's own allow list in server.json
+         still applies on top. Remembered like the port. Anything that would
+         open the port to every address is refused. -->
+    <Property Id="SERVERREMOTE" Secure="yes" />
+    <Property Id="SERVERREMOTE_SAVED">
+      <RegistrySearch Id="SavedServerRemote" Root="HKLM" Key="SOFTWARE\Fanar" Name="ServerRemote" Type="raw" Bitness="always64" />
+    </Property>
+    <SetProperty Action="UseSavedServerRemote" Id="SERVERREMOTE" Value="[SERVERREMOTE_SAVED]" After="AppSearch" Sequence="both" Condition="NOT SERVERREMOTE AND SERVERREMOTE_SAVED" />
+    <SetProperty Action="UseDefaultServerRemote" Id="SERVERREMOTE" Value="LocalSubnet" After="UseSavedServerRemote" Sequence="both" Condition="NOT SERVERREMOTE" />
+    <Launch Condition='NOT (SERVERREMOTE &gt;&lt; "*" OR SERVERREMOTE ~= "any" OR SERVERREMOTE ~&gt;&lt; "internet" OR SERVERREMOTE &gt;&lt; "/0")'
+            Message="SERVERREMOTE can't let every address in: Fanar's server mode is for the office network only. Give LocalSubnet and your office networks, like LocalSubnet,198.51.100.0/24." />
 
     <StandardDirectory Id="ProgramFiles64Folder">
       <Directory Id="INSTALLFOLDER" Name="Fanar">
@@ -83,7 +100,7 @@
     </Feature>
 
     <Feature Id="Server" Title="Server mode"
-             Description="Fanar as a Windows service for your team: HTTPS on port 8443 from the local subnet, with accounts. It runs as LocalService and keeps its data in C:\ProgramData\Fanar, apart from PC mode's."
+             Description="Fanar as a Windows service for your team: HTTPS on port 8443 from the local subnet, with accounts, and Start menu items that open it and show its setup code. It runs as LocalService and keeps its data in C:\ProgramData\Fanar, apart from PC mode's."
              Level="1000" AllowAbsent="yes">
       <ComponentGroupRef Id="ServerParts" />
     </Feature>
@@ -111,7 +128,7 @@
                         Description="Checks the network and serves the Fanar window over HTTPS on the office network."
                         Type="ownProcess" Start="auto" ErrorControl="normal" Vital="yes"
                         Account="NT AUTHORITY\LocalService"
-                        Arguments="-server -data &quot;[CommonAppDataFolder]Fanar&quot;">
+                        Arguments="-server -port [SERVERPORT] -data &quot;[CommonAppDataFolder]Fanar&quot;">
           <!-- Restart after a crash, twice a day at most. -->
           <util:ServiceConfig FirstFailureActionType="restart" SecondFailureActionType="restart" ThirdFailureActionType="none"
                               RestartServiceDelayInSeconds="10" ResetPeriodInDays="1" />
@@ -132,12 +149,26 @@
         <RegistryValue Root="HKLM" Key="SOFTWARE\Fanar" Name="ServerData" Type="string" Value="[CommonAppDataFolder]Fanar" KeyPath="yes" />
       </Component>
 
-      <!-- The port from the local subnet only, on domain and private
-           networks. -->
+      <!-- The port from SERVERREMOTE (the local subnet unless given), on
+           domain and private networks. -->
       <Component Id="Firewall" Directory="INSTALLFOLDER">
-        <fw:FirewallException Id="FirewallDomain" Name="Fanar server (domain)" Port="[SERVERPORT]" Protocol="tcp" Scope="localSubnet" Profile="domain" />
-        <fw:FirewallException Id="FirewallPrivate" Name="Fanar server (private)" Port="[SERVERPORT]" Protocol="tcp" Scope="localSubnet" Profile="private" />
+        <fw:FirewallException Id="FirewallDomain" Name="Fanar server (domain)" Port="[SERVERPORT]" Protocol="tcp" Scope="[SERVERREMOTE]" Profile="domain" />
+        <fw:FirewallException Id="FirewallPrivate" Name="Fanar server (private)" Port="[SERVERPORT]" Protocol="tcp" Scope="[SERVERREMOTE]" Profile="private" />
         <RegistryValue Root="HKLM" Key="SOFTWARE\Fanar" Name="ServerPort" Type="string" Value="[SERVERPORT]" KeyPath="yes" />
+        <RegistryValue Root="HKLM" Key="SOFTWARE\Fanar" Name="ServerRemote" Type="string" Value="[SERVERREMOTE]" />
+      </Component>
+
+      <!-- Start menu: "Fanar server" opens it on this server, and "Fanar
+           server setup" shows an administrator the addresses, the setup
+           code and the certificate fingerprint (fanar setup-info, which
+           asks Windows for administrator rights itself). -->
+      <Component Id="ServerShortcuts" Directory="INSTALLFOLDER">
+        <Shortcut Id="ServerSetupShortcut" Directory="ProgramMenuFolder" Name="Fanar server setup"
+                  Description="The Fanar server's addresses, setup code and certificate fingerprint, for administrators"
+                  Target="[INSTALLFOLDER]fanar.exe" Arguments="setup-info -window" WorkingDirectory="INSTALLFOLDER" />
+        <util:InternetShortcut Id="ServerLink" Directory="ProgramMenuFolder" Name="Fanar server" Type="url"
+                               Target="https://localhost:[SERVERPORT]/" IconFile="[INSTALLFOLDER]fanar.exe" IconIndex="0" />
+        <RegistryValue Root="HKLM" Key="SOFTWARE\Fanar" Name="ServerShortcuts" Type="integer" Value="1" KeyPath="yes" />
       </Component>
 
       <!-- Its own source in the Application log, as eventlog.InstallAsEventCreate makes it. -->
@@ -174,6 +205,6 @@
       <Publish Dialog="CustomizeDlg" Control="Back" Event="NewDialog" Value="WelcomeDlg" Order="99" Condition="NOT Installed" />
     </UI>
     <Property Id="WIXUI_EXITDIALOGOPTIONALTEXT"
-              Value="PC mode: open Fanar from the Start menu. Server mode: the service is running. Open https://this-server:8443/ in a browser. The setup code for the first admin is in C:\ProgramData\Fanar\setup-code.txt." />
+              Value="PC mode: open Fanar from the Start menu. Server mode: the service is running. Open Fanar server setup in the Start menu for its addresses, the setup code for the first admin and the certificate fingerprint, then Fanar server to open it." />
   </Package>
 </Wix>

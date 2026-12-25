@@ -1,6 +1,6 @@
 # installer
 
-Stamp: 1.15.0
+Stamp: 1.16.0
 
 The Windows installer, `fanar-vX.Y.Z.msi`, built with WiX Toolset 5 (MS-RL license). One MSI with two features, PC mode and Server mode, either or both. Windows Installer (`msiexec`, signed by Microsoft) makes the protected changes that `fanar service install` makes itself, so host intrusion prevention (Kaspersky HIPS and the like) that blocks an unsigned `fanar.exe` from them doesn't block the install.
 
@@ -21,14 +21,16 @@ CI: the `installer` job in `.github/workflows/test.yml` builds the exe, two MSIs
 |---|---|
 | Core (hidden, always) | `%ProgramFiles%\Fanar\fanar.exe`, so the commands (`fanar user list`, `fanar service status`) are always there |
 | PC (on by default) | All-users Start menu shortcut to it. Sub-feature PCStartup (off): HKLM Run key with `-hidden` |
-| Server (off by default) | Its own copy `%ProgramFiles%\Fanar\Server\fanar.exe`; service `Fanar`, auto start, `NT AUTHORITY\LocalService`, `-server -data "C:\ProgramData\Fanar"`, restart after 10 s twice a day (util:ServiceConfig); `C:\ProgramData\Fanar` with SDDL `D:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;0x1301bf;;;LS)` (the icacls line in `internal/service`); firewall rules "Fanar server (domain)" and "Fanar server (private)", TCP `SERVERPORT` from LocalSubnet; event log source `Fanar` with EventCreate.exe |
+| Server (off by default) | Its own copy `%ProgramFiles%\Fanar\Server\fanar.exe`; service `Fanar`, auto start, `NT AUTHORITY\LocalService`, `-server -port SERVERPORT -data "C:\ProgramData\Fanar"`, restart after 10 s twice a day (util:ServiceConfig); `C:\ProgramData\Fanar` with SDDL `D:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;0x1301bf;;;LS)` (the icacls line in `internal/service`); firewall rules "Fanar server (domain)" and "Fanar server (private)", TCP `SERVERPORT` from `SERVERREMOTE`; event log source `Fanar` with EventCreate.exe; Start menu "Fanar server" (`util:InternetShortcut` to `https://localhost:SERVERPORT/`) and "Fanar server setup" (`fanar.exe setup-info -window`, which asks for administrator rights itself) |
 
-`HKLM\SOFTWARE\Fanar` holds key paths and `ServerPort`, which a later install reads back (`SERVERPORT_SAVED`), so an update keeps the port.
+`HKLM\SOFTWARE\Fanar` holds key paths, `ServerPort` and `ServerRemote`, which a later install reads back (`SERVERPORT_SAVED`, `SERVERREMOTE_SAVED`), so an update keeps them.
 
 ## Properties
 
 - `MODE=pc|server|both` sets `ADDLOCAL` before costing, and turns off MigrateFeatureStates (it ignores an `ADDLOCAL` set by an action, not typed, and would put the old features back). Without `MODE`, a new install has PC mode and an update keeps the installed features.
-- `STARTUP=1` adds PCStartup. `SERVERPORT` (default 8443, or the saved one) is only the firewall port; Fanar's own port is `addr` in `server.json`.
+- `STARTUP=1` adds PCStartup.
+- `SERVERPORT` (default 8443, or the saved one): the firewall rules' port and the service's `-port`, which wins over `addr`'s port in `server.json`, so the two can't differ. A launch condition refuses anything but 1 to 65535.
+- `SERVERREMOTE` (default `LocalSubnet`, or the saved one): the rules' remote addresses, through `Scope="[SERVERREMOTE]"` (the firewall extension takes a property there; its column is formatted). A launch condition refuses `*`, `Any`, `internet` and anything with `/0`: Fanar's own `allow` still applies, but the port is never opened to every address.
 
 ## Updates
 
@@ -51,6 +53,7 @@ CI: the `installer` job in `.github/workflows/test.yml` builds the exe, two MSIs
 
 ## Gotchas
 
+- The exit page's text (`WIXUI_EXITDIALOGOPTIONALTEXT`) is shown as it is: a `[PROPERTY]` inside it is not filled in, so it names no port.
 - `[CommonAppDataFolder]` ends in a backslash. Never put a property that ends in `\` right before a closing quote in `Arguments`: `"C:\ProgramData\Fanar\"` reads as an escaped quote.
 - The installer isn't signed until SignPath approves, so SmartScreen may warn about the MSI the first time. Kaspersky's HIPS on the real servers is not in CI: test the MSI there by hand.
 - `windows-latest` is Windows Server. PC mode's tray may not start there without a desktop; `test.ps1` checks the data copy, which happens before the tray, and only notes the 8470 answer.

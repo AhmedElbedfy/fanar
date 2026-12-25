@@ -2,15 +2,19 @@
 
 One entry per version. Newest first.
 
-## Unreleased
+## 1.16.0 (2026-12-25)
 
-Docs only: clearer server.json, after a service stopped on `hosts` written as text and then showed "wrong host" for `localhost`.
+No hand edits after the MSI: a Server mode install now works without touching `server.json`, and the steps that stay are in one Start menu item.
 
-- **Settings on the server: server.json** (Server mode) now shows the file Fanar writes, says which keys are lists, and has a wrong and right table for `allow` and `hosts`. New sections: **hosts: every name people type** (exact match, capital letters and the port ignored, no wildcards, `localhost` and the server's IPs not added for you, `[]` or `null` allows any, with PowerShell that prints a `hosts` line from the server's names and IPv4 addresses) and **Check and apply a change** (a PowerShell check for invalid JSON and for `allow` or `hosts` written as text, `Restart-Service Fanar` for the MSI and `service install` alike, and the log line to look for).
-- **Corrected:** one address in `allow` needs `/32`; leaving `allow` out keeps the private ranges while `[]` is refused; pointing `cert` and `key` at Fanar's own files in `tls` stops their renewal; a misspelled key is ignored; changing the port with the MSI means changing both firewall rules and giving `SERVERPORT` to the next update, because `service install` refuses an MSI service.
-- **Troubleshooting:** the error *server.json could not be read: json: cannot unmarshal string into Go struct field Config.hosts of type []string* and the *wrong host* page, each word for word with its cause and fix, and a table of the other server.json errors in `fanar.log`.
-- README's server.json section says the same in short.
-- The changelog page puts its "newest" mark on the newest version, after an Unreleased section like this one.
+- **Fanar server setup** (Start menu, Server mode): shows an administrator the addresses to open Fanar at, the setup code for the first admin while there is no account, and the certificate fingerprint to compare with the browser's warning. Windows asks for administrator rights first (UAC), because the data folder stays closed to everyone else. The same as text: `fanar setup-info` (any install). **Fanar server** in the Start menu opens `https://localhost:PORT/`. The installer's last page points to both.
+- **The port in one place:** the MSI starts the service with `-port SERVERPORT`, so `SERVERPORT` sets the port Fanar listens on and the firewall rules together; `addr`'s port in `server.json` isn't used then, and `fanar.log` says so. In 1.15.0 it set only the rules. `-port` also works with `-server` in a terminal.
+- **SERVERREMOTE** (MSI): who the firewall rules let in, `LocalSubnet` by default, such as `SERVERREMOTE="LocalSubnet,198.51.100.0/24"` for other subnets, branches or a VPN. Remembered for updates. A value that lets every address in (`*`, `Any`, `/0`) is refused and nothing is installed.
+- **hosts lets in the server's own names:** with a `hosts` list, `localhost`, `127.0.0.1`, `::1`, the computer name, its full DNS name and its current IP addresses always work, so the list only needs extra names such as a DNS alias. They can't be a DNS rebinding name, which is what the list guards against. The *wrong host* page now names the host Fanar got. Fanar writes `"hosts": []` instead of `null`.
+- **allow and hosts take text too:** `"hosts": "fanar, 192.0.2.10"` is read as a list instead of stopping the service. Each item is checked as before, so `0.0.0.0/0` and an empty `allow` are still refused.
+- **cert and key pointing at Fanar's own files** in the `tls` folder now count as none, so Fanar keeps renewing its certificate. `fanar.log` says so, and names any key in `server.json` that Fanar doesn't know.
+- **Fixed:** a custom `allow` list could overwrite the built-in private ranges for the next read of `server.json` in the same process.
+- **Docs:** After setup (Install and update) lists what is automatic and what is left for PC mode, Server mode and both; the MSI properties table; server.json, hosts, Changing the port and The firewall rule (Server mode) and Troubleshooting follow these changes. README has the same in short. Also from Dec 25: server.json's lists, hosts matching and its errors, each with its fix, and the changelog page marks the newest version after an Unreleased section.
+- **Tested in CI on Windows Server:** the Start menu items, `fanar setup-info` showing the setup code, addresses and fingerprint, an update with `SERVERPORT=9443` and `SERVERREMOTE` moving the service, the rules and the answer to 9443, the next update keeping them, and `SERVERREMOTE` that allows everyone refused. Not tested: the UAC prompt and window of Fanar server setup, the installer's pages, Kaspersky or another HIPS.
 
 ## 1.15.0 (2026-12-24)
 

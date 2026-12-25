@@ -69,7 +69,7 @@ var (
 	ErrDirDown    = errors.New("Fanar could not reach the directory to check that password. Try again in a minute, or sign in with a local account.")
 	ErrNeedCode   = errors.New("Enter the 6-digit code from your authenticator app.")
 	ErrSlowDown   = errors.New("Too many tries from this computer. Wait a minute and try again.")
-	ErrBadSetup   = errors.New("That setup code is not right. It is in setup-code.txt in Fanar's data folder on the server.")
+	ErrBadSetup   = errors.New("That setup code is not right. On the server, an administrator sees it in Start > Fanar server setup, or in setup-code.txt in Fanar's data folder.")
 	ErrSetupDone  = errors.New("Fanar already has an admin. Sign in instead.")
 	ErrLastAdmin  = errors.New("Fanar needs at least one local admin that can sign in, so this one can't be removed, turned off or given another role.")
 	ErrFromDir    = errors.New("This account comes from the directory: its name and role follow the directory and its groups, and its password is changed there.")

@@ -1,6 +1,6 @@
 # app
 
-Stamp: 1.15.0
+Stamp: 1.16.0
 
 Start-up and shut-down, and the commands. The only folder that knows all the others.
 
@@ -14,7 +14,8 @@ As a Windows service, an error that stops server mode is written to `fanar.log` 
 |---|---|
 | `app.go` | `Run`: the commands, flags, the features every mode runs (`start`: engine, alerts, SNMP, ISP links, renewals, the Wazuh link, the weekly report, configuration backups (off with a reason if `backup.json` can't be opened), notes on outages; `shutdown`), and PC mode |
 | `pcdata.go` | Where PC mode keeps its data, and the one-time copy from the one-line install |
-| `server.go` | Server mode (`serve`), the setup code for the first admin, `fanar service ...` and `fanar user list/unlock/reset` |
+| `server.go` | Server mode (`serve`), the setup code for the first admin, `server-info.json`, `fanar service ...` and `fanar user list/unlock/reset` |
+| `setupinfo.go` | `fanar setup-info`: addresses, setup code, certificate fingerprint for an administrator. `setupinfo_windows.go`: the message box and asking Windows for administrator rights (`ShellExecute` "runas") |
 | `console_windows.go` | Lets the commands print in the terminal, since `fanar.exe` is a window app |
 
 ## Commands
@@ -27,6 +28,8 @@ fanar service uninstall|start|stop|status
 fanar user list                     the accounts, their roles, and which are locked
 fanar user unlock NAME              end a lock now (works while the service runs)
 fanar user reset NAME [-totp]       new temporary password; -totp also removes two-step login
+fanar setup-info [-window]          server mode: the addresses, the setup code while there is no account, the certificate fingerprint
+fanar -server -port N               server mode on port N instead of addr's port (the MSI's service does this with SERVERPORT)
 ```
 
 In PowerShell, add `| Out-Host` so it waits for the command and shows its output.
@@ -40,7 +43,11 @@ In PowerShell, add `| Out-Host` so it waits for the command and shows its output
 1. Data folder: `-data`, or `%ProgramData%\Fanar` (`service.DefaultData`).
 2. Reads `server.json` (writes the default the first time), makes or loads the certificate, opens `users.json` and `audit.jsonl`.
 3. With no accounts, writes a one-time setup code to `setup-code.txt` and deletes it once the first admin exists.
-4. Listens with TLS on `addr`, then runs until Windows (or Ctrl+C) stops it. Progress goes to `fanar.log`.
+4. Listens with TLS on `addr` (its port replaced by `-port` when given), writes `server-info.json` (version, port, fingerprint, start time; nothing secret), then runs until Windows (or Ctrl+C) stops it. Progress, and `server.json`'s `Notes`, go to `fanar.log`.
+
+## fanar setup-info
+
+Reads `server-info.json`, `users.json` and `setup-code.txt` in the data folder (waiting up to 20 s for a server that is just starting) and the server's names from `https.OwnNames`. Only administrators can read that folder: without the rights, on Windows it starts itself again with the "runas" verb (UAC) and `-elevated`, so it never loops; elsewhere it says to use sudo. `-window` shows a message box (the Start menu item "Fanar server setup"), which Ctrl+C copies. Never show the setup code to anyone the data folder doesn't already trust.
 
 ## How to change it
 

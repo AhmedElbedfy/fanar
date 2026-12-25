@@ -67,7 +67,7 @@ function setup() {
       location.reload()
     } catch (err) { say(form, err.message) }
   } },
-  field('Setup code', { name: 'code', autocomplete: 'off' }, 'It is in setup-code.txt in Fanar\'s data folder on the server.'),
+  field('Setup code', { name: 'code', autocomplete: 'off' }, 'On the server, an administrator sees it in Start > Fanar server setup (or with fanar setup-info), with the certificate fingerprint to check. It is also in setup-code.txt in Fanar\'s data folder.'),
   field('Admin name', { name: 'name', autocomplete: 'username' }, 'Any name you like, such as your own or netadmin: 2 to 40 letters, digits, dots or dashes. You can rename it later.'),
   field('Password', { name: 'password', type: 'password', autocomplete: 'new-password' }, 'At least 12 characters. A few words with spaces is easy to remember.'),
   field('Password again', { name: 'again', type: 'password', autocomplete: 'new-password' }),

@@ -35,7 +35,7 @@ Then give back whole files or exact edits, the new `Stamp:` line for each folder
 | `internal/auth` | Server mode accounts, sessions, lockout, two-step login | core, secrets |
 | `internal/ldap` | Active Directory sign-in: a small LDAP v3 client (BER on the standard library), LDAPS or StartTLS only, read-only; `ldaptest` is a fake directory for tests | secrets |
 | `internal/audit` | Server mode audit log and syslog | core |
-| `internal/https` | Server mode settings, TLS, certificate | core |
+| `internal/https` | Server mode settings, TLS, certificate, the server's own names for the `hosts` check | core |
 | `internal/service` | The Windows service | nothing in Fanar |
 | `internal/secrets` | DPAPI sealing of keys | nothing in Fanar |
 | `internal/tray` | Windows tray icon, menu, popups, opening the window | core, monitor |
@@ -139,7 +139,7 @@ What Fanar protects, and from whom:
 
 | Asset | Threat | Defence |
 |---|---|---|
-| The window on the network | Anyone on the internet or another network | Source address must be in `allow` (private ranges by default, never `0.0.0.0/0`), Windows Firewall rule for the local subnet only, optional `hosts` list |
+| The window on the network | Anyone on the internet or another network, or a web page under another name (DNS rebinding) | Source address must be in `allow` (private ranges by default, never `0.0.0.0/0`), Windows Firewall rules for the local subnet or the MSI's `SERVERREMOTE` (never every address), optional `hosts` list that always passes the server's own names and addresses, which a rebinding page can't use |
 | Traffic | Someone on the office network reading or changing it | HTTPS only, TLS 1.2 or newer, HSTS; the certificate fingerprint is printed so people can check the browser warning |
 | Accounts | Guessing passwords, stolen passwords | Argon2id hashes, 12-character minimum, lockout after 5 wrong tries (settable 3 to 10) on passwords, directory passwords, codes and backup passphrases, names without accounts lock too, an address blocked after 20 wrong tries for any names, per-address rate limit, same error for wrong name or password, optional or required two-step login (TOTP, no code twice) |
 | Locking out every admin | Guessing every admin name until all are locked | The server itself (127.0.0.1) is never blocked, `fanar user unlock` on the server, at least one local admin always kept |
@@ -148,7 +148,7 @@ What Fanar protects, and from whom:
 | Roles | A viewer or operator doing more than their role | Default-deny route table checked on the server for every request; only listed routes are open below admin; operators can't change settings; refusals are audited |
 | Accountability | Not knowing who did what | Audit log of sign-ins, failures, locks, account and settings changes, and acknowledgements, with optional syslog or the Wazuh link; no secrets in it |
 | The server | A flaw in Fanar used to take over Windows | The service runs as LocalService (no admin rights); the data folder is readable only by that account, SYSTEM and Administrators |
-| First admin | Someone on the network claiming the empty server | A one-time setup code that only someone at the server can read |
+| First admin | Someone on the network claiming the empty server | A one-time setup code that only an administrator at the server can read: in the protected data folder, shown by `fanar setup-info` (Start > Fanar server setup) only after Windows grants administrator rights |
 
 Not yet covered: rotating `audit.jsonl`, and Linux or Docker installs. See SECURITY.md for reporting a problem.
 

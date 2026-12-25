@@ -17,7 +17,10 @@ $Next = (Resolve-Path $Next).Path
 
 $pf = Join-Path $env:ProgramFiles 'Fanar'
 $data = Join-Path $env:ProgramData 'Fanar'
-$shortcut = Join-Path $env:ProgramData 'Microsoft\Windows\Start Menu\Programs\Fanar.lnk'
+$menu = Join-Path $env:ProgramData 'Microsoft\Windows\Start Menu\Programs'
+$shortcut = Join-Path $menu 'Fanar.lnk'
+$serverLink = Join-Path $menu 'Fanar server.url'
+$setupLink = Join-Path $menu 'Fanar server setup.lnk'
 $logs = Join-Path (Get-Location) 'msi-logs'
 New-Item -ItemType Directory -Force $logs | Out-Null
 $script:n = 0
@@ -54,23 +57,35 @@ function Ping($url) {
     $r = & curl.exe -sk --max-time 5 $url
     return ($LASTEXITCODE -eq 0 -and $r -match '"app":\s*"fanar"')
 }
-function CheckServer {
+# $port and $remote are what the MSI was given (or remembered): the port
+# Fanar listens on and the rules allow, and who the rules let in.
+function CheckServer([int] $port = 8443, [string[]] $remote = @('LocalSubnet')) {
     $s = Svc
     Check ($null -ne $s) 'the Fanar service exists'
-    Check ($s.PathName -like "*\Fanar\Server\fanar.exe*-server -data*\ProgramData\Fanar*") "it runs the installer's copy with the ProgramData folder ($($s.PathName))"
+    Check ($s.PathName -like "*\Fanar\Server\fanar.exe*-server -port $port -data*\ProgramData\Fanar*") "it runs the installer's copy with -port $port and the ProgramData folder ($($s.PathName))"
     Check ($s.StartName -eq 'NT AUTHORITY\LocalService') "it runs as LocalService ($($s.StartName))"
     Check ($s.StartMode -eq 'Auto') 'it starts with Windows'
     Check (WaitFor 'the service' { (Svc).State -eq 'Running' }) 'it is running'
-    Check (WaitFor 'HTTPS on 8443' { Ping 'https://127.0.0.1:8443/api/ping' }) 'it answers on https://127.0.0.1:8443/'
+    Check (WaitFor "HTTPS on $port" { Ping "https://127.0.0.1:$port/api/ping" }) "it answers on https://127.0.0.1:$port/"
     Check (WaitFor 'the setup code' { Test-Path (Join-Path $data 'setup-code.txt') }) 'it wrote the setup code in ProgramData\Fanar'
+    Check (Test-Path $setupLink) 'the Start menu has "Fanar server setup"'
+    Check ((Test-Path $serverLink) -and ((Get-Content $serverLink -Raw) -match "URL=https://localhost:$port/")) "the Start menu has ""Fanar server"" for https://localhost:$port/"
+    $code = [regex]::Match((Get-Content (Join-Path $data 'setup-code.txt') -Raw), '[A-Z2-7]{4}-[A-Z2-7]{4}-[A-Z2-7]{4}').Value
+    $info = & (Join-Path $pf 'fanar.exe') setup-info 2>&1 | Out-String
+    Check ($LASTEXITCODE -eq 0 -and $code -and $info.Contains($code)) "fanar setup-info shows the setup code $code"
+    Check ($info.Contains("https://localhost:$port/") -and ($info -match [regex]::Escape("https://$($env:COMPUTERNAME):$port/"))) "it shows the server's addresses on port $port"
+    $fp = [regex]::Match((Get-Content (Join-Path $data 'fanar.log') -Raw), '(?s).*certificate SHA-256 ([0-9A-F:]{95})').Groups[1].Value
+    Check ($fp -and $info.Contains($fp)) 'it shows the certificate fingerprint from fanar.log'
     $fail = & sc.exe qfailure Fanar | Out-String
     Check ($fail -match 'RESTART') 'it restarts after a crash'
     Check (@(Rules 'Fanar server (domain)').Count -eq 1 -and @(Rules 'Fanar server (private)').Count -eq 1) 'the installer added its two firewall rules'
     foreach ($r in @(Rules 'Fanar server (domain)') + @(Rules 'Fanar server (private)')) {
-        $port = $r | Get-NetFirewallPortFilter
+        $pf2 = $r | Get-NetFirewallPortFilter
         $addr = $r | Get-NetFirewallAddressFilter
-        Check ($r.Direction -eq 'Inbound' -and $r.Action -eq 'Allow' -and $port.Protocol -eq 'TCP' -and $port.LocalPort -eq '8443') "$($r.DisplayName) allows TCP 8443 in"
-        Check (($addr.RemoteAddress -join ',') -eq 'LocalSubnet') "$($r.DisplayName) is for the local subnet only ($($addr.RemoteAddress -join ','))"
+        Check ($r.Direction -eq 'Inbound' -and $r.Action -eq 'Allow' -and $pf2.Protocol -eq 'TCP' -and $pf2.LocalPort -eq "$port") "$($r.DisplayName) allows TCP $port in"
+        $got = @($addr.RemoteAddress)
+        Check ($got.Count -eq $remote.Count -and -not ($remote | Where-Object { $want = $_.Split('/')[0]; -not ($got | Where-Object { $_ -eq $want -or $_ -like "$want/*" }) })) "$($r.DisplayName) lets in $($remote -join ', ') only ($($got -join ', '))"
+        Check ($got -notcontains 'Any' -and $got -notcontains '*') "$($r.DisplayName) is not open to every address"
         Check ($r.Profile -notmatch 'Public|Any') "$($r.DisplayName) is not on public networks ($($r.Profile))"
     }
     Check (@(Rules 'Fanar').Count -eq 0) 'no rule from "fanar service install" is left'
@@ -84,6 +99,7 @@ function CheckServer {
 function CheckNoServer {
     Check ($null -eq (Svc)) 'no Fanar service'
     Check (@(Rules 'Fanar server (domain)').Count + @(Rules 'Fanar server (private)').Count -eq 0) 'no installer firewall rules'
+    Check (-not (Test-Path $serverLink) -and -not (Test-Path $setupLink)) 'no server shortcuts in the Start menu'
 }
 
 Step 'An older "fanar service install" is taken over by the MSI'
@@ -112,9 +128,19 @@ Check (-not (Test-Path $shortcut)) 'still no Start menu shortcut, as before'
 $ver = (Get-Item (Join-Path $pf 'Server\fanar.exe')).VersionInfo.ProductVersion
 Write-Host "  service program version: $ver"
 
+Step 'An update with SERVERPORT and SERVERREMOTE moves the port and widens the rules'
+Msi $Next @('SERVERPORT=9443', 'SERVERREMOTE="LocalSubnet,198.51.100.0/24"')
+CheckServer 9443 @('LocalSubnet', '198.51.100.0/24')
+Check (-not (Ping 'https://127.0.0.1:8443/api/ping')) 'nothing answers on 8443 any more'
+Check ((Get-Content (Join-Path $data 'fanar.log') -Raw) -match 'Using port 9443') 'fanar.log says the port came from the installer'
+
+Step 'The next update keeps that port and those addresses'
+Msi $Next @()
+CheckServer 9443 @('LocalSubnet', '198.51.100.0/24')
+
 Step 'An older MSI does not replace a newer one'
 Msi $Msi @() @(1603, 1638)
-CheckServer
+CheckServer 9443 @('LocalSubnet', '198.51.100.0/24')
 
 Step 'Removing Fanar removes the service and rules and keeps the data'
 Uninstall $Next
@@ -166,5 +192,11 @@ CheckServer
 Check (Test-Path $shortcut) 'the Start menu shortcut is there'
 Uninstall $Msi
 CheckNoServer
+
+Step 'SERVERREMOTE that would let every address in is refused'
+foreach ($bad in '*', 'Any', '0.0.0.0/0') {
+    Msi $Msi @('MODE=server', "SERVERREMOTE=$bad") @(1603)
+    CheckNoServer
+}
 
 Write-Host "`nAll installer checks passed." -ForegroundColor Green
