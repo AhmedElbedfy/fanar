@@ -1,0 +1,61 @@
+# Fanar in server mode, as a systemd service. Installed by the Fanar .deb
+# (/usr/lib/systemd/system) or by install.sh from the tarball
+# (/etc/systemd/system). See packaging/linux/NOTES.md before changing it.
+#
+# To change a setting, don't edit this file (an update replaces it). Run
+# "sudo systemctl edit fanar" and put the change in the drop-in it opens.
+
+[Unit]
+Description=Fanar network monitor (server mode)
+Documentation=https://ahmedelbedfy.github.io/fanar/linux.html
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=exec
+User=fanar
+Group=fanar
+# Tells Fanar that systemd runs it: server mode, errors in fanar.log, and a
+# restart (exit code 1) to finish restoring a Fanar backup.
+Environment=FANAR_SERVICE=systemd
+ExecStart=/usr/bin/fanar -server -data /var/lib/fanar
+Restart=on-failure
+RestartSec=10s
+
+# The data folder: made by systemd, owned by fanar, nobody else can open it.
+StateDirectory=fanar
+StateDirectoryMode=0700
+UMask=0077
+
+# Ping needs a raw ICMP socket. That is the only privilege Fanar gets.
+AmbientCapabilities=CAP_NET_RAW
+CapabilityBoundingSet=CAP_NET_RAW
+NoNewPrivileges=yes
+
+# Sandbox: read-only system, no home folders, no devices, no kernel changes.
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+DevicePolicy=closed
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+KeyringMode=private
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+RemoveIPC=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+
+[Install]
+WantedBy=multi-user.target

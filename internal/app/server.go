@@ -284,6 +284,12 @@ func userCmd(args []string) int {
 	if dir == "" {
 		dir = service.DefaultData()
 	}
+	// Linux: "sudo fanar user ..." runs as the service's account, so
+	// users.json stays readable by the service.
+	if err := service.AsDataOwner(dir); err != nil {
+		fmt.Fprintln(os.Stderr, "Fanar:", err)
+		return 1
+	}
 	a, err := auth.Open(filepath.Join(dir, "users.json"))
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "Fanar:", err)

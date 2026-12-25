@@ -1,6 +1,6 @@
 # ui
 
-Stamp: 1.16.0
+Stamp: 1.16.0 (2026-12-25)
 
 The window: plain HTML, CSS and JavaScript modules with no build step and no outside requests. `embed.go` puts them inside `fanar.exe`.
 

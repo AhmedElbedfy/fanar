@@ -1,8 +1,8 @@
 # service
 
-Stamp: 1.15.0
+Stamp: 1.16.0
 
-Server mode as a Windows service. Linux, Proxmox and Docker come later; on those systems the functions return an error that says to run `fanar -server` in the foreground.
+Server mode as a Windows service, and the small part of the Linux service that lives in Go. On Linux, systemd and the package own the service (`packaging/linux`); `Install`, `Uninstall`, `Start`, `Stop` and `Status` return an error that points to the Linux setup page.
 
 ## Files
 
@@ -10,7 +10,9 @@ Server mode as a Windows service. Linux, Proxmox and Docker come later; on those
 |---|---|
 | `service.go` | `Name`, `Options`, `Installed` |
 | `service_windows.go` | `Install`, `Uninstall`, `Start`, `Stop`, `Status`, `Run` (the service handler), `Report` (Application event log), `IsService`, `DefaultData` |
-| `service_other.go` | The same names for other systems |
+| `service_other.go` | Linux and macOS: `IsService` (true when `FANAR_SERVICE=systemd`, which Fanar's unit sets), `Run` (SIGTERM closes stop), `DefaultData` (`/var/lib/fanar` when it exists), and the Windows-only commands as errors |
+| `owner_linux.go` | `AsDataOwner`: run as root on a data folder another account owns, switch to that account (so `sudo fanar user ...` never leaves root-owned files the service can't read) |
+| `owner_other.go` | `AsDataOwner` does nothing |
 
 ## What Install does
 
@@ -36,10 +38,11 @@ Uninstall removes the service, the firewall rule and the event log source, and k
 
 ## How to change it
 
-- Linux later: add `service_linux.go` with a systemd unit, and keep the names the same so `internal/app` doesn't change.
+- The Linux unit, the package and install.sh are in `packaging/linux` (its NOTES.md). A change to how server mode starts may need the unit changed too.
 - Check the Windows build from any system: `GOOS=windows go vet ./...`.
 
 ## Gotchas
 
+- `AsDataOwner` uses `syscall.Setuid`, which Go applies to every thread on Linux since Go 1.16. It only ever moves from root to another account, never up.
 - None of the Windows code can run in CI. Test install, uninstall, a reboot and a crash restart by hand on a Windows Server before a release.
 - LocalService can't read files inside a user's folder, which is why the exe is copied to Program Files.

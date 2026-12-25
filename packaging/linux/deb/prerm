@@ -1,0 +1,10 @@
+#!/bin/sh
+# Before the Fanar package is removed (not on an update): stop and disable
+# the service and close the firewall rules it opened. The data is kept.
+set -e
+case "$1" in
+remove | deconfigure)
+    /usr/sbin/fanar-server remove || true
+    ;;
+esac
+exit 0

@@ -20,6 +20,7 @@ This is the documentation for Fanar 1.16.0. Fanar runs in PC mode (one person, t
 ## For a team
 
 - [Server mode](https://ahmedelbedfy.github.io/fanar/server.html): Run one Fanar on a Windows Server as a service, over HTTPS on port 8443, for everyone on the office network.
+- [Server mode on Linux](https://ahmedelbedfy.github.io/fanar/linux.html): Install Fanar's server mode on Debian, Ubuntu, RHEL and other Linux servers with one line, as a sandboxed systemd service.
 - [Users, roles and sign-in](https://ahmedelbedfy.github.io/fanar/accounts.html): Accounts, the Admin, Operator and Viewer roles, two-step login, lockouts, Active Directory sign-in and the audit log.
 
 ## Keeping it safe

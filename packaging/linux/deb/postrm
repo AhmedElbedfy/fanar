@@ -1,0 +1,18 @@
+#!/bin/sh
+# After the Fanar package is removed. The data folder and the fanar user
+# are kept, even on purge, as on Windows: a monitor's history and accounts
+# are not something to lose by mistake.
+set -e
+case "$1" in
+remove | purge)
+    if [ -d /run/systemd/system ]; then
+        systemctl daemon-reload || true
+    fi
+    rm -rf /etc/fanar
+    if [ -d /var/lib/fanar ]; then
+        echo "Fanar is removed. Its data is kept in /var/lib/fanar. To delete it too:"
+        echo "  sudo rm -rf /var/lib/fanar && sudo userdel fanar"
+    fi
+    ;;
+esac
+exit 0
