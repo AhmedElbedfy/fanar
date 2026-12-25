@@ -588,7 +588,7 @@ The defaults work, so change this only when you need one of the keys below. Edit
 }
 ```
 
-- **addr:** the port, or an address and port, like `":8443"`. With the MSI the port is `SERVERPORT` instead: run the MSI again with `SERVERPORT=9443` to change it, and it changes the firewall rules too.
+- **addr:** the port, or an address and port, like `":8443"`. With the MSI the port is `SERVERPORT` instead, which also sets the firewall rules. Give it to the next update (a newer MSI), or remove Fanar in Settings > Apps (the data stays) and install again with it, because running the same MSI again changes nothing.
 - **allow:** a list of the networks that may connect, each with its prefix, like `"10.0.0.0/8"` or `"192.0.2.15/32"` for one address. Everything else is refused, and the whole internet (`0.0.0.0/0`) is never accepted.
 - **hosts:** optional extra names, like a DNS alias `fanar.corp.example`. `[]` (the default) allows any name. With names listed, those and the server's own names and addresses (`localhost`, `127.0.0.1`, the computer name, its full name and its IPs, found by Fanar itself) work, and any other name gets "wrong host", which says the name Fanar got.
 - **cert, key:** paths to your own certificate and key in PEM, for example from your company's certificate authority. Leave both `""` for Fanar's own, which it renews. Paths to Fanar's own files in the `tls` folder count as `""`.

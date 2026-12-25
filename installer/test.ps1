@@ -128,19 +128,9 @@ Check (-not (Test-Path $shortcut)) 'still no Start menu shortcut, as before'
 $ver = (Get-Item (Join-Path $pf 'Server\fanar.exe')).VersionInfo.ProductVersion
 Write-Host "  service program version: $ver"
 
-Step 'An update with SERVERPORT and SERVERREMOTE moves the port and widens the rules'
-Msi $Next @('SERVERPORT=9443', 'SERVERREMOTE="LocalSubnet,198.51.100.0/24"')
-CheckServer 9443 @('LocalSubnet', '198.51.100.0/24')
-Check (-not (Ping 'https://127.0.0.1:8443/api/ping')) 'nothing answers on 8443 any more'
-Check ((Get-Content (Join-Path $data 'fanar.log') -Raw) -match 'Using port 9443') 'fanar.log says the port came from the installer'
-
-Step 'The next update keeps that port and those addresses'
-Msi $Next @()
-CheckServer 9443 @('LocalSubnet', '198.51.100.0/24')
-
 Step 'An older MSI does not replace a newer one'
 Msi $Msi @() @(1603, 1638)
-CheckServer 9443 @('LocalSubnet', '198.51.100.0/24')
+CheckServer
 
 Step 'Removing Fanar removes the service and rules and keeps the data'
 Uninstall $Next
@@ -150,6 +140,19 @@ Check (-not (Test-Path (Join-Path $pf 'fanar.exe'))) 'the program is gone'
 Check (-not (Test-Path 'HKLM:\SYSTEM\CurrentControlSet\Services\EventLog\Application\Fanar')) 'the event log source is gone'
 Check (Test-Path (Join-Path $data 'keep-me.txt')) 'the data folder is kept'
 Check (Test-Path (Join-Path $data 'server.json')) 'server.json is kept'
+
+# The same MSI run again does nothing (it is installed already), so the
+# port and the addresses change at an install or at an update to a newer
+# version; the docs say so.
+Step 'SERVERPORT and SERVERREMOTE set the port Fanar uses and the rules together, and an update keeps them'
+Msi $Msi @('MODE=server', 'SERVERPORT=9443', 'SERVERREMOTE="LocalSubnet,198.51.100.0/24"')
+CheckServer 9443 @('LocalSubnet', '198.51.100.0/24')
+Check (-not (Ping 'https://127.0.0.1:8443/api/ping')) 'nothing answers on 8443'
+Check ((Get-Content (Join-Path $data 'fanar.log') -Raw) -match 'Using port 9443') 'fanar.log says the port came from the installer'
+Msi $Next @()
+CheckServer 9443 @('LocalSubnet', '198.51.100.0/24')
+Uninstall $Next
+CheckNoServer
 
 Step 'PC mode (the default) uses the person''s own folder and copies the one-line install''s map'
 $oldData = Join-Path $env:LOCALAPPDATA 'Programs\Fanar\data'

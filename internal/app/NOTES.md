@@ -1,6 +1,6 @@
 # app
 
-Stamp: 1.16.0
+Stamp: 1.16.0 (2026-12-25)
 
 Start-up and shut-down, and the commands. The only folder that knows all the others.
 

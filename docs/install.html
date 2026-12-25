@@ -153,7 +153,7 @@ msiexec /i fanar-vX.Y.Z.msi /qn /l*v fanar-install.log   # with a log, for when 
     <tr><td><code>SERVERREMOTE</code></td><td><code>LocalSubnet</code></td><td>From 1.16.0, who the firewall rules let in, such as <code>LocalSubnet,198.51.100.0/24</code> for another subnet, branch or VPN. Never every address</td></tr>
   </tbody>
 </table></div>
-<p>The installer remembers <code>SERVERPORT</code> and <code>SERVERREMOTE</code>, so an update without them keeps what you gave before.</p>
+<p>The installer remembers <code>SERVERPORT</code> and <code>SERVERREMOTE</code>, so an update without them keeps what you gave before. They are read at an install or an update to a newer version: the same MSI run again over itself changes nothing, so to change them on the version you have, remove Fanar in <span class="ui">Settings &gt; Apps</span> (the data stays) and install again with the new values.</p>
 
 <h3 id="msi-update">Update with the installer</h3>
 <p>Run the newer MSI, by double-click or with <code>msiexec /i fanar-vX.Y.Z.msi /qn</code>. It keeps the modes you picked and the port, stops the service, replaces the program and starts the service again. Your maps, accounts, keys and history stay as they are, in both modes. An older MSI does not replace a newer one.</p>

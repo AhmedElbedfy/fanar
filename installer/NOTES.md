@@ -30,6 +30,7 @@ CI: the `installer` job in `.github/workflows/test.yml` builds the exe, two MSIs
 - `MODE=pc|server|both` sets `ADDLOCAL` before costing, and turns off MigrateFeatureStates (it ignores an `ADDLOCAL` set by an action, not typed, and would put the old features back). Without `MODE`, a new install has PC mode and an update keeps the installed features.
 - `STARTUP=1` adds PCStartup.
 - `SERVERPORT` (default 8443, or the saved one): the firewall rules' port and the service's `-port`, which wins over `addr`'s port in `server.json`, so the two can't differ. A launch condition refuses anything but 1 to 65535.
+- Both are read at an install or a major upgrade only: the same MSI run again with `/i` is already installed and does nothing. The docs say to remove and install again for a change on the same version; `test.ps1` sets them on a fresh install and checks an update keeps them.
 - `SERVERREMOTE` (default `LocalSubnet`, or the saved one): the rules' remote addresses, through `Scope="[SERVERREMOTE]"` (the firewall extension takes a property there; its column is formatted). A launch condition refuses `*`, `Any`, `internet` and anything with `/0`: Fanar's own `allow` still applies, but the port is never opened to every address.
 
 ## Updates

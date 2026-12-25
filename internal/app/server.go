@@ -90,7 +90,7 @@ func serve(data string, port int, stop <-chan struct{}) error {
 	if port != 0 {
 		host, was, _ := net.SplitHostPort(conf.Addr)
 		if was != strconv.Itoa(port) {
-			say("Using port %d from the service's -port (the installer's SERVERPORT) instead of %s in server.json. To change it, run the installer again with SERVERPORT.", port, was)
+			say("Using port %d from the service's -port (the installer's SERVERPORT) instead of %s in server.json. To change it, give SERVERPORT to the installer.", port, was)
 		}
 		conf.Addr = net.JoinHostPort(host, strconv.Itoa(port))
 	}
