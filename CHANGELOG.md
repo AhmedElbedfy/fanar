@@ -2,6 +2,16 @@
 
 One entry per version. Newest first.
 
+## Unreleased
+
+Docs only: clearer server.json, after a service stopped on `hosts` written as text and then showed "wrong host" for `localhost`.
+
+- **Settings on the server: server.json** (Server mode) now shows the file Fanar writes, says which keys are lists, and has a wrong and right table for `allow` and `hosts`. New sections: **hosts: every name people type** (exact match, capital letters and the port ignored, no wildcards, `localhost` and the server's IPs not added for you, `[]` or `null` allows any, with PowerShell that prints a `hosts` line from the server's names and IPv4 addresses) and **Check and apply a change** (a PowerShell check for invalid JSON and for `allow` or `hosts` written as text, `Restart-Service Fanar` for the MSI and `service install` alike, and the log line to look for).
+- **Corrected:** one address in `allow` needs `/32`; leaving `allow` out keeps the private ranges while `[]` is refused; pointing `cert` and `key` at Fanar's own files in `tls` stops their renewal; a misspelled key is ignored; changing the port with the MSI means changing both firewall rules and giving `SERVERPORT` to the next update, because `service install` refuses an MSI service.
+- **Troubleshooting:** the error *server.json could not be read: json: cannot unmarshal string into Go struct field Config.hosts of type []string* and the *wrong host* page, each word for word with its cause and fix, and a table of the other server.json errors in `fanar.log`.
+- README's server.json section says the same in short.
+- The changelog page puts its "newest" mark on the newest version, after an Unreleased section like this one.
+
 ## 1.15.0 (2026-12-24)
 
 An installer (MSI) with PC mode, Server mode or both, so Windows Installer, not `fanar.exe`, makes the changes that host intrusion prevention blocks.

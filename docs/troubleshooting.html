@@ -235,6 +235,7 @@ Get-WinEvent -FilterHashtable @{LogName='Application'; ProviderName='Fanar'} -Ma
 Get-WinEvent -FilterHashtable @{LogName='System'; ProviderName='Service Control Manager'} -MaxEvents 30 | Where-Object Message -match 'Fanar' | Format-List TimeCreated, Message</code></pre></li>
     <li><b>Port in use</b> ("could not listen on"): another program, or Fanar in PC mode or in a terminal, has the port. Find it with <code>Get-NetTCPConnection -LocalPort 8443 -State Listen | Select-Object OwningProcess</code> and <code>Get-Process -Id &lt;OwningProcess&gt;</code>. Stop it, or change <code>addr</code> in <code>server.json</code> and run <code>service install</code> again.</li>
     <li><b>Can't write the data folder</b>: the service runs as LocalService, which can only use <span class="path">C:\ProgramData\Fanar</span> as <code>service install</code> set it up. Don't point <code>-data</code> at a folder in your user profile, and don't change the folder's permissions. Running <code>service install</code> again sets them again.</li>
+    <li><b>A line that starts with server.json</b>: the file has a mistake. See <a href="#server-json-unreadable">server.json could not be read</a> and <a href="#server-json-errors">Other server.json errors</a>.</li>
     <li><b>The certificate in server.json could not be loaded</b>: keep <code>cert</code> and <code>key</code> inside the data folder, in PEM form. See <a href="server.html#certificate">The certificate</a>.</li>
     <li><b>The saved map could not be read</b>: as in PC mode, replace <code>fanar.json</code> with a copy from the <span class="path">backup</span> folder.</li>
     <li><b>Error 1053</b> ("did not respond in a timely fashion"), or the service was made by hand with <code>sc.exe create</code> or NSSM: remove it as in <a href="server.html#force-remove">When the service won't stop or won't go away</a>, then install it only with <code>fanar.exe service install</code>. Fanar is its own service program and needs no wrapper.</li>
@@ -245,6 +246,38 @@ Get-WinEvent -FilterHashtable @{LogName='System'; ProviderName='Service Control 
   </ol>
   <p>After a failed start, Windows tries again after 10 seconds and after a minute, so Services may show <span class="ui">Starting</span> and <span class="ui">Stopped</span> in turn. Press F5 in Services: it doesn't refresh by itself.</p>
 </div></details>
+<details id="server-json-unreadable"><summary>"server.json could not be read: json: cannot unmarshal string into Go struct field Config.hosts of type []string"</summary><div>
+  <p>The service stops at once, and <span class="path">fanar.log</span> or the Application event log says <em>Fanar stopped: server.json could not be read: json: cannot unmarshal string into Go struct field Config.hosts of type []string</em>. The same with <code>Config.allow</code> is the same problem in <code>allow</code>.</p>
+  <p><b>Why</b> <code>hosts</code> (or <code>allow</code>) is written as text, like <code>"hosts": "fanar"</code>. Both must be lists in square brackets, even with one item.</p>
+  <p><b>Fix</b> Write it as a list, as in <a href="server.html#lists">allow and hosts are always lists</a>:</p>
+<pre data-lang="json"><code>"hosts": ["localhost", "fanar", "fanar.corp.example", "192.0.2.10"]</code></pre>
+  <p>Or <code>"hosts": []</code> to allow any name. Then <a href="server.html#apply">check the file and restart</a>.</p>
+</div></details>
+<details id="wrong-host"><summary>The browser shows only "wrong host"</summary><div>
+  <p>The page is blank apart from the words <em>wrong host</em>, often right after you filled in <code>hosts</code> in <code>server.json</code>.</p>
+  <p><b>Why</b> The name or address in the browser's address bar isn't in <code>hosts</code>. Fanar compares it exactly, ignoring capital letters and the port, with no wildcards, and adds nothing by itself: <code>localhost</code>, <code>127.0.0.1</code>, the full name and the server's IP addresses are refused unless they are listed.</p>
+  <p><b>Fix</b> Add every name and address people type, including <code>localhost</code> for the server itself, then <a href="server.html#apply">check the file and restart</a>. <a href="server.html#hosts">hosts: every name people type</a> has a PowerShell line that prints them for you. Or set <code>"hosts": []</code> to allow any name; <code>allow</code> and the firewall still keep Fanar to the office network.</p>
+  <p>In PC mode the same words mean the address isn't <code>http://127.0.0.1:8470/</code> or <code>http://localhost:8470/</code>.</p>
+</div></details>
+<details id="server-json-errors"><summary>Other server.json errors in fanar.log</summary><div>
+  <p>Each one stops the service; fix the file, <a href="server.html#apply">check it and restart</a>.</p>
+  <div class="tbl"><table>
+    <thead><tr><th>The log says</th><th>Fix</th></tr></thead>
+    <tbody>
+      <tr><td><em>server.json could not be read: invalid character 'H' looking for beginning of value</em></td><td>A value without double quotes, like <code>"hosts": Hidden</code>. Text goes in quotes, lists in square brackets.</td></tr>
+      <tr><td><em>invalid character '}' looking for beginning of object key string</em></td><td>A comma after the last item. Remove it.</td></tr>
+      <tr><td><em>invalid character '"' after object key:value pair</em></td><td>A comma missing between two keys.</td></tr>
+      <tr><td><em>invalid escape sequence `\P` in string</em>, or with older builds <em>invalid character 'P' in string escape code</em></td><td>A single backslash in a path. Write <code>C:\\ProgramData\\...</code>.</td></tr>
+      <tr><td><em>addr "8443" should look like :8443</em></td><td>Put a colon before the port: <code>":8443"</code>.</td></tr>
+      <tr><td><em>"192.0.2.15" in allow is not a network like 10.20.0.0/16</em></td><td>Add the prefix length: <code>"192.0.2.15/32"</code> for one address.</td></tr>
+      <tr><td><em>allow is empty, so no one could connect</em></td><td>List your office networks, or leave <code>allow</code> out to get the private ranges.</td></tr>
+      <tr><td><em>would let the whole internet in</em></td><td>Remove <code>0.0.0.0/0</code> or <code>::/0</code>; list your office networks instead.</td></tr>
+      <tr><td><em>give both cert and key, or neither</em></td><td>Fill in both paths, or set both to <code>""</code>.</td></tr>
+      <tr><td><em>the certificate in server.json could not be loaded</em></td><td>The paths are wrong, or the files aren't PEM. See <a href="server.html#certificate">The certificate</a>.</td></tr>
+      <tr><td><em>syslog ...</em></td><td><code>syslog</code> must be <code>host:port</code>, and the host name must resolve. Use an address, or <code>""</code>.</td></tr>
+    </tbody>
+  </table></div>
+</div></details>
 <details id="cant-delete"><summary>The service won't stop or delete: "Failed to Read Description. Error Code: 2", or "marked for deletion"</summary><div>
   <p>Windows has already marked the service for deletion, and is waiting for its process to end and for every program that opened it, such as Services, to close. Follow <a href="server.html#force-remove">When the service won't stop or won't go away</a>: close Services, end <code>fanar.exe</code>, run <code>sc.exe delete Fanar</code>, and restart Windows if it is still listed.</p>
 </div></details>
@@ -253,7 +286,7 @@ Get-WinEvent -FilterHashtable @{LogName='System'; ProviderName='Service Control 
     <li>On the server, <code>.\fanar.exe service status | Out-Host</code> must say running.</li>
     <li>The Windows Firewall rule <strong>Fanar</strong> allows the local subnet only. For another subnet or a VPN, <a href="server.html#firewall">widen the rule</a>.</li>
     <li>The client's network must be in <code>allow</code> in <code>server.json</code>.</li>
-    <li>If <code>hosts</code> in <code>server.json</code> has names, people must use one of them.</li>
+    <li>If <code>hosts</code> in <code>server.json</code> has names, people must type one of them exactly; anything else gets <a href="#wrong-host"><em>wrong host</em></a>.</li>
     <li>From the client, test the port: <code>Test-NetConnection SERVER-NAME -Port 8443</code>.</li>
   </ol>
 </div></details>

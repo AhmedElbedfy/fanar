@@ -91,6 +91,15 @@
         <p class="desc">What changed in each version of Fanar.</p>
       </header>
       <p class="lede">Newest first. This page is made from <a href="https://github.com/AhmedElbedfy/fanar/blob/main/CHANGELOG.md"><code>CHANGELOG.md</code></a> in the repository.</p>
+<h2 id="unreleased">Unreleased</h2>
+<p>Docs only: clearer server.json, after a service stopped on <code>hosts</code> written as text and then showed &#34;wrong host&#34; for <code>localhost</code>.</p>
+<ul class="changes">
+<li><strong>Settings on the server: server.json</strong> (Server mode) now shows the file Fanar writes, says which keys are lists, and has a wrong and right table for <code>allow</code> and <code>hosts</code>. New sections: <strong>hosts: every name people type</strong> (exact match, capital letters and the port ignored, no wildcards, <code>localhost</code> and the server&#39;s IPs not added for you, <code>[]</code> or <code>null</code> allows any, with PowerShell that prints a <code>hosts</code> line from the server&#39;s names and IPv4 addresses) and <strong>Check and apply a change</strong> (a PowerShell check for invalid JSON and for <code>allow</code> or <code>hosts</code> written as text, <code>Restart-Service Fanar</code> for the MSI and <code>service install</code> alike, and the log line to look for).</li>
+<li><strong>Corrected:</strong> one address in <code>allow</code> needs <code>/32</code>; leaving <code>allow</code> out keeps the private ranges while <code>[]</code> is refused; pointing <code>cert</code> and <code>key</code> at Fanar&#39;s own files in <code>tls</code> stops their renewal; a misspelled key is ignored; changing the port with the MSI means changing both firewall rules and giving <code>SERVERPORT</code> to the next update, because <code>service install</code> refuses an MSI service.</li>
+<li><strong>Troubleshooting:</strong> the error *server.json could not be read: json: cannot unmarshal string into Go struct field Config.hosts of type []string* and the *wrong host* page, each word for word with its cause and fix, and a table of the other server.json errors in <code>fanar.log</code>.</li>
+<li>README&#39;s server.json section says the same in short.</li>
+<li>The changelog page puts its &#34;newest&#34; mark on the newest version, after an Unreleased section like this one.</li>
+</ul>
 <h2 id="v1-15-0" class="ver latest">1.15.0 <span class="date">2026-12-24</span> <span class="pill">newest</span></h2>
 <p>An installer (MSI) with PC mode, Server mode or both, so Windows Installer, not <code>fanar.exe</code>, makes the changes that host intrusion prevention blocks.</p>
 <ul class="changes">
@@ -252,6 +261,7 @@
     <aside class="toc" aria-label="On this page">
       <p class="toc-h">On this page</p>
       <ul>
+        <li class="l2"><a href="#unreleased">Unreleased</a></li>
         <li class="l2"><a href="#v1-15-0">1.15.0 2026-12-24 newest</a></li>
         <li class="l2"><a href="#v1-14-1">1.14.1 2026-12-21</a></li>
         <li class="l2"><a href="#v1-14-0">1.14.0 2026-12-21</a></li>

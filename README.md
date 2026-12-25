@@ -559,24 +559,26 @@ To move an existing map, use **Settings > Your map > Download the map** in PC mo
 
 ### Settings on the server
 
-Edit `C:\ProgramData\Fanar\server.json`, then run `service stop` and `service start`:
+Edit `C:\ProgramData\Fanar\server.json` as an administrator (the same file with the MSI and with `service install`), then run `Restart-Service Fanar`:
 
 ```json
 {
  "addr": ":8443",
  "allow": ["10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"],
- "hosts": [],
+ "hosts": ["localhost", "fanar", "fanar.corp.example", "192.0.2.10"],
  "cert": "",
  "key": "",
  "syslog": ""
 }
 ```
 
-- **addr:** the port, or an address and port.
-- **allow:** the networks that may connect. Everything else is refused, and the whole internet (`0.0.0.0/0`) is never accepted.
-- **hosts:** the names people use, like `fanar.corp.example`, to refuse any other name. Empty allows any.
-- **cert, key:** paths to your own certificate and key in PEM, for example from your company's certificate authority. Empty uses Fanar's own.
+- **addr:** the port, or an address and port, like `":8443"`.
+- **allow:** a list of the networks that may connect, each with its prefix, like `"10.0.0.0/8"` or `"192.0.2.15/32"` for one address. Everything else is refused, and the whole internet (`0.0.0.0/0`) is never accepted.
+- **hosts:** a list of every name and address people type in the browser. Matching is exact (capital letters and the port don't matter, no wildcards), and nothing is added for you, so include `localhost` to open it on the server itself, the short name, the full name and the IP. Any other name gets "wrong host". `[]` or `null` allows any name.
+- **cert, key:** paths to your own certificate and key in PEM, for example from your company's certificate authority. Leave both `""` for Fanar's own, which it renews; don't point them at Fanar's own files in the `tls` folder.
 - **syslog:** `host:port` to send the audit log to a syslog server over UDP, for example `192.0.2.20:514`.
+
+`allow` and `hosts` are always lists in square brackets, even with one item: `"hosts": "fanar"` stops the service with *cannot unmarshal string into Go struct field Config.hosts of type []string*. The docs' [server.json section](https://ahmedelbedfy.github.io/fanar/server.html#settings) has PowerShell that lists the server's names and checks the file before a restart, and [Troubleshooting](https://ahmedelbedfy.github.io/fanar/troubleshooting.html#server-json-errors) lists each error.
 
 ### Accounts and security
 
