@@ -36,11 +36,13 @@ Then give back whole files or exact edits, the new `Stamp:` line for each folder
 | `internal/ldap` | Active Directory sign-in: a small LDAP v3 client (BER on the standard library), LDAPS or StartTLS only, read-only; `ldaptest` is a fake directory for tests | secrets |
 | `internal/audit` | Server mode audit log and syslog | core |
 | `internal/https` | Server mode settings, TLS, certificate, the server's own names for the `hosts` check | core |
-| `internal/service` | The Windows service | nothing in Fanar |
+| `internal/service` | The Windows service; on Linux, running under systemd and `AsDataOwner` | nothing in Fanar |
 | `internal/secrets` | DPAPI sealing of keys | nothing in Fanar |
 | `internal/tray` | Windows tray icon, menu, popups, opening the window | core, monitor |
 | `ui` | The window: HTML, CSS, JavaScript modules, embedded in the exe | nothing |
 | `installer` | The Windows installer (MSI, WiX Toolset 5): PC and Server features, build and CI test scripts. Has its own `NOTES.md` | |
+| `packaging/linux` | Linux server mode: the systemd unit, the `fanar-server` helper, the .deb, the tarball, the CI test. Has its own `NOTES.md` | |
+| `install.sh` | The Linux one-line install: download, SHA-256 check, .deb or tarball, start | |
 | `tools/notescheck` | The CI check that keeps the notes honest | nothing |
 | `tools/docsgen` | Builds the docs site in `docs/` from `docs-src/`, the changelog page from CHANGELOG.md, and checks its links | core (the version) |
 | `docs-src` | The documentation, written by hand: `nav.json`, `layout.html`, `pages/*.html`, `icons.json`, `assets/` (styles, search, theme) | |
@@ -101,6 +103,8 @@ go run ./tools/docsgen -check  # docs/ matches docs-src/ (CI runs it)
 node --test ui/pick.test.mjs   # the window's logic for selecting, copying and moving devices
 GOOS=windows go vet ./...      # the Windows-only files
 pwsh installer/setup-wix.ps1; pwsh installer/build.ps1 -Exe fanar.exe   # the MSI, on Windows only
+CGO_ENABLED=0 GOARCH=amd64 go build -trimpath -ldflags "-s -w" -o fanar-linux . && packaging/linux/build.sh fanar-linux v1.16.0 amd64 dist   # the .deb and tarball
+shellcheck -s sh -S warning install.sh packaging/linux/fanar-server packaging/linux/*.sh   # the Linux scripts
 CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "-s -w -H windowsgui" -o fanar.exe .
 go run . -data ./data-test     # PC mode; the window is at http://127.0.0.1:8470/
 go run . -server -data ./data-server   # server mode in the foreground; https://localhost:8443/
@@ -131,7 +135,7 @@ What Fanar protects, and from whom:
 | Files dropped on the window | A crafted file, or a drop by mistake | Only `.json`, `.csv`, `.txt`, `.png` and `.jpg` are taken, up to 5 MB (6 MB for pictures); a map file replaces the map only after asking and goes through `Config.Clean` like any edit; a list only fills Paste a list as text; a picture goes through the same decode and re-encode as one picked in Edit; viewers can't drop; Ctrl Z undoes it |
 | Devices on the network | Fanar used to change them, or to scan without asking | SNMP read-only; SSH only for configuration backups an admin turned on per device, read-only login, only the fixed `show` commands, host key pinned at the first admin-started backup; scans only on a subnet the person types, /20 at most. ISP link pings and certificate reads go only to addresses already in the map; a certificate read opens TLS, reads the certificate and closes, sending nothing |
 | The data folder | A crash or full disk corrupting the map | Atomic writes, daily backups, refuse to start on a map it can't read |
-| The release download | A swapped `fanar.exe` or MSI | SHA-256 file with each release, checked by `install.ps1`; built by GitHub Actions; the MSI is built around the published exe after its checksum is checked |
+| The release download | A swapped `fanar.exe`, MSI or Linux package | SHA-256 file with each release, checked by `install.ps1` and `install.sh` before anything runs; built by GitHub Actions; the MSI is built around the published exe after its checksum is checked; the Linux files are tested on a systemd machine before they are uploaded |
 | The installer | Leaving the port open or the service behind, or replacing someone's data | Windows Installer removes the service, firewall rules and event source on uninstall and rolls back a failed install; the data folders are never removed or rewritten, and an update keeps them; downgrades refused |
 | Libraries and Go | Known vulnerabilities | govulncheck in CI, builds with the newest Go |
 
@@ -148,9 +152,10 @@ What Fanar protects, and from whom:
 | Roles | A viewer or operator doing more than their role | Default-deny route table checked on the server for every request; only listed routes are open below admin; operators can't change settings; refusals are audited |
 | Accountability | Not knowing who did what | Audit log of sign-ins, failures, locks, account and settings changes, and acknowledgements, with optional syslog or the Wazuh link; no secrets in it |
 | The server | A flaw in Fanar used to take over Windows | The service runs as LocalService (no admin rights); the data folder is readable only by that account, SYSTEM and Administrators |
-| First admin | Someone on the network claiming the empty server | A one-time setup code that only an administrator at the server can read: in the protected data folder, shown by `fanar setup-info` (Start > Fanar server setup) only after Windows grants administrator rights |
+| The server (Linux) | A flaw in Fanar used to take over Linux | The systemd service runs as the system user `fanar` with no login shell, only `CAP_NET_RAW` for ping, `NoNewPrivileges`, a read-only system (`ProtectSystem=strict`), no home folders or devices, a system call filter; `/var/lib/fanar` 0700 and files 0600 (secrets are not sealed: no DPAPI on Linux); `sudo fanar user ...` switches to `fanar` so nothing is left owned by root; the firewall is opened only for the server's own private subnets, and only when ufw or firewalld is on |
+| First admin | Someone on the network claiming the empty server | A one-time setup code that only an administrator at the server can read: in the protected data folder, shown by `fanar setup-info` (Start > Fanar server setup) only after Windows grants administrator rights; on Linux by `install.sh` to the root who ran it, and by `sudo fanar-server info` |
 
-Not yet covered: rotating `audit.jsonl`, and Linux or Docker installs. See SECURITY.md for reporting a problem.
+Not yet covered: rotating `audit.jsonl`, and Docker installs. See SECURITY.md for reporting a problem.
 
 ## Before you open a pull request
 

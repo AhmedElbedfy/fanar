@@ -57,6 +57,7 @@
       <p class="gname">For a team</p>
       <ul>
         <li><a href="server.html"><i class="lamp" aria-hidden="true"></i>Server mode</a></li>
+        <li><a href="linux.html"><i class="lamp" aria-hidden="true"></i>Server mode on Linux</a></li>
         <li><a href="accounts.html"><i class="lamp" aria-hidden="true"></i>Users, roles and sign-in</a></li>
       </ul>
     </div>
@@ -108,7 +109,7 @@
 
 <h2 id="team">For a team</h2>
 <details><summary>Can my team use the Fanar on my PC?</summary><div><p>No. PC mode answers this PC only. Use <a href="server.html">server mode</a> on a Windows Server.</p></div></details>
-<details><summary>Does server mode run on Linux or Docker?</summary><div><p>Not yet. On Linux you can try it in the foreground with <code>fanar -server -data ./data</code>.</p></div></details>
+<details><summary>Does server mode run on Linux or Docker?</summary><div><p>Linux, yes, from 1.16.0: one line installs it as a systemd service on Debian, Ubuntu, RHEL and other distributions, on amd64 and arm64. See <a href="linux.html">Server mode on Linux</a>. Docker comes later.</p></div></details>
 <details><summary>Can I put Fanar on the internet?</summary><div><p>No, and please don't with a port forward or a reverse proxy. Use your VPN to reach it from outside.</p></div></details>
 <details><summary>What do people need to sign in with Active Directory?</summary><div><p>Their Windows name and password, and to be in one of the groups the admin picked. See <a href="accounts.html#ad">Active Directory sign-in</a>.</p></div></details>
 <details><summary>How do I move from my PC to the server?</summary><div><p>Download the map on the PC, load it on the server, and enter the alert and SNMP keys again there. See <a href="server.html#move-map">Move your map from a PC</a>. A <a href="backup.html#snapshot">Fanar backup file</a> is the way to move a server, keys and all, to a new server.</p></div></details>

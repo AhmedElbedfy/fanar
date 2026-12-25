@@ -1,6 +1,7 @@
-# Push a tag such as v1.15.0 to publish fanar-v1.15.0.exe as a GitHub release,
-# then fanar-v1.15.0.msi built from that same exe. install.ps1 downloads the
-# newest exe.
+# Push a tag such as v1.16.0 to publish fanar-v1.16.0.exe as a GitHub release,
+# then fanar-v1.16.0.msi built from that same exe, and the Linux builds
+# (amd64 and arm64, .deb and .tar.gz) with install.sh. install.ps1 downloads
+# the newest exe; install.sh the newest Linux build.
 name: release
 
 on:
@@ -92,3 +93,43 @@ jobs:
           (Get-FileHash $msi -Algorithm SHA256).Hash.ToLower() | Set-Content -NoNewline -Encoding ascii "$msi.sha256"
           gh release upload $env:GITHUB_REF_NAME $msi "$msi.sha256" --clobber
           if ($LASTEXITCODE) { throw "Uploading $msi failed." }
+
+  linux:
+    # The Linux builds, packed, then installed, updated and removed on a real
+    # systemd machine of the same architecture before they are published.
+    needs: release
+    strategy:
+      matrix:
+        include:
+          - { runner: ubuntu-latest, arch: amd64 }
+          - { runner: ubuntu-24.04-arm, arch: arm64 }
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: stable
+          check-latest: true
+      - name: Build and pack
+        env:
+          CGO_ENABLED: "0"
+          GOARCH: ${{ matrix.arch }}
+        run: |
+          go build -trimpath -ldflags "-s -w -X fanar/internal/core.Tag=$GITHUB_REF_NAME" -o fanar-linux .
+          next=$(echo "${GITHUB_REF_NAME#v}" | awk -F. '{print "v"$1"."$2"."$3+1}')
+          packaging/linux/build.sh fanar-linux "$GITHUB_REF_NAME" ${{ matrix.arch }} dist
+          packaging/linux/build.sh fanar-linux "$next" ${{ matrix.arch }} dist-next
+      - name: Install, update and remove it
+        run: sudo sh packaging/linux/test.sh dist dist-next
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          files="dist/fanar-$GITHUB_REF_NAME-linux-${{ matrix.arch }}.tar.gz dist/fanar-$GITHUB_REF_NAME-linux-${{ matrix.arch }}.deb"
+          if [ ${{ matrix.arch }} = amd64 ]; then
+            cp install.sh dist/install.sh
+            sha256sum dist/install.sh | cut -d' ' -f1 > dist/install.sh.sha256
+            files="$files dist/install.sh"
+          fi
+          for f in $files; do set -- "$@" "$f" "$f.sha256"; done
+          gh release upload "$GITHUB_REF_NAME" "$@" --clobber

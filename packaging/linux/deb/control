@@ -1,0 +1,14 @@
+Package: fanar
+Version: @VERSION@
+Architecture: @ARCH@
+Maintainer: Ahmed Khaled <52643672+AhmedElbedfy@users.noreply.github.com>
+Installed-Size: @SIZE@
+Section: net
+Priority: optional
+Recommends: iproute2
+Homepage: https://ahmedelbedfy.github.io/fanar/
+Description: light network monitor, server mode
+ Draw the network, see what is up or down, and get alerts. This package
+ runs Fanar's server mode as the systemd service "fanar": HTTPS on port
+ 8443 for the office network, with accounts, as the system user fanar,
+ with its data in /var/lib/fanar.

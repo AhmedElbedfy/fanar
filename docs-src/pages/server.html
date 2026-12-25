@@ -220,5 +220,6 @@ Remove-Item 'HKLM:\SYSTEM\CurrentControlSet\Services\EventLog\Application\Fanar'
 </ul>
 
 <h2 id="linux">Linux, Proxmox and Docker</h2>
-<p>These come later. On Linux you can try server mode in the foreground:</p>
-<pre data-lang="bash"><code>fanar -server -data ./data</code></pre>
+<p>From 1.16.0, server mode installs on Linux with one line, as the systemd service <code>fanar</code>, on amd64 and arm64:</p>
+<pre data-lang="bash"><code>curl -fsSL https://github.com/AhmedElbedfy/fanar/releases/latest/download/install.sh | sudo sh</code></pre>
+<p>See <a href="linux.html">Server mode on Linux</a>, which also covers Proxmox. Docker comes later.</p>

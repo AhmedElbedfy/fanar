@@ -33,3 +33,30 @@ func TestServiceFromTheInstaller(t *testing.T) {
 		}
 	}
 }
+
+func TestSystemdService(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows has its own service")
+	}
+	t.Setenv("FANAR_SERVICE", "")
+	if err := Run(func(<-chan struct{}) error { t.Error("ran outside systemd"); return nil }); err == nil {
+		t.Error("Run outside systemd should say what to do")
+	}
+	t.Setenv("FANAR_SERVICE", "systemd")
+	if !IsService() {
+		t.Fatal("FANAR_SERVICE=systemd is the unit")
+	}
+	if err := Run(func(stop <-chan struct{}) error { return nil }); err != nil {
+		t.Errorf("Run: %v", err)
+	}
+}
+
+func TestAsDataOwnerLeavesOthersAlone(t *testing.T) {
+	// As a normal account, or on a folder that isn't there, nothing changes.
+	if err := AsDataOwner(t.TempDir()); err != nil {
+		t.Error(err)
+	}
+	if err := AsDataOwner("/no/such/folder"); err != nil {
+		t.Error(err)
+	}
+}

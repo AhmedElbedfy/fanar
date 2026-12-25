@@ -46,6 +46,14 @@ It downloads the newest release from [Releases](https://github.com/AhmedElbedfy/
 
 **With the installer (MSI), for every user of the PC or for a server:** from 1.15.0 each release also has `fanar-vX.Y.Z.msi` and its `.sha256`. Run it as an administrator and pick **PC mode**, **Server mode** or both. Windows Installer then adds the Start menu shortcut, and for Server mode the Windows service, its firewall rules and the data folder's permissions, so an antivirus or HIPS that blocks `service install` (such as Kaspersky) doesn't get in the way. PC mode keeps each user's data in `%LOCALAPPDATA%\Fanar` and copies a one-line install's map there the first time; the service keeps its own in `C:\ProgramData\Fanar`. Run a newer MSI to update: it keeps the modes, the port and all the data. Silent: `msiexec /i fanar-vX.Y.Z.msi MODE=server /qn` (`MODE=pc`, `server` or `both`; for Server mode also `SERVERPORT=9443` and `SERVERREMOTE="LocalSubnet,198.51.100.0/24"`). Nothing needs editing by hand afterwards: see [After setup](#after-setup) for the three first-time steps in Server mode, and [Install with the installer](https://ahmedelbedfy.github.io/fanar/install.html#msi).
 
+**On a Linux server (server mode), from 1.16.0:** run this as root on Debian, Ubuntu, Proxmox, RHEL, Rocky, Fedora or another systemd distribution, amd64 or arm64:
+
+```bash
+curl -fsSL https://github.com/AhmedElbedfy/fanar/releases/latest/download/install.sh | sudo sh
+```
+
+It checks the download's SHA-256, installs the `.deb` (or the tarball where there is no apt), makes the system user `fanar` and `/var/lib/fanar` (0700), opens TCP 8443 from the local subnet when ufw or firewalld is on, starts the sandboxed systemd service `fanar`, and prints the address, the certificate fingerprint and the setup code for the first admin. Run it again to update; the data is kept. See [Server mode on Linux](https://ahmedelbedfy.github.io/fanar/linux.html).
+
 To install by hand, download the program and its checksum from the newest release. From 1.14.0 on, their names carry the version, such as `fanar-v1.14.1.exe` and `fanar-v1.14.1.exe.sha256`, so you can tell your copies apart; earlier releases use `fanar.exe`. Put the program in a folder you can write to, for example `C:\Tools\Fanar`. Or [build it](#build) yourself. Check the download before you run it, using the name you downloaded: the two values must be the same.
 
 ```powershell
@@ -663,7 +671,7 @@ netsh advfirewall firewall delete rule name=Fanar
 
 The service is server mode, so it opens at `https://localhost:8443/`, not at PC mode's `http://127.0.0.1:8470/`.
 
-Linux, Proxmox and Docker come later. On Linux you can try server mode in the foreground with `fanar -server -data ./data`.
+On Linux, server mode installs as a systemd service with `install.sh` (see [Install](#install) and [Server mode on Linux](https://ahmedelbedfy.github.io/fanar/linux.html)): `sudo fanar-server info` shows the address, fingerprint and setup code, `journalctl -u fanar` the log, and `sudo fanar user ...` works as on Windows. Docker comes later.
 
 ## Build
 
@@ -708,7 +716,7 @@ Each feature has its own folder with its own tests and a short `NOTES.md`. [AGEN
 | `internal/ldap` | Active Directory sign-in: a small read-only LDAP client, LDAPS or StartTLS only |
 | `internal/audit` | Server mode audit log and syslog |
 | `internal/https` | Server mode settings (`server.json`), TLS and the certificate |
-| `internal/service` | The Windows service: install, uninstall, run |
+| `internal/service` | The Windows service: install, uninstall, run; running under systemd on Linux |
 | `internal/secrets` | Seals keys with Windows DPAPI |
 | `internal/tray` | Tray icon, menu and notifications on Windows |
 | `ui/` | The window: `app.js` (top bar, sections, settings), `map.js`, `panel.js` (device panel), `add.js` (add-device guide and How Fanar works), `snmp.js` (SNMP profiles, graphs, traffic on cables, Draw the map for me), `ports.js` (the ports like the front of a switch), `isp.js` (ISP links), `expiry.js` (renewals), `alerts.js` (quiet hours, escalation, email, Wazuh, Acknowledge, the uptime report), `assets.js` (asset details and CSV import), `backup.js` (configuration backups), `incidents.js` (notes on outages), `now.js` (the Now page), `jump.js` (search everything, Ctrl K), `peek.js` (hover cards), `menu.js` (right-click menus), `acts.js` (what the menus and the panel for several devices do), `pick.js` (selecting, copying and moving devices, and search ranking, with `pick.test.mjs`), `keep.js` (the status page and backup settings), `status.html` and `status.js` (the helpdesk status page), `util.js` |
@@ -718,7 +726,9 @@ Each feature has its own folder with its own tests and a short `NOTES.md`. [AGEN
 | `docs/` | The built documentation site that GitHub Pages serves, the preview picture and the Wazuh decoder and rules |
 | `res/` | Icons and Windows version info. `rsrc_windows_amd64.syso` is built from `fanar.rc` |
 | `examples/` | The sample map |
-| `install.ps1` | The one-line installer |
+| `install.ps1` | The one-line installer for Windows |
+| `install.sh` | The one-line installer for Linux server mode |
+| `packaging/linux/` | The systemd unit, the `fanar-server` helper, the .deb and tarball build, and their CI test |
 | `.github/workflows/` | Tests, notes check, govulncheck and gitleaks on every push, and the release build |
 
 ## Code signing policy

@@ -1,0 +1,156 @@
+<p class="lede">Fanar's server mode on a Linux server, as the systemd service <code>fanar</code>, for everyone on the office network. One line installs it, starts it and prints everything you need to sign in. Nothing to edit by hand.</p>
+
+<div class="tbl"><table>
+  <thead><tr><th></th><th>Linux server</th></tr></thead>
+  <tbody>
+    <tr><td>Systems</td><td>Any 64-bit Linux with systemd, on <strong>amd64</strong> (x86_64) or <strong>arm64</strong>. Debian, Ubuntu and Proxmox get the <code>.deb</code>; RHEL, Rocky, Alma, Fedora, SUSE and others get the tarball</td></tr>
+    <tr><td>Tested</td><td>On every pull request and release, in GitHub Actions: Ubuntu 24.04 on amd64 and arm64 (the .deb and the tarball, with ufw on) and Rocky Linux 9 (the tarball, with firewalld on)</td></tr>
+    <tr><td>Address</td><td><code>https://SERVER-NAME:8443/</code>, TLS 1.2 or newer</td></tr>
+    <tr><td>Runs as</td><td>The system user <code>fanar</code>, in a systemd sandbox, starts on boot, restarts after a crash</td></tr>
+    <tr><td>Data</td><td><span class="path">/var/lib/fanar</span>, which only <code>fanar</code> and root can open</td></tr>
+  </tbody>
+</table></div>
+<p>The Linux builds are for server mode, from version 1.16.0. The window is the same as on Windows; see <a href="server.html">Server mode</a> for accounts, roles and the certificate.</p>
+
+<h2 id="what-install-does">What the install does</h2>
+<div class="dia">
+  <svg viewBox="0 0 720 300" role="img" aria-label="install.sh checks the download's SHA-256, installs the .deb or the tarball, makes the system user fanar and the folder /var/lib/fanar that only fanar can open, adds the systemd service fanar, opens the firewall for TCP 8443 from the local subnet when ufw or firewalld is on, starts it and prints the address, fingerprint and setup code.">
+    <rect class="d-soft-up" x="14" y="122" width="170" height="54" rx="10"/>
+    <text class="d-t m d-mid" x="99" y="145">install.sh</text><text class="d-t s d-mid" x="99" y="163">checks the SHA-256 first</text>
+    <path class="d-wire flow" d="M184 149h22M206 149V34h22M206 149V88h22M206 149v-7h22M206 149v47h22M206 149v101h22"/>
+    <rect class="d-paper" x="228" y="14" width="478" height="40" rx="9"/>
+    <text class="d-t b" x="244" y="39">Installs the program</text><text class="d-t m" x="430" y="39">/usr/bin/fanar</text>
+    <rect class="d-paper" x="228" y="68" width="478" height="40" rx="9"/>
+    <text class="d-t b" x="244" y="93">Adds the user</text><text class="d-t s" x="430" y="93">fanar: system account, no login shell</text>
+    <rect class="d-paper" x="228" y="122" width="478" height="40" rx="9"/>
+    <text class="d-t b" x="244" y="147">Makes the data folder</text><text class="d-t m" x="430" y="147">/var/lib/fanar (0700)</text>
+    <rect class="d-paper" x="228" y="176" width="478" height="40" rx="9"/>
+    <text class="d-t b" x="244" y="201">Adds the service</text><text class="d-t s" x="430" y="201">"fanar", starts on boot, sandboxed</text>
+    <rect class="d-paper" x="228" y="230" width="478" height="40" rx="9"/>
+    <text class="d-t b" x="244" y="255">Opens the firewall</text><text class="d-t s" x="430" y="255">TCP 8443 from the local subnet (ufw, firewalld)</text>
+    <text class="d-t s" x="14" y="292">Then it starts Fanar and prints the address, the certificate fingerprint and the setup code.</text>
+  </svg>
+</div>
+
+<h2 id="install">Install it</h2>
+<ol class="steps">
+  <li><b>Run the install line as root</b>On the server, in a terminal:
+<pre data-lang="bash"><code>curl -fsSL https://github.com/AhmedElbedfy/fanar/releases/latest/download/install.sh | sudo sh</code></pre>
+    It finds the newest release for this machine, downloads it and its <code>.sha256</code>, and stops without changing anything if they don't match. With <code>wget</code> instead of <code>curl</code>: <code>wget -qO- URL | sudo sh</code>. To read the script before it runs, see <a href="#check-first">Check the script first</a>.</li>
+  <li><b>Read what it prints</b>When Fanar has started, the install ends with something like this:
+<pre data-lang="text"><code>Open Fanar in a browser on the office network:
+  https://fanar01.corp.example:8443/
+  https://192.0.2.10:8443/
+On this server: https://localhost:8443/
+
+Setup code for the first admin:
+
+  K7QX-M2PA-R4TD
+
+If the browser warns about the certificate (...), go on only if the
+certificate it shows has this SHA-256 fingerprint:
+
+  4F:1A:...:9C
+
+Firewall:  ufw allows TCP 8443 from 192.0.2.0/24
+Data:      /var/lib/fanar (only the fanar account and root can open it)</code></pre>
+    You don't need to open any file: the setup code and the fingerprint are right there. To see them again later, run <code>sudo fanar-server info</code> (it adds the Linux parts to <code>sudo fanar setup-info</code>).</li>
+  <li><b>Open Fanar in a browser</b>From a PC on the office network, go to one of the <span class="ui">Open</span> addresses. The browser warns about the certificate the first time, because Fanar made it itself. Open the certificate's details in the browser and compare its SHA-256 fingerprint with the one printed. Continue only if they are the same. See <a href="server.html#certificate">The certificate</a>.</li>
+  <li><b>Create the first admin</b>Enter the setup code, then choose a name and a password of at least 12 characters. The code works once, and Fanar deletes it when the admin exists. Then add people in <span class="ui">Settings &gt; People</span>, as in <a href="accounts.html">Users, roles and sign-in</a>.</li>
+</ol>
+<div class="call tip"><i data-icon="check"></i><div><p><span class="t">Moving from a Windows server</span>Make a <a href="backup.html#snapshot">Fanar backup file</a> on the old server and restore it on this one. It carries the map, accounts and keys; Windows seals keys to its own account, so the backup is the way to move them.</p></div></div>
+
+<h2 id="check-first">Check the script first</h2>
+<p>Piping a script to <code>sudo sh</code> trusts it without reading it. To read and check it first, download it with its checksum, compare them, then run it:</p>
+<pre data-lang="bash"><code>curl -fsSLO https://github.com/AhmedElbedfy/fanar/releases/latest/download/install.sh
+curl -fsSLO https://github.com/AhmedElbedfy/fanar/releases/latest/download/install.sh.sha256
+echo "$(cat install.sh.sha256)  install.sh" | sha256sum -c -
+less install.sh
+sudo sh install.sh</code></pre>
+<p>The script itself checks the SHA-256 of everything it downloads before it installs anything.</p>
+
+<h2 id="by-hand">Install by hand</h2>
+<p>Each release has, for <code>amd64</code> and <code>arm64</code>, with a <code>.sha256</code> file holding the hash:</p>
+<div class="tbl"><table>
+  <thead><tr><th>File</th><th>For</th></tr></thead>
+  <tbody>
+    <tr><td><code>fanar-vX.Y.Z-linux-amd64.deb</code></td><td>Debian, Ubuntu, Proxmox</td></tr>
+    <tr><td><code>fanar-vX.Y.Z-linux-amd64.tar.gz</code></td><td>Any other systemd distribution: <code>fanar</code>, <code>fanar-server</code>, <code>fanar.service</code>, the license</td></tr>
+    <tr><td><code>install.sh</code></td><td>The install line above</td></tr>
+  </tbody>
+</table></div>
+<p>The .deb with apt, after checking it:</p>
+<pre data-lang="bash"><code>f=fanar-vX.Y.Z-linux-amd64.deb
+echo "$(cat $f.sha256)  $f" | sha256sum -c -
+sudo apt install ./$f
+sudo fanar-server info</code></pre>
+<p>Without internet on the server, copy the release files you need into one folder (the <code>.deb</code> or the <code>.tar.gz</code>, with their <code>.sha256</code>), copy <code>install.sh</code> too, and run <code>sudo sh install.sh --from FOLDER</code>. It checks the files the same way.</p>
+
+<h2 id="firewall">The firewall</h2>
+<p>When <strong>ufw</strong> is active or <strong>firewalld</strong> is running, the install opens TCP 8443 from each private IPv4 network the server is directly on, and nothing else. It remembers each rule in <span class="path">/etc/fanar/firewall</span>, moves them when the port changes, and removes them on uninstall. Fanar itself still refuses any address outside <code>allow</code> in <code>server.json</code>.</p>
+<ul>
+  <li>No ufw or firewalld: nothing is opened, and the install says so. If you filter with nftables or iptables yourself, allow TCP 8443 from your office networks.</li>
+  <li>Other office networks, through a router: add them yourself, for example <code>sudo ufw allow proto tcp from 198.51.100.0/24 to any port 8443</code>, or <code>sudo firewall-cmd --permanent --add-rich-rule='rule family="ipv4" source address="198.51.100.0/24" port port="8443" protocol="tcp" accept' &amp;&amp; sudo firewall-cmd --reload</code>.</li>
+  <li>To leave the firewall alone: <code>curl -fsSL URL | sudo FANAR_FIREWALL=0 sh</code>.</li>
+</ul>
+
+<h2 id="settings">Settings: server.json</h2>
+<p>The settings are the same as on Windows (<a href="server.html#settings">Settings on the server</a>), in <span class="path">/var/lib/fanar/server.json</span>. Edit it, then apply it:</p>
+<pre data-lang="bash"><code>sudo nano /var/lib/fanar/server.json
+sudo fanar-server configure</code></pre>
+<p><code>configure</code> restarts Fanar, waits for it, moves the firewall rules to a new port, and prints the details again. If Fanar can't read the file, it prints Fanar's own message saying what is wrong.</p>
+<p><strong>Your own certificate:</strong> put it where the service can read it and nobody else can, then give these paths as <code>cert</code> and <code>key</code>:</p>
+<pre data-lang="bash"><code>sudo install -d -o fanar -g fanar -m 0700 /var/lib/fanar/certs
+sudo install -o fanar -g fanar -m 0600 fanar.crt fanar.key /var/lib/fanar/certs/</code></pre>
+<p><strong>A port below 1024</strong>, such as 443, needs one more privilege. Run <code>sudo systemctl edit fanar</code>, add these lines, then <code>sudo fanar-server configure</code>:</p>
+<pre data-lang="ini"><code>[Service]
+AmbientCapabilities=CAP_NET_RAW CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_RAW CAP_NET_BIND_SERVICE</code></pre>
+
+<h2 id="commands">Commands</h2>
+<div class="tbl"><table>
+  <thead><tr><th>Command</th><th>What it does</th></tr></thead>
+  <tbody>
+    <tr><td><code>sudo fanar-server info</code></td><td>The addresses, the certificate fingerprint and the setup code (until the first admin exists)</td></tr>
+    <tr><td><code>systemctl status fanar</code></td><td>Whether it runs, and its last lines</td></tr>
+    <tr><td><code>journalctl -u fanar</code></td><td>Everything it said; also in <span class="path">/var/lib/fanar/fanar.log</span></td></tr>
+    <tr><td><code>sudo systemctl restart fanar</code></td><td>Restart it. <code>stop</code> and <code>start</code> work too</td></tr>
+    <tr><td><code>sudo fanar user list</code></td><td>The accounts, their roles, and which are locked</td></tr>
+    <tr><td><code>sudo fanar user unlock NAME</code></td><td>End a lock now</td></tr>
+    <tr><td><code>sudo fanar user reset NAME [-totp]</code></td><td>A new temporary password; <code>-totp</code> also removes two-step login</td></tr>
+  </tbody>
+</table></div>
+<p>The <code>fanar user</code> commands find <span class="path">/var/lib/fanar</span> by themselves and run as the <code>fanar</code> account even with <code>sudo</code>, so the service can still read what they write.</p>
+
+<h2 id="update">Update</h2>
+<p>Run the install line again. It installs the newest release over the old one and restarts the service. The map, accounts, keys, history and certificate in <span class="path">/var/lib/fanar</span> stay as they are. It refuses to go back to an older version, because Fanar only moves its data forward. A given release: <code>sudo sh install.sh --version vX.Y.Z</code>. With the .deb by hand: <code>sudo apt install ./fanar-vX.Y.Z-linux-amd64.deb</code>.</p>
+
+<h2 id="uninstall">Uninstall</h2>
+<pre data-lang="bash"><code>curl -fsSL https://github.com/AhmedElbedfy/fanar/releases/latest/download/install.sh | sudo sh -s -- --uninstall</code></pre>
+<p>Or <code>sudo apt remove fanar</code> for the .deb. Either stops and removes the service, the program and the firewall rules Fanar opened. The data folder and the <code>fanar</code> user are kept, even with <code>apt purge</code>, so installing again picks up where you left off. To delete them too:</p>
+<pre data-lang="bash"><code>sudo rm -rf /var/lib/fanar &amp;&amp; sudo userdel fanar</code></pre>
+
+<h2 id="sandbox">What the service may do</h2>
+<p>The service runs with systemd's sandbox. <code>systemd-analyze security fanar</code> rates it 1.7, "OK".</p>
+<ul>
+  <li>It runs as <code>fanar</code>, a system account that can't log in, with one privilege: <code>CAP_NET_RAW</code>, for ping. It can't gain others (<code>NoNewPrivileges</code>).</li>
+  <li>The whole system is read-only to it except <span class="path">/var/lib/fanar</span>. It can't see home folders, devices or other processes, or change the clock, kernel settings or modules.</li>
+  <li>It may only use IPv4, IPv6 and local sockets, and only the system calls an ordinary service needs.</li>
+  <li>Files it makes are readable only by <code>fanar</code>. Linux has no DPAPI, so alert keys and SNMP secrets are protected by these permissions, not sealed: root can read them.</li>
+</ul>
+<p>To see the unit: <code>systemctl cat fanar</code>. Change it only with <code>sudo systemctl edit fanar</code>, because an update replaces the unit file.</p>
+
+<h2 id="proxmox">Proxmox and Docker</h2>
+<ul>
+  <li><strong>Proxmox:</strong> make a Debian 12 or Ubuntu 24.04 container (LXC) or VM and run the install line inside it. The container needs a network on your office subnet. Not tested yet on Proxmox itself; the .deb is the same one tested on Ubuntu.</li>
+  <li><strong>Docker:</strong> not yet. The install needs systemd, so a plain container stops with a message. To try server mode in a container today, run <code>fanar -server -data /data</code> in it by hand.</li>
+</ul>
+
+<h2 id="troubleshooting">When something is wrong</h2>
+<ul>
+  <li><strong>"Fanar did not start":</strong> the install prints the service's last lines. Most often <code>server.json</code> has a mistake, or another program uses port 8443 (<code>sudo ss -ltnp 'sport = :8443'</code>). Fix it, then run <code>sudo fanar-server configure</code>.</li>
+  <li><strong>The browser can't connect:</strong> check the firewall (<code>sudo ufw status</code> or <code>sudo firewall-cmd --list-rich-rules</code>), and that your PC's network is in <code>allow</code>.</li>
+  <li><strong>"Wrong host":</strong> with a <code>hosts</code> list in <code>server.json</code>, the server's own names and addresses always work, and any other name, such as a DNS alias, must be in the list. See <a href="server.html#hosts">hosts</a> and <a href="troubleshooting.html#wrong-host">Wrong host</a>.</li>
+  <li><strong>Every device shows "ping needs root":</strong> Fanar was started by hand without the privilege. Use the service, or run it with <code>sudo setcap cap_net_raw+ep /usr/bin/fanar</code> on a test machine.</li>
+  <li><strong>Lost the setup code:</strong> <code>sudo fanar-server info</code>. A restart makes a new one until the first admin exists.</li>
+</ul>

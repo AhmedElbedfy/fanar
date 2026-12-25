@@ -1,0 +1,12 @@
+#!/bin/sh
+# After the Fanar package is installed or updated: the fanar user, the data
+# folder, the firewall, then start (or restart, on an update) the service.
+set -e
+case "$1" in
+configure)
+    # A failed start must not leave the package half installed: the program
+    # is in place, and fanar-server said what went wrong.
+    /usr/sbin/fanar-server configure --no-code || echo "Fix the problem above, then run: sudo fanar-server configure"
+    ;;
+esac
+exit 0

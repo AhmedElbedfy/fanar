@@ -1,10 +1,10 @@
 # app
 
-Stamp: 1.16.0 (2026-12-25)
+Stamp: 1.16.0
 
 Start-up and shut-down, and the commands. The only folder that knows all the others.
 
-As a Windows service, an error that stops server mode is written to `fanar.log` in the data folder (nobody sees stderr), and `internal/service` puts it in the event log.
+As a service (Windows, or systemd with Fanar's unit), an error that stops server mode is written to `fanar.log` in the data folder (nobody sees stderr), and `internal/service` puts it in the event log.
 
 `openStore` finishes a restore that waits in the data folder (`snapshot.Apply`) before anything opens it; server mode writes that to the audit log.
 
@@ -22,7 +22,7 @@ As a Windows service, an error that stops server mode is written to `fanar.log` 
 
 ```
 fanar                               PC mode: this PC only, tray icon, no sign-in
-fanar -server [-data DIR]           server mode in the foreground (any system)
+fanar -server [-data DIR]           server mode in the foreground (any system); systemd runs this too
 fanar service install [-data DIR]   Windows: install and start the service (admin terminal)
 fanar service uninstall|start|stop|status
 fanar user list                     the accounts, their roles, and which are locked
@@ -40,14 +40,16 @@ In PowerShell, add `| Out-Host` so it waits for the command and shows its output
 
 ## What server mode does at start
 
-1. Data folder: `-data`, or `%ProgramData%\Fanar` (`service.DefaultData`).
+1. Data folder: `-data`, or `%ProgramData%\Fanar` (`service.DefaultData`; `/var/lib/fanar` on a Linux install).
 2. Reads `server.json` (writes the default the first time), makes or loads the certificate, opens `users.json` and `audit.jsonl`.
 3. With no accounts, writes a one-time setup code to `setup-code.txt` and deletes it once the first admin exists.
-4. Listens with TLS on `addr` (its port replaced by `-port` when given), writes `server-info.json` (version, port, fingerprint, start time; nothing secret), then runs until Windows (or Ctrl+C) stops it. Progress, and `server.json`'s `Notes`, go to `fanar.log`.
+4. Listens with TLS on `addr` (its port replaced by `-port` when given), writes `server-info.json` (version, port, fingerprint, start time; nothing secret), then runs until Windows, systemd (SIGTERM) or Ctrl+C stops it. Progress, and `server.json`'s `Notes`, go to `fanar.log`. After a restore, a service exits with code 1 so Windows or systemd (`Restart=on-failure`) starts it again.
+
+`fanar user ...` calls `service.AsDataOwner` first, so on Linux `sudo fanar user reset NAME` writes `users.json` as the fanar account.
 
 ## fanar setup-info
 
-Reads `server-info.json`, `users.json` and `setup-code.txt` in the data folder (waiting up to 20 s for a server that is just starting) and the server's names from `https.OwnNames`. Only administrators can read that folder: without the rights, on Windows it starts itself again with the "runas" verb (UAC) and `-elevated`, so it never loops; elsewhere it says to use sudo. `-window` shows a message box (the Start menu item "Fanar server setup"), which Ctrl+C copies. Never show the setup code to anyone the data folder doesn't already trust.
+Reads `server-info.json`, `users.json` and `setup-code.txt` in the data folder (waiting up to 20 s for a server that is just starting) and the server's names from `https.OwnNames`. Only administrators can read that folder: without the rights, on Windows it starts itself again with the "runas" verb (UAC) and `-elevated`, so it never loops; elsewhere it says to use sudo. On Linux, `fanar-server info` (packaging/linux) runs it with sudo's rights. `-window` shows a message box (the Start menu item "Fanar server setup"), which Ctrl+C copies. Never show the setup code to anyone the data folder doesn't already trust.
 
 ## How to change it
 
