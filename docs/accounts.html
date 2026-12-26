@@ -146,9 +146,9 @@
 </table></div>
 <p>Change them in <span class="ui">Settings &gt; Security</span>. A name that has no account locks the same way, so a lock tells nobody whether a name exists, and the error is the same for a wrong name or a wrong password. A locked directory account is not sent to the directory again until the lock ends, so Fanar doesn't use up the domain's own lockout. Wrong backup passphrases lock restores for that admin only.</p>
 
-<h3 id="recover">Locked out</h3>
+<h3 id="recover">Locked out, or forgot the username or password</h3>
 <p>Admins unlock an account in <span class="ui">Settings &gt; People</span> and end every block with <span class="ui">Unblock all</span> in <span class="ui">Settings &gt; Security</span>. Every lock, block and unlock is in the audit log.</p>
-<p>If every admin is locked, the person at the server can still get in: the server itself (127.0.0.1) is never blocked, and these work even while the service runs, in PowerShell as an administrator:</p>
+<p>If every admin is locked, or the only admin forgot the username or password, the person at the server can still get in: the server itself (127.0.0.1) is never blocked, and these work even while the service runs, in PowerShell as an administrator:</p>
 <pre data-lang="powershell"><code>.\fanar.exe user list | Out-Host            # who is locked, and the exact names
 .\fanar.exe user unlock NAME | Out-Host     # end the lock now
 .\fanar.exe user reset NAME | Out-Host      # a new temporary password, chosen again at sign-in</code></pre>
@@ -207,7 +207,7 @@
         <li class="l2"><a href="#accounts">Accounts</a></li>
         <li class="l2"><a href="#two-step">Two-step login</a></li>
         <li class="l2"><a href="#lockout">Wrong tries</a></li>
-        <li class="l3"><a href="#recover">Locked out</a></li>
+        <li class="l3"><a href="#recover">Locked out, or forgot the username or password</a></li>
         <li class="l2"><a href="#ad">Active Directory sign-in</a></li>
         <li class="l2"><a href="#audit">The audit log</a></li>
       </ul>

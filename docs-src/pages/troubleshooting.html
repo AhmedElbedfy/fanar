@@ -203,6 +203,15 @@ Get-WinEvent -FilterHashtable @{LogName='System'; ProviderName='Service Control 
 <details><summary>The setup code is not right</summary><div>
   <p>The code changes each time Fanar starts. Open <span class="ui">Fanar server setup</span> in the Start menu again (MSI), or read <span class="path">C:\ProgramData\Fanar\setup-code.txt</span> again, as an administrator. If the file is gone, an admin already exists: sign in, or use <code>user list</code> and <code>user reset</code> at the server.</p>
 </div></details>
+<details><summary>Forgot your username or password</summary><div>
+  <p>Another admin can set a new password for you in <span class="ui">Settings &gt; People</span>. If you are the only admin, do it on the server. Nothing is lost, and the service keeps running.</p>
+  <p>On Windows, in PowerShell as an administrator, in <span class="path">C:\Program Files\Fanar</span>. The first line shows the usernames; put yours in place of <code>NAME</code> in the second:</p>
+<pre data-lang="powershell"><code>.\fanar.exe user list | Out-Host
+.\fanar.exe user reset NAME | Out-Host</code></pre>
+  <p>On Linux, use <code>sudo fanar user list</code> and <code>sudo fanar user reset NAME</code>. In Docker, use <code>docker exec fanar fanar user list</code> and <code>docker exec fanar fanar user reset NAME</code>.</p>
+  <p>Sign in with the temporary password it prints; Fanar then asks you to choose your own. If you also lost the phone with the two-step login app, add <code>-totp</code> after the name.</p>
+  <p>Only an administrator of the server can do this (in Docker, anyone who may run <code>docker</code> there), and never over the network through Fanar. The list shows names, roles and locks. Passwords are kept only as Argon2id hashes, so no command can show one, and each reset is in the audit log. An Active Directory account's password is reset in the directory, not here.</p>
+</div></details>
 <details><summary>Someone, or every admin, is locked out</summary><div>
   <p>An admin unlocks accounts in <span class="ui">Settings &gt; People</span>. If every admin is locked, run this on the server as an administrator; the server itself is never blocked:</p>
 <pre data-lang="powershell"><code>.\fanar.exe user list | Out-Host
