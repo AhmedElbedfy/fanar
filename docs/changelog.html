@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
-<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self' https://athar.ahmed-khaled-hussain.workers.dev; font-src 'self'; connect-src 'self' https://athar.ahmed-khaled-hussain.workers.dev; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="strict-origin">
 <title>Changelog · Fanar docs</title>
 <meta name="description" content="What changed in each version of Fanar.">
 <meta name="color-scheme" content="light dark">
@@ -17,6 +17,7 @@
 <script src="assets/theme.js"></script>
 <script defer src="assets/search-index.js"></script>
 <script defer src="assets/docs.js"></script>
+<script async src="https://athar.ahmed-khaled-hussain.workers.dev/a.js" data-account="qn6mba6vnvkffpcwy3e5"></script>
 </head>
 <body class="p-changelog">
 <a class="skip" href="#text">Skip to the text</a>
@@ -93,6 +94,10 @@
         <p class="desc">What changed in each version of Fanar.</p>
       </header>
       <p class="lede">Newest first. This page is made from <a href="https://github.com/AhmedElbedfy/fanar/blob/main/CHANGELOG.md"><code>CHANGELOG.md</code></a> in the repository.</p>
+<h2 id="unreleased">Unreleased</h2>
+<ul class="changes">
+<li><strong>Docs website:</strong> the pages count visits with Athar, the author&#39;s own counter: no cookies, nothing stored in the browser. Security says what is sent. The Fanar program is unchanged and still makes no calls home.</li>
+</ul>
 <h2 id="v1-17-0" class="ver latest">1.17.0 <span class="date">2026-12-26</span> <span class="pill">newest</span></h2>
 <p>Server mode in Docker, and an .rpm for RHEL, Rocky, Alma, Fedora and openSUSE.</p>
 <ul class="changes">
@@ -292,6 +297,7 @@
     <aside class="toc" aria-label="On this page">
       <p class="toc-h">On this page</p>
       <ul>
+        <li class="l2"><a href="#unreleased">Unreleased</a></li>
         <li class="l2"><a href="#v1-17-0">1.17.0 2026-12-26 newest</a></li>
         <li class="l2"><a href="#v1-16-0">1.16.0 2026-12-25</a></li>
         <li class="l2"><a href="#v1-15-0">1.15.0 2026-12-24</a></li>

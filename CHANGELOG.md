@@ -2,6 +2,10 @@
 
 One entry per version. Newest first.
 
+## Unreleased
+
+- **Docs website:** the pages count visits with Athar, the author's own counter: no cookies, nothing stored in the browser. Security says what is sent. The Fanar program is unchanged and still makes no calls home.
+
 ## 1.17.0 (2026-12-26)
 
 Server mode in Docker, and an .rpm for RHEL, Rocky, Alma, Fedora and openSUSE.
