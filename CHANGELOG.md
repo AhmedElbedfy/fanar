@@ -39,7 +39,7 @@ Server mode also runs on Linux now: one line installs it as a sandboxed systemd 
 - **Linux updates and removal:** run the line again to update; the data, accounts and certificate are kept, and an older version is refused. `install.sh --uninstall` or `apt remove fanar` removes the service, program and rules, and keeps `/var/lib/fanar` and the user. `--from DIR` installs from files copied to an offline server.
 - **Linux commands:** `sudo fanar user list|unlock|reset` find `/var/lib/fanar` and switch to the `fanar` account first, so nothing is left owned by root. `fanar service install` on Linux points to the Linux setup.
 - **Linux tested in CI** on every pull request: Ubuntu 24.04 amd64 (the .deb and the tarball, ufw on), Ubuntu 24.04 arm64 (the .deb) and Rocky Linux 9 in a container (the tarball, firewalld on): install, the user, permissions and capabilities, HTTPS and TLS 1.2 minimum, the setup code and fingerprint shown, creating the first admin with it, ping inside the sandbox, `fanar user` as root, a crash restart, an update keeping the data, a downgrade refused, uninstall keeping the data, and installing again. Not tested: Proxmox itself, SELinux enforcing, and other distributions.
-- **Not yet:** an .rpm package (the tarball covers those systems), Docker (both came in 1.17.0).
+- **Not yet:** an .rpm package (the tarball covers those systems), Docker.
 - **Docs (Linux):** a new page, Server mode on Linux; Linux in Server mode, the FAQ and Security.
 
 ## 1.15.0 (2026-12-24)

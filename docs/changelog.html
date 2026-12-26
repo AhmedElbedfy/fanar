@@ -127,7 +127,7 @@
 <li><strong>Linux updates and removal:</strong> run the line again to update; the data, accounts and certificate are kept, and an older version is refused. <code>install.sh --uninstall</code> or <code>apt remove fanar</code> removes the service, program and rules, and keeps <code>/var/lib/fanar</code> and the user. <code>--from DIR</code> installs from files copied to an offline server.</li>
 <li><strong>Linux commands:</strong> <code>sudo fanar user list|unlock|reset</code> find <code>/var/lib/fanar</code> and switch to the <code>fanar</code> account first, so nothing is left owned by root. <code>fanar service install</code> on Linux points to the Linux setup.</li>
 <li><strong>Linux tested in CI</strong> on every pull request: Ubuntu 24.04 amd64 (the .deb and the tarball, ufw on), Ubuntu 24.04 arm64 (the .deb) and Rocky Linux 9 in a container (the tarball, firewalld on): install, the user, permissions and capabilities, HTTPS and TLS 1.2 minimum, the setup code and fingerprint shown, creating the first admin with it, ping inside the sandbox, <code>fanar user</code> as root, a crash restart, an update keeping the data, a downgrade refused, uninstall keeping the data, and installing again. Not tested: Proxmox itself, SELinux enforcing, and other distributions.</li>
-<li><strong>Not yet:</strong> an .rpm package (the tarball covers those systems), Docker (both came in 1.17.0).</li>
+<li><strong>Not yet:</strong> an .rpm package (the tarball covers those systems), Docker.</li>
 <li><strong>Docs (Linux):</strong> a new page, Server mode on Linux; Linux in Server mode, the FAQ and Security.</li>
 </ul>
 <h2 id="v1-15-0" class="ver">1.15.0 <span class="date">2026-12-24</span></h2>
