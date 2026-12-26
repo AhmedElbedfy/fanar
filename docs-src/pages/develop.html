@@ -15,7 +15,7 @@ go run ./tools/notescheck      # each folder's NOTES.md is stamped
 node --test ui/pick.test.mjs   # the window's logic for selecting, copying and moving
 GOOS=windows go vet ./...      # the Windows-only files
 go run ./tools/docsgen -check  # these docs match docs-src/</code></pre>
-<p>The monitor tests run a simulated network with its own clock, so days of monitoring take a second. They also run the real TCP and web checks, and the real SNMP client, against servers on your own machine. Ping is not tested, because it needs root on Linux and macOS.</p>
+<p>The monitor tests run a simulated network with its own clock, so days of monitoring take a second. They also run the real TCP and web checks, and the real SNMP client, against servers on your own machine. Ping is tested against 127.0.0.1 on Linux where the test may open an ICMP socket (root, <code>CAP_NET_RAW</code>, or a group in <code>net.ipv4.ping_group_range</code>), and skipped elsewhere.</p>
 <p>To run it while you work:</p>
 <pre data-lang="bash"><code>go run . -data ./data-test             # PC mode: http://127.0.0.1:8470/
 go run . -server -data ./data-server   # server mode in the foreground: https://localhost:8443/</code></pre>

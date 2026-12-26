@@ -1,5 +1,5 @@
-# Dependabot opens a pull request when a Go library or a GitHub Action that
-# Fanar uses has a new version. The actions are pinned to commits, and
+# Dependabot opens a pull request when a Go library, a GitHub Action or the
+# container image's base that Fanar uses has a new version. The actions are pinned to commits, and
 # Dependabot updates the pin and its version comment together.
 version: 2
 updates:
@@ -10,6 +10,11 @@ updates:
     open-pull-requests-limit: 5
   - package-ecosystem: github-actions
     directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+  - package-ecosystem: docker
+    directory: /packaging/docker
     schedule:
       interval: weekly
     open-pull-requests-limit: 5

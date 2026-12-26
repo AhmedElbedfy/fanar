@@ -1,6 +1,6 @@
 # app
 
-Stamp: 1.16.0
+Stamp: 1.17.0
 
 Start-up and shut-down, and the commands. The only folder that knows all the others.
 
@@ -15,7 +15,8 @@ As a service (Windows, or systemd with Fanar's unit), an error that stops server
 | `app.go` | `Run`: the commands, flags, the features every mode runs (`start`: engine, alerts, SNMP, ISP links, renewals, the Wazuh link, the weekly report, configuration backups (off with a reason if `backup.json` can't be opened), notes on outages; `shutdown`), and PC mode |
 | `pcdata.go` | Where PC mode keeps its data, and the one-time copy from the one-line install |
 | `server.go` | Server mode (`serve`), the setup code for the first admin, `server-info.json`, `fanar service ...` and `fanar user list/unlock/reset` |
-| `setupinfo.go` | `fanar setup-info`: addresses, setup code, certificate fingerprint for an administrator. `setupinfo_windows.go`: the message box and asking Windows for administrator rights (`ShellExecute` "runas") |
+| `setupinfo.go` | `fanar setup-info`: addresses, setup code, certificate fingerprint for an administrator. In the Docker image (`service.InContainer`) it names `https://DOCKER-HOST:PORT/` instead of the container's addresses. `setupinfo_windows.go`: the message box and asking Windows for administrator rights (`ShellExecute` "runas") |
+| `health.go` | `fanar health [-q]`: exit code 0 when server mode answers `GET /api/ping` on 127.0.0.1 with the certificate whose fingerprint is in `server-info.json`. The Docker image's `HEALTHCHECK` |
 | `console_windows.go` | Lets the commands print in the terminal, since `fanar.exe` is a window app |
 
 ## Commands
@@ -29,6 +30,7 @@ fanar user list                     the accounts, their roles, and which are loc
 fanar user unlock NAME              end a lock now (works while the service runs)
 fanar user reset NAME [-totp]       new temporary password; -totp also removes two-step login
 fanar setup-info [-window]          server mode: the addresses, the setup code while there is no account, the certificate fingerprint
+fanar health [-q] [-data DIR]       server mode: 0 when it answers with its own certificate, 1 otherwise
 fanar -server -port N               server mode on port N instead of addr's port (the MSI's service does this with SERVERPORT)
 ```
 
@@ -43,7 +45,7 @@ In PowerShell, add `| Out-Host` so it waits for the command and shows its output
 1. Data folder: `-data`, or `%ProgramData%\Fanar` (`service.DefaultData`; `/var/lib/fanar` on a Linux install).
 2. Reads `server.json` (writes the default the first time), makes or loads the certificate, opens `users.json` and `audit.jsonl`.
 3. With no accounts, writes a one-time setup code to `setup-code.txt` and deletes it once the first admin exists.
-4. Listens with TLS on `addr` (its port replaced by `-port` when given), writes `server-info.json` (version, port, fingerprint, start time; nothing secret), then runs until Windows, systemd (SIGTERM) or Ctrl+C stops it. Progress, and `server.json`'s `Notes`, go to `fanar.log`. After a restore, a service exits with code 1 so Windows or systemd (`Restart=on-failure`) starts it again.
+4. Listens with TLS on `addr` (its port replaced by `-port` when given), writes `server-info.json` (version, port, fingerprint, start time; nothing secret), then runs until Windows, systemd (SIGTERM) or Ctrl+C stops it. Progress, and `server.json`'s `Notes`, go to `fanar.log`. After a restore, a service (or the Docker image) exits with code 1 so Windows, systemd (`Restart=on-failure`) or Docker's restart policy starts it again. The setup-code log line names the right way to see it for each (`service.Hint`).
 
 `fanar user ...` calls `service.AsDataOwner` first, so on Linux `sudo fanar user reset NAME` writes `users.json` as the fanar account.
 

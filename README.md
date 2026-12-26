@@ -2,7 +2,7 @@
 
 A light network monitor for Windows. Draw your network, see at a glance what is up and what is down, and get an alert when something goes down. Run it on one PC for yourself, or on a Windows Server for your team.
 
-Version 1.16.0. What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
+Version 1.17.0. What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
 
 **Documentation:** https://ahmedelbedfy.github.io/fanar/ is the full site, with search, diagrams and light and dark themes. It is built from [`docs-src/`](docs-src/) into [`docs/`](docs/) with `go run ./tools/docsgen`, and GitHub Pages publishes it from `docs/` on `main`.
 
@@ -46,13 +46,23 @@ It downloads the newest release from [Releases](https://github.com/AhmedElbedfy/
 
 **With the installer (MSI), for every user of the PC or for a server:** from 1.15.0 each release also has `fanar-vX.Y.Z.msi` and its `.sha256`. Run it as an administrator and pick **PC mode**, **Server mode** or both. Windows Installer then adds the Start menu shortcut, and for Server mode the Windows service, its firewall rules and the data folder's permissions, so an antivirus or HIPS that blocks `service install` (such as Kaspersky) doesn't get in the way. PC mode keeps each user's data in `%LOCALAPPDATA%\Fanar` and copies a one-line install's map there the first time; the service keeps its own in `C:\ProgramData\Fanar`. Run a newer MSI to update: it keeps the modes, the port and all the data. Silent: `msiexec /i fanar-vX.Y.Z.msi MODE=server /qn` (`MODE=pc`, `server` or `both`; for Server mode also `SERVERPORT=9443` and `SERVERREMOTE="LocalSubnet,198.51.100.0/24"`). Nothing needs editing by hand afterwards: see [After setup](#after-setup) for the three first-time steps in Server mode, and [Install with the installer](https://ahmedelbedfy.github.io/fanar/install.html#msi).
 
-**On a Linux server (server mode), from 1.16.0:** run this as root on Debian, Ubuntu, Proxmox, RHEL, Rocky, Fedora or another systemd distribution, amd64 or arm64:
+**On a Linux server (server mode), from 1.16.0:** run this as root on Debian, Ubuntu, Proxmox, RHEL, Rocky, Alma, Fedora, openSUSE or another systemd distribution, amd64 or arm64:
 
 ```bash
 curl -fsSL https://github.com/AhmedElbedfy/fanar/releases/latest/download/install.sh | sudo sh
 ```
 
-It checks the download's SHA-256, installs the `.deb` (or the tarball where there is no apt), makes the system user `fanar` and `/var/lib/fanar` (0700), opens TCP 8443 from the local subnet when ufw or firewalld is on, starts the sandboxed systemd service `fanar`, and prints the address, the certificate fingerprint and the setup code for the first admin. Run it again to update; the data is kept. See [Server mode on Linux](https://ahmedelbedfy.github.io/fanar/linux.html).
+It checks the download's SHA-256, installs the `.deb` with apt, the `.rpm` with dnf, yum or zypper (from 1.17.0), or the tarball elsewhere, makes the system user `fanar` and `/var/lib/fanar` (0700), opens TCP 8443 from the local subnet when ufw or firewalld is on, starts the sandboxed systemd service `fanar`, and prints the address, the certificate fingerprint and the setup code for the first admin. Run it again to update; the data is kept. See [Server mode on Linux](https://ahmedelbedfy.github.io/fanar/linux.html).
+
+**With Docker (server mode), from 1.17.0:** the image `ghcr.io/ahmedelbedfy/fanar` (amd64 and arm64) runs as user 65532 with no capabilities, a read-only system and its data in a volume. With [compose.yaml](packaging/docker/compose.yaml):
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/AhmedElbedfy/fanar/main/packaging/docker/compose.yaml
+docker compose up -d
+docker exec fanar fanar setup-info
+```
+
+The last line prints the setup code and the certificate fingerprint; then open `https://DOCKER-HOST:8443/`. See [Server mode in Docker](https://ahmedelbedfy.github.io/fanar/docker.html).
 
 To install by hand, download the program and its checksum from the newest release. From 1.14.0 on, their names carry the version, such as `fanar-v1.14.1.exe` and `fanar-v1.14.1.exe.sha256`, so you can tell your copies apart; earlier releases use `fanar.exe`. Put the program in a folder you can write to, for example `C:\Tools\Fanar`. Or [build it](#build) yourself. Check the download before you run it, using the name you downloaded: the two values must be the same.
 
@@ -671,13 +681,13 @@ netsh advfirewall firewall delete rule name=Fanar
 
 The service is server mode, so it opens at `https://localhost:8443/`, not at PC mode's `http://127.0.0.1:8470/`.
 
-On Linux, server mode installs as a systemd service with `install.sh` (see [Install](#install) and [Server mode on Linux](https://ahmedelbedfy.github.io/fanar/linux.html)): `sudo fanar-server info` shows the address, fingerprint and setup code, `journalctl -u fanar` the log, and `sudo fanar user ...` works as on Windows. Docker comes later.
+On Linux, server mode installs as a systemd service with `install.sh` (see [Install](#install) and [Server mode on Linux](https://ahmedelbedfy.github.io/fanar/linux.html)): `sudo fanar-server info` shows the address, fingerprint and setup code, `journalctl -u fanar` the log, and `sudo fanar user ...` works as on Windows. In Docker the same commands run with `docker exec fanar fanar ...` (see [Server mode in Docker](https://ahmedelbedfy.github.io/fanar/docker.html)).
 
 ## Build
 
 Install [Go](https://go.dev/dl/) 1.26 or newer, then run `build.bat`. It runs the tests and creates `fanar.exe` in this folder. The libraries Fanar uses, [gosnmp](https://github.com/gosnmp/gosnmp) and Go's own `golang.org/x/crypto` and `golang.org/x/sys` (all BSD licenses), are downloaded by Go the first time.
 
-The tests run a simulated network with its own clock, so days of monitoring take a second. They also run the real TCP and web checks against servers on your own PC, and the real SNMP client against a small SNMP agent on your own PC. Ping is not tested, because it needs root on Linux and macOS.
+The tests run a simulated network with its own clock, so days of monitoring take a second. They also run the real TCP and web checks against servers on your own PC, and the real SNMP client against a small SNMP agent on your own PC. Ping is tested against 127.0.0.1 on Linux where the test may open an ICMP socket (root, `CAP_NET_RAW`, or a group in `net.ipv4.ping_group_range`), and skipped elsewhere.
 
 From Linux or macOS:
 

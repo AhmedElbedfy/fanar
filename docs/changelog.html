@@ -23,7 +23,7 @@
 <header class="top">
   <button class="ib only-narrow" id="menu" type="button" aria-label="Open the list of pages" aria-controls="side" aria-expanded="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
   <a class="brand" href="index.html"><img src="assets/app-icon.svg" alt="" width="30" height="30"><b>Fanar</b><span class="tag">Docs</span></a>
-  <a class="ver" href="changelog.html" title="What changed in each version">v1.16.0</a>
+  <a class="ver" href="changelog.html" title="What changed in each version">v1.17.0</a>
   <div class="find" id="find">
     <label class="box"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><input id="q" type="search" placeholder="Search the docs" aria-label="Search the docs" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="hits" aria-autocomplete="list"><kbd>/</kbd></label>
     <div id="hits" role="listbox" aria-label="Search results" hidden></div>
@@ -58,6 +58,7 @@
       <ul>
         <li><a href="server.html"><i class="lamp" aria-hidden="true"></i>Server mode</a></li>
         <li><a href="linux.html"><i class="lamp" aria-hidden="true"></i>Server mode on Linux</a></li>
+        <li><a href="docker.html"><i class="lamp" aria-hidden="true"></i>Server mode in Docker</a></li>
         <li><a href="accounts.html"><i class="lamp" aria-hidden="true"></i>Users, roles and sign-in</a></li>
       </ul>
     </div>
@@ -81,7 +82,7 @@
     <div class="seg theme-seg only-narrow" role="group" aria-label="Appearance">
       <button type="button" data-t="auto" aria-pressed="true">Auto</button><button type="button" data-t="light" aria-pressed="false">Light</button><button type="button" data-t="dark" aria-pressed="false">Dark</button>
     </div>
-    <p class="side-foot">Fanar v1.16.0 · <a href="changelog.html">What's new</a></p>
+    <p class="side-foot">Fanar v1.17.0 · <a href="changelog.html">What's new</a></p>
   </nav>
   <div class="scrim" id="scrim" hidden></div>
   <main class="main" id="text" tabindex="-1">
@@ -92,7 +93,21 @@
         <p class="desc">What changed in each version of Fanar.</p>
       </header>
       <p class="lede">Newest first. This page is made from <a href="https://github.com/AhmedElbedfy/fanar/blob/main/CHANGELOG.md"><code>CHANGELOG.md</code></a> in the repository.</p>
-<h2 id="v1-16-0" class="ver latest">1.16.0 <span class="date">2026-12-25</span> <span class="pill">newest</span></h2>
+<h2 id="v1-17-0" class="ver latest">1.17.0 <span class="date">2026-12-26</span> <span class="pill">newest</span></h2>
+<p>Server mode in Docker, and an .rpm for RHEL, Rocky, Alma, Fedora and openSUSE.</p>
+<ul class="changes">
+<li><strong>Docker image:</strong> <code>ghcr.io/ahmedelbedfy/fanar</code> for amd64 and arm64, tagged <code>X.Y.Z</code>, <code>X.Y</code> and <code>latest</code>. <code>docker compose up -d</code> with [packaging/docker/compose.yaml](packaging/docker/compose.yaml), then <code>docker exec fanar fanar setup-info</code> shows the setup code and the certificate fingerprint. The setup code is never in <code>docker logs</code>.</li>
+<li><strong>Locked down:</strong> the image is distroless static (no shell, no package manager), runs as user 65532 with no capabilities at all, <code>no-new-privileges</code> and a read-only system, its data in the volume <code>/var/lib/fanar</code> (0700, files 0600). The compose file publishes 8443 on IPv4 only, because Docker hands IPv6 connections in from its own private gateway address, which Fanar&#39;s <code>allow</code> list would let in.</li>
+<li><strong>Built from the release:</strong> each release&#39;s image is built around the program in that release&#39;s Linux tarball, after its SHA-256 is checked, run and checked with the compose file on amd64 and arm64, then pushed to GitHub&#39;s container registry by the release workflow. Dependabot keeps the pinned base image up to date.</li>
+<li><strong>fanar health:</strong> exit code 0 when server mode answers on its port with the certificate it started with (the fingerprint in <code>server-info.json</code>). The image&#39;s health check runs it, so <code>docker ps</code> shows <code>healthy</code>.</li>
+<li><strong>Ping without root on Linux:</strong> without <code>CAP_NET_RAW</code>, Fanar now uses the unprivileged ICMP socket where <code>net.ipv4.ping_group_range</code> allows it. Docker allows it in every container, so the image needs no capability for ping. The systemd service still uses its raw socket.</li>
+<li><strong>In the image</strong> the log, <code>setup-info</code> and its hints say <code>docker exec fanar fanar ...</code> and <code>https://DOCKER-HOST:PORT/</code> instead of the container&#39;s own addresses, and after a restore Fanar exits so the restart policy starts it again to finish it. On Linux the setup-code line now says <code>sudo fanar-server info</code> instead of the Windows Start menu item.</li>
+<li><strong>The .rpm:</strong> each release gets <code>fanar-vX.Y.Z-linux-amd64.rpm</code> and <code>-arm64.rpm</code> with their <code>.sha256</code>: the same program, helper, sandboxed service, user and data folder as the .deb. <code>install.sh</code> installs it with dnf, yum or zypper on RHEL 8 and newer, Rocky, Alma, Fedora and openSUSE, after its SHA-256 check (the package isn&#39;t signed with a GPG key yet). A server installed from the tarball with 1.16.0 moves to the .rpm the next time the line runs, keeping its data. <code>dnf remove fanar</code> keeps the data, as <code>apt remove</code> does.</li>
+<li><strong>SELinux:</strong> the .rpm&#39;s files get the system&#39;s normal labels and the service runs as <code>unconfined_service_t</code>, inside its systemd sandbox, so no policy module is needed.</li>
+<li><strong>Tested in CI</strong> on every pull request: the image on amd64 and arm64 (28 checks: user, no capabilities, read-only, TLS 1.2, IPv4 only, health, setup code by <code>docker exec</code> and not in the log, fingerprint, first admin, <code>fanar user</code>, ping with no capability, a restart and a new container keeping the data, the volume&#39;s owner and mode, no shell); the .rpm in Rocky Linux 9 on amd64 and arm64 (dnf, firewalld on) and openSUSE Leap 15.6 (zypper); the .deb and tarball as before; the release does the same before it uploads. Not tested: SELinux enforcing, Docker Desktop, Podman, rootless Docker, Kubernetes, Proxmox.</li>
+<li><strong>Docs:</strong> a new page, Server mode in Docker; Server mode on Linux has the .rpm and SELinux; the FAQ, Server mode and Security follow.</li>
+</ul>
+<h2 id="v1-16-0" class="ver">1.16.0 <span class="date">2026-12-25</span></h2>
 <p>No hand edits after the MSI: a Server mode install now works without touching <code>server.json</code>, and the steps that stay are in one Start menu item.</p>
 <p>Server mode also runs on Linux now: one line installs it as a sandboxed systemd service and prints everything needed to sign in.</p>
 <ul class="changes">
@@ -112,7 +127,7 @@
 <li><strong>Linux updates and removal:</strong> run the line again to update; the data, accounts and certificate are kept, and an older version is refused. <code>install.sh --uninstall</code> or <code>apt remove fanar</code> removes the service, program and rules, and keeps <code>/var/lib/fanar</code> and the user. <code>--from DIR</code> installs from files copied to an offline server.</li>
 <li><strong>Linux commands:</strong> <code>sudo fanar user list|unlock|reset</code> find <code>/var/lib/fanar</code> and switch to the <code>fanar</code> account first, so nothing is left owned by root. <code>fanar service install</code> on Linux points to the Linux setup.</li>
 <li><strong>Linux tested in CI</strong> on every pull request: Ubuntu 24.04 amd64 (the .deb and the tarball, ufw on), Ubuntu 24.04 arm64 (the .deb) and Rocky Linux 9 in a container (the tarball, firewalld on): install, the user, permissions and capabilities, HTTPS and TLS 1.2 minimum, the setup code and fingerprint shown, creating the first admin with it, ping inside the sandbox, <code>fanar user</code> as root, a crash restart, an update keeping the data, a downgrade refused, uninstall keeping the data, and installing again. Not tested: Proxmox itself, SELinux enforcing, and other distributions.</li>
-<li><strong>Not yet:</strong> an .rpm package (the tarball covers those systems), Docker.</li>
+<li><strong>Not yet:</strong> an .rpm package (the tarball covers those systems), Docker (both came in 1.17.0).</li>
 <li><strong>Docs (Linux):</strong> a new page, Server mode on Linux; Linux in Server mode, the FAQ and Security.</li>
 </ul>
 <h2 id="v1-15-0" class="ver">1.15.0 <span class="date">2026-12-24</span></h2>
@@ -270,13 +285,14 @@
           <a class="prev" href="develop.html"><span>Previous</span><b>Build and contribute</b></a>
           
         </nav>
-        <p class="edit"><a href="https://github.com/AhmedElbedfy/fanar/blob/main/CHANGELOG.md">See this page's source on GitHub</a> · Fanar v1.16.0</p>
+        <p class="edit"><a href="https://github.com/AhmedElbedfy/fanar/blob/main/CHANGELOG.md">See this page's source on GitHub</a> · Fanar v1.17.0</p>
       </footer>
     </article>
     <aside class="toc" aria-label="On this page">
       <p class="toc-h">On this page</p>
       <ul>
-        <li class="l2"><a href="#v1-16-0">1.16.0 2026-12-25 newest</a></li>
+        <li class="l2"><a href="#v1-17-0">1.17.0 2026-12-26 newest</a></li>
+        <li class="l2"><a href="#v1-16-0">1.16.0 2026-12-25</a></li>
         <li class="l2"><a href="#v1-15-0">1.15.0 2026-12-24</a></li>
         <li class="l2"><a href="#v1-14-1">1.14.1 2026-12-21</a></li>
         <li class="l2"><a href="#v1-14-0">1.14.0 2026-12-21</a></li>

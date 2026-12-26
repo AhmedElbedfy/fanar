@@ -1,6 +1,6 @@
 # service
 
-Stamp: 1.16.0
+Stamp: 1.17.0
 
 Server mode as a Windows service, and the small part of the Linux service that lives in Go. On Linux, systemd and the package own the service (`packaging/linux`); `Install`, `Uninstall`, `Start`, `Stop` and `Status` return an error that points to the Linux setup page.
 
@@ -8,7 +8,7 @@ Server mode as a Windows service, and the small part of the Linux service that l
 
 | File | Job |
 |---|---|
-| `service.go` | `Name`, `Options`, `Installed` |
+| `service.go` | `Name`, `Options`, `Installed`, `InContainer` (true when `FANAR_CONTAINER=docker`, which the Docker image sets), `Hint` (how an administrator runs a Fanar command here: the Start menu or an admin terminal, `sudo`, `sudo fanar-server info`, or `docker exec`) |
 | `service_windows.go` | `Install`, `Uninstall`, `Start`, `Stop`, `Status`, `Run` (the service handler), `Report` (Application event log), `IsService`, `DefaultData` |
 | `service_other.go` | Linux and macOS: `IsService` (true when `FANAR_SERVICE=systemd`, which Fanar's unit sets), `Run` (SIGTERM closes stop), `DefaultData` (`/var/lib/fanar` when it exists), and the Windows-only commands as errors |
 | `owner_linux.go` | `AsDataOwner`: run as root on a data folder another account owns, switch to that account (so `sudo fanar user ...` never leaves root-owned files the service can't read) |

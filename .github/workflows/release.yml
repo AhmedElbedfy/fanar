@@ -1,7 +1,9 @@
-# Push a tag such as v1.16.0 to publish fanar-v1.16.0.exe as a GitHub release,
-# then fanar-v1.16.0.msi built from that same exe, and the Linux builds
-# (amd64 and arm64, .deb and .tar.gz) with install.sh. install.ps1 downloads
-# the newest exe; install.sh the newest Linux build.
+# Push a tag such as v1.17.0 to publish fanar-v1.17.0.exe as a GitHub release,
+# then fanar-v1.17.0.msi built from that same exe, the Linux builds (amd64
+# and arm64, .deb, .rpm and .tar.gz) with install.sh, and the container
+# image ghcr.io/OWNER/fanar:1.17.0 (and :1.17, :latest) built from the
+# published tarballs. install.ps1 downloads the newest exe; install.sh the
+# newest Linux build.
 name: release
 
 on:
@@ -110,6 +112,8 @@ jobs:
         with:
           go-version: stable
           check-latest: true
+      - name: rpmbuild
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq rpm
       - name: Build and pack
         env:
           CGO_ENABLED: "0"
@@ -121,11 +125,15 @@ jobs:
           packaging/linux/build.sh fanar-linux "$next" ${{ matrix.arch }} dist-next
       - name: Install, update and remove it
         run: sudo sh packaging/linux/test.sh dist dist-next
+      - name: The .rpm in Rocky Linux 9 and openSUSE Leap 15.6
+        run: |
+          packaging/linux/distro-test.sh rocky rpm dist dist-next
+          packaging/linux/distro-test.sh suse rpm dist dist-next
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          files="dist/fanar-$GITHUB_REF_NAME-linux-${{ matrix.arch }}.tar.gz dist/fanar-$GITHUB_REF_NAME-linux-${{ matrix.arch }}.deb"
+          files="dist/fanar-$GITHUB_REF_NAME-linux-${{ matrix.arch }}.tar.gz dist/fanar-$GITHUB_REF_NAME-linux-${{ matrix.arch }}.deb dist/fanar-$GITHUB_REF_NAME-linux-${{ matrix.arch }}.rpm"
           if [ ${{ matrix.arch }} = amd64 ]; then
             cp install.sh dist/install.sh
             sha256sum dist/install.sh | cut -d' ' -f1 > dist/install.sh.sha256
@@ -133,3 +141,64 @@ jobs:
           fi
           for f in $files; do set -- "$@" "$f" "$f.sha256"; done
           gh release upload "$GITHUB_REF_NAME" "$@" --clobber
+
+  docker:
+    # The container image for each architecture, built around the binary in
+    # the tarball the linux job just published (after its SHA-256 check),
+    # run and checked with compose.yaml on a runner of the same
+    # architecture, then pushed as ghcr.io/OWNER/fanar:X.Y.Z-ARCH.
+    needs: linux
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      matrix:
+        include:
+          - { runner: ubuntu-latest, arch: amd64 }
+          - { runner: ubuntu-24.04-arm, arch: arm64 }
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Download the published tarball and check its SHA-256
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          f="fanar-$GITHUB_REF_NAME-linux-${{ matrix.arch }}.tar.gz"
+          gh release download "$GITHUB_REF_NAME" -p "$f" -p "$f.sha256"
+          test "$(cut -d' ' -f1 "$f.sha256")" = "$(sha256sum "$f" | cut -d' ' -f1)" || { echo "$f does not match its checksum"; exit 1; }
+          tar -xzf "$f"
+      - name: Build the image
+        run: |
+          echo "IMAGE=ghcr.io/$(echo "$GITHUB_REPOSITORY_OWNER" | tr 'A-Z' 'a-z')/fanar" >> "$GITHUB_ENV"
+          packaging/docker/build.sh "fanar-$GITHUB_REF_NAME-linux-${{ matrix.arch }}/fanar" "$GITHUB_REF_NAME" ${{ matrix.arch }} fanar:release
+      - name: Run and check it with compose.yaml
+        run: sudo sh packaging/docker/test.sh fanar:release
+      - name: Push
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          t="$IMAGE:${GITHUB_REF_NAME#v}-${{ matrix.arch }}"
+          docker tag fanar:release "$t"
+          docker push "$t"
+          docker logout ghcr.io
+
+  docker-tags:
+    # One multi-architecture image under X.Y.Z, X.Y and latest, from the
+    # two pushed by the docker job.
+    needs: docker
+    permissions:
+      contents: read
+      packages: write
+    runs-on: ubuntu-latest
+    steps:
+      - name: Tag the multi-architecture image
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          image="ghcr.io/$(echo "$GITHUB_REPOSITORY_OWNER" | tr 'A-Z' 'a-z')/fanar"
+          v="${GITHUB_REF_NAME#v}"
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker buildx imagetools create -t "$image:$v" -t "$image:${v%.*}" -t "$image:latest" "$image:$v-amd64" "$image:$v-arm64"
+          docker buildx imagetools inspect "$image:$v"
+          docker logout ghcr.io

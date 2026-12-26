@@ -1,0 +1,43 @@
+# Fanar's server mode with Docker Compose. Copy this file to the server,
+# then:
+#
+#   docker compose up -d
+#   docker exec fanar fanar setup-info     the setup code and the fingerprint
+#
+# and open https://THIS-SERVER:8443/ from the office network. See
+# https://ahmedelbedfy.github.io/fanar/docker.html
+
+services:
+  fanar:
+    # A version, such as ghcr.io/ahmedelbedfy/fanar:1.17.0, updates only
+    # when you change it here. "latest" moves to each new release.
+    image: ${FANAR_IMAGE:-ghcr.io/ahmedelbedfy/fanar:latest}
+    container_name: fanar
+    # The name in the certificate Fanar makes for itself.
+    hostname: fanar
+    restart: unless-stopped
+    ports:
+      # IPv4 only, on purpose: Docker hands IPv6 connections to the
+      # container from its own gateway address, which would get past
+      # Fanar's allow list. To listen on one address only, use
+      # "192.0.2.10:8443:8443" with the server's office address.
+      - "0.0.0.0:8443:8443"
+    volumes:
+      - fanar-data:/var/lib/fanar
+    environment:
+      # Times in the log, the reports and quiet hours. Set your own.
+      TZ: Etc/UTC
+    # Locked down: no capabilities at all (ping uses the unprivileged ICMP
+    # socket Docker allows), a read-only system, no new privileges.
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 256
+    mem_limit: 512m
+
+volumes:
+  fanar-data:

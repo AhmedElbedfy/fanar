@@ -2,7 +2,7 @@
 
 > Fanar is a light network monitor for Windows: draw your network, see at a glance what is up and what is down, and get an alert when something goes down.
 
-This is the documentation for Fanar 1.16.0. Fanar runs in PC mode (one person, this PC only) or server mode (a team, over HTTPS on the office network, with accounts). Source code: https://github.com/AhmedElbedfy/fanar
+This is the documentation for Fanar 1.17.0. Fanar runs in PC mode (one person, this PC only) or server mode (a team, over HTTPS on the office network, with accounts). Source code: https://github.com/AhmedElbedfy/fanar
 
 ## Get started
 
@@ -20,7 +20,8 @@ This is the documentation for Fanar 1.16.0. Fanar runs in PC mode (one person, t
 ## For a team
 
 - [Server mode](https://ahmedelbedfy.github.io/fanar/server.html): Run one Fanar on a Windows Server as a service, over HTTPS on port 8443, for everyone on the office network.
-- [Server mode on Linux](https://ahmedelbedfy.github.io/fanar/linux.html): Install Fanar's server mode on Debian, Ubuntu, RHEL and other Linux servers with one line, as a sandboxed systemd service.
+- [Server mode on Linux](https://ahmedelbedfy.github.io/fanar/linux.html): Install Fanar's server mode on Debian, Ubuntu, RHEL, openSUSE and other Linux servers with one line, as a sandboxed systemd service, from a .deb, an .rpm or a tarball.
+- [Server mode in Docker](https://ahmedelbedfy.github.io/fanar/docker.html): Run Fanar's server mode from its container image with Docker Compose: no capabilities, a read-only system, its data in a volume.
 - [Users, roles and sign-in](https://ahmedelbedfy.github.io/fanar/accounts.html): Accounts, the Admin, Operator and Viewer roles, two-step login, lockouts, Active Directory sign-in and the audit log.
 
 ## Keeping it safe

@@ -23,7 +23,7 @@
 <header class="top">
   <button class="ib only-narrow" id="menu" type="button" aria-label="Open the list of pages" aria-controls="side" aria-expanded="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
   <a class="brand" href="index.html"><img src="assets/app-icon.svg" alt="" width="30" height="30"><b>Fanar</b><span class="tag">Docs</span></a>
-  <a class="ver" href="changelog.html" title="What changed in each version">v1.16.0</a>
+  <a class="ver" href="changelog.html" title="What changed in each version">v1.17.0</a>
   <div class="find" id="find">
     <label class="box"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><input id="q" type="search" placeholder="Search the docs" aria-label="Search the docs" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="hits" aria-autocomplete="list"><kbd>/</kbd></label>
     <div id="hits" role="listbox" aria-label="Search results" hidden></div>
@@ -58,6 +58,7 @@
       <ul>
         <li><a href="server.html"><i class="lamp" aria-hidden="true"></i>Server mode</a></li>
         <li><a href="linux.html"><i class="lamp" aria-hidden="true"></i>Server mode on Linux</a></li>
+        <li><a href="docker.html"><i class="lamp" aria-hidden="true"></i>Server mode in Docker</a></li>
         <li><a href="accounts.html"><i class="lamp" aria-hidden="true"></i>Users, roles and sign-in</a></li>
       </ul>
     </div>
@@ -81,7 +82,7 @@
     <div class="seg theme-seg only-narrow" role="group" aria-label="Appearance">
       <button type="button" data-t="auto" aria-pressed="true">Auto</button><button type="button" data-t="light" aria-pressed="false">Light</button><button type="button" data-t="dark" aria-pressed="false">Dark</button>
     </div>
-    <p class="side-foot">Fanar v1.16.0 · <a href="changelog.html">What's new</a></p>
+    <p class="side-foot">Fanar v1.17.0 · <a href="changelog.html">What's new</a></p>
   </nav>
   <div class="scrim" id="scrim" hidden></div>
   <main class="main" id="text" tabindex="-1">
@@ -98,7 +99,7 @@
 <p>From Linux or macOS:</p>
 <pre data-lang="bash"><code>go test ./...
 CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "-s -w -H windowsgui" -o fanar.exe .</code></pre>
-<p>A build of your own shows as <code>1.16.0 dev (commit abc1234)</code> in the window.</p>
+<p>A build of your own shows as <code>1.17.0 dev (commit abc1234)</code> in the window.</p>
 
 <h2 id="checks">Before a pull request</h2>
 <pre data-lang="bash"><code>gofmt -l .                     # must print nothing
@@ -108,7 +109,7 @@ go run ./tools/notescheck      # each folder's NOTES.md is stamped
 node --test ui/pick.test.mjs   # the window's logic for selecting, copying and moving
 GOOS=windows go vet ./...      # the Windows-only files
 go run ./tools/docsgen -check  # these docs match docs-src/</code></pre>
-<p>The monitor tests run a simulated network with its own clock, so days of monitoring take a second. They also run the real TCP and web checks, and the real SNMP client, against servers on your own machine. Ping is not tested, because it needs root on Linux and macOS.</p>
+<p>The monitor tests run a simulated network with its own clock, so days of monitoring take a second. They also run the real TCP and web checks, and the real SNMP client, against servers on your own machine. Ping is tested against 127.0.0.1 on Linux where the test may open an ICMP socket (root, <code>CAP_NET_RAW</code>, or a group in <code>net.ipv4.ping_group_range</code>), and skipped elsewhere.</p>
 <p>To run it while you work:</p>
 <pre data-lang="bash"><code>go run . -data ./data-test             # PC mode: http://127.0.0.1:8470/
 go run . -server -data ./data-server   # server mode in the foreground: https://localhost:8443/</code></pre>
@@ -162,8 +163,8 @@ go run . -server -data ./data-server   # server mode in the foreground: https://
   <li><b>Tag it</b>Commit, then push a matching tag:
 <pre data-lang="bash"><code>git checkout main
 git pull
-git tag v1.16.0
-git push origin v1.16.0</code></pre></li>
+git tag v1.17.0
+git push origin v1.17.0</code></pre></li>
   <li><b>GitHub builds it</b>The release workflow runs every test, checks that the tag matches <code>Version</code>, builds the program with the tag inside it and in its name, such as <code>fanar-v1.14.1.exe</code>, writes its <code>.sha256</code> checksum, and attaches both to the release. It takes about 2 minutes; follow it in the <span class="ui">Actions</span> tab.</li>
 </ol>
 <p>To rebuild <code>rsrc_windows_amd64.syso</code> with LLVM on any system:</p>
@@ -190,7 +191,7 @@ go run ./tools/docsgen -check   # what CI runs: fails if docs/ is out of date</c
           <a class="prev" href="faq.html"><span>Previous</span><b>Questions and answers</b></a>
           <a class="next" href="changelog.html"><span>Next</span><b>Changelog</b></a>
         </nav>
-        <p class="edit"><a href="https://github.com/AhmedElbedfy/fanar/blob/main/docs-src/pages/develop.html">See this page's source on GitHub</a> · Fanar v1.16.0</p>
+        <p class="edit"><a href="https://github.com/AhmedElbedfy/fanar/blob/main/docs-src/pages/develop.html">See this page's source on GitHub</a> · Fanar v1.17.0</p>
       </footer>
     </article>
     <aside class="toc" aria-label="On this page">

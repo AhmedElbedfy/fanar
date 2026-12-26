@@ -1,0 +1,121 @@
+<p class="lede">Fanar's server mode from its container image, for everyone on the office network. The image runs as a normal user with no capabilities at all, on a read-only system, with its data in a volume. One compose file, then one command shows everything you need to sign in.</p>
+
+<div class="tbl"><table>
+  <thead><tr><th></th><th>Docker</th></tr></thead>
+  <tbody>
+    <tr><td>Image</td><td><code>ghcr.io/ahmedelbedfy/fanar</code>, from 1.17.0, for <strong>amd64</strong> and <strong>arm64</strong>. Tags: <code>1.17.0</code> (one release), <code>1.17</code> (its newest patch) and <code>latest</code></td></tr>
+    <tr><td>Inside</td><td>The same <code>fanar</code> program as the Linux tarball of that release, on Google's distroless static base: no shell, no package manager, only CA certificates and time zones</td></tr>
+    <tr><td>Runs as</td><td>User 65532, with no capabilities, no new privileges and a read-only system</td></tr>
+    <tr><td>Data</td><td>The volume at <span class="path">/var/lib/fanar</span>, owned by 65532 and closed to everyone else (0700, files 0600)</td></tr>
+    <tr><td>Address</td><td><code>https://DOCKER-HOST:8443/</code>, TLS 1.2 or newer</td></tr>
+    <tr><td>Tested</td><td>On every pull request and release, in GitHub Actions on amd64 and arm64, with the compose file below</td></tr>
+  </tbody>
+</table></div>
+<p>For a server without Docker, the <a href="linux.html">systemd service</a> is simpler and gets its firewall rules for you. Pick one of the two on a server, not both: they would both take port 8443.</p>
+
+<h2 id="start">Start it</h2>
+<ol class="steps">
+  <li><b>Get the compose file</b>On the Docker host, in a new folder:
+<pre data-lang="bash"><code>curl -fsSLO https://raw.githubusercontent.com/AhmedElbedfy/fanar/main/packaging/docker/compose.yaml</code></pre>
+    Read it before you use it; it is short. Set <code>TZ</code> to your time zone, such as <code>Europe/Berlin</code>, so the log, the reports and quiet hours use your clock. To stay on one release, change <code>latest</code> to a version such as <code>1.17.0</code>.</li>
+  <li><b>Start it</b>
+<pre data-lang="bash"><code>docker compose up -d</code></pre>
+    Docker pulls the image, makes the volume <code>fanar-data</code> and starts the container <code>fanar</code>. After about a minute, <code>docker ps</code> shows it as <code>healthy</code>.</li>
+  <li><b>Read the setup details</b>
+<pre data-lang="bash"><code>docker exec fanar fanar setup-info</code></pre>
+    It prints the setup code for the first admin and the certificate's SHA-256 fingerprint. The setup code is never in <code>docker logs</code>: only people who may run <code>docker exec</code> on the host can see it.</li>
+  <li><b>Open Fanar in a browser</b>From a PC on the office network, go to <code>https://DOCKER-HOST:8443/</code>, with the host's name or address. The browser warns about the certificate the first time, because Fanar made it itself: continue only if the fingerprint it shows is the one printed. Then enter the setup code, a name and a password of at least 12 characters, as in <a href="accounts.html">Users, roles and sign-in</a>.</li>
+</ol>
+
+<h2 id="compose">The compose file</h2>
+<pre data-lang="yaml"><code>services:
+  fanar:
+    image: ${FANAR_IMAGE:-ghcr.io/ahmedelbedfy/fanar:latest}
+    container_name: fanar
+    hostname: fanar
+    restart: unless-stopped
+    ports:
+      - "0.0.0.0:8443:8443"
+    volumes:
+      - fanar-data:/var/lib/fanar
+    environment:
+      TZ: Etc/UTC
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 256
+    mem_limit: 512m
+
+volumes:
+  fanar-data:</code></pre>
+<p>The same without Compose:</p>
+<pre data-lang="bash"><code>docker run -d --name fanar --hostname fanar --restart unless-stopped \
+  -p 0.0.0.0:8443:8443 -v fanar-data:/var/lib/fanar -e TZ=Etc/UTC \
+  --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true \
+  --pids-limit 256 --memory 512m ghcr.io/ahmedelbedfy/fanar:latest</code></pre>
+
+<h2 id="network">Who can reach it</h2>
+<div class="call warn"><i data-icon="warn"></i><div><p><span class="t">Docker opens published ports itself</span>A port Docker publishes goes around ufw and firewalld, so the host's firewall rules don't limit it. Fanar's own <code>allow</code> list in <span class="path">server.json</span> still refuses every address outside the private ranges, because Docker passes on the real client address over IPv4.</p></div></div>
+<ul>
+  <li><strong>IPv4 only, on purpose:</strong> the compose file publishes <code>0.0.0.0:8443</code>. With a plain <code>8443:8443</code>, Docker also listens on IPv6 and passes those connections on from its own gateway address, a private one, so the <code>allow</code> list could no longer tell an outside client from an office one.</li>
+  <li><strong>One address only:</strong> on a host with a public interface, publish on the office address alone, such as <code>"192.0.2.10:8443:8443"</code>.</li>
+  <li><strong>Another port:</strong> change only the left side, such as <code>"0.0.0.0:9443:8443"</code>, and open <code>https://DOCKER-HOST:9443/</code>.</li>
+  <li><strong>The certificate's names:</strong> Fanar makes its certificate for <code>localhost</code>, the container's name (<code>hostname: fanar</code>) and the container's own addresses, not the host's, so the browser always warns until you <a href="server.html#certificate">use your own certificate</a>. Comparing the fingerprint is what makes that warning safe to pass.</li>
+</ul>
+
+<h2 id="settings">Settings and your own certificate</h2>
+<p>The settings are in <span class="path">server.json</span> in the volume, as in <a href="server.html#settings">Settings on the server</a>. The image has no editor or shell, so copy the file out, edit it and copy it back with the container's owner:</p>
+<pre data-lang="bash"><code>docker cp fanar:/var/lib/fanar/server.json .
+nano server.json
+sudo chown 65532:65532 server.json &amp;&amp; sudo chmod 600 server.json
+docker cp -a server.json fanar:/var/lib/fanar/server.json
+docker restart fanar &amp;&amp; docker logs --tail 5 fanar</code></pre>
+<p>Your own certificate goes in the volume the same way, for example in <span class="path">/var/lib/fanar/certs</span>, with <code>cert</code> and <code>key</code> in <span class="path">server.json</span> set to those paths. Keep <code>addr</code> on port 8443 inside the container, and change the published port instead.</p>
+<p><strong>A folder instead of a volume:</strong> to keep the data in a folder on the host, make it for user 65532 first, then use it in place of the volume:</p>
+<pre data-lang="bash"><code>sudo install -d -o 65532 -g 65532 -m 0700 /srv/fanar
+# in compose.yaml:  - /srv/fanar:/var/lib/fanar</code></pre>
+
+<h2 id="commands">Commands</h2>
+<div class="tbl"><table>
+  <thead><tr><th>Command</th><th>What it does</th></tr></thead>
+  <tbody>
+    <tr><td><code>docker exec fanar fanar setup-info</code></td><td>The setup code (until the first admin exists) and the certificate fingerprint</td></tr>
+    <tr><td><code>docker logs fanar</code></td><td>Everything it said; also in <span class="path">/var/lib/fanar/fanar.log</span></td></tr>
+    <tr><td><code>docker ps</code></td><td>Whether it runs, and its health: <code>fanar health</code> checks HTTPS on the port every 30 seconds, against the certificate Fanar started with</td></tr>
+    <tr><td><code>docker exec fanar fanar user list</code></td><td>The accounts, their roles, and which are locked</td></tr>
+    <tr><td><code>docker exec fanar fanar user unlock NAME</code></td><td>End a lock now</td></tr>
+    <tr><td><code>docker exec fanar fanar user reset NAME [-totp]</code></td><td>A new temporary password; <code>-totp</code> also removes two-step login</td></tr>
+    <tr><td><code>docker restart fanar</code></td><td>Restart it</td></tr>
+  </tbody>
+</table></div>
+
+<h2 id="update">Update</h2>
+<pre data-lang="bash"><code>docker compose pull &amp;&amp; docker compose up -d</code></pre>
+<p>Compose starts a new container from the new image on the same volume: the map, accounts, keys, history and certificate stay. Fanar only moves its data forward, so don't go back to an older image on the same volume; make a <a href="backup.html#snapshot">Fanar backup file</a> before an update if you may want to. A restore finishes when Fanar starts again, which the restart policy does by itself.</p>
+<p><strong>Check the image:</strong> each release's image is built around the program in that release's Linux tarball, after checking its SHA-256. <code>docker buildx imagetools inspect ghcr.io/ahmedelbedfy/fanar:1.17.0</code> shows its digest; pin <code>image:</code> to <code>ghcr.io/ahmedelbedfy/fanar:1.17.0@sha256:...</code> to take exactly that one.</p>
+
+<h2 id="remove">Remove it</h2>
+<pre data-lang="bash"><code>docker compose down</code></pre>
+<p>This removes the container and keeps the volume with the data, so <code>up -d</code> picks up where you left off. <code>docker compose down -v</code> deletes the volume and everything in it.</p>
+
+<h2 id="what-it-may-do">What the container may do</h2>
+<ul>
+  <li>It runs as user 65532, not root, with no Linux capabilities. Ping uses the unprivileged ICMP socket, which Docker allows in every container (<code>net.ipv4.ping_group_range</code>), so it needs no <code>CAP_NET_RAW</code>.</li>
+  <li>The system inside is read-only; only the volume and <span class="path">/tmp</span> (in memory) can be written. There is no shell or other program to run in it besides <code>fanar</code>.</li>
+  <li>It can't gain privileges (<code>no-new-privileges</code>) and is limited to 256 processes and 512 MB.</li>
+  <li>Linux has no DPAPI, so alert keys and SNMP secrets in the volume are protected by its permissions: root on the host, and anyone who may run <code>docker</code>, can read them.</li>
+  <li><code>network_mode: host</code> works too, but then ping depends on the host's <code>ping_group_range</code>, and Fanar's certificate and setup details show the host's names. The compose file doesn't use it.</li>
+</ul>
+
+<h2 id="troubleshooting">When something is wrong</h2>
+<ul>
+  <li><strong>It stays "unhealthy" or restarts:</strong> <code>docker logs fanar</code> says why, most often a mistake in <span class="path">server.json</span>. <code>docker exec fanar fanar health</code> says what the health check sees.</li>
+  <li><strong>"cannot write its data folder":</strong> a host folder used as the volume isn't owned by 65532. Fix it with <code>sudo chown -R 65532:65532 FOLDER &amp;&amp; sudo chmod 700 FOLDER</code>.</li>
+  <li><strong>The browser can't connect:</strong> check <code>docker port fanar</code>, and that your PC's network is in <code>allow</code>. A connection from another Docker network or a VPN comes from its own address, which must be in <code>allow</code> too.</li>
+  <li><strong>Every device shows "ping needs root":</strong> the container runs with <code>network_mode: host</code> on a host whose <code>ping_group_range</code> leaves group 65532 out. Leave host networking off, or add <code>cap_add: [NET_RAW]</code> (it only helps a root user, so prefer the first).</li>
+  <li><strong>Lost the setup code:</strong> <code>docker exec fanar fanar setup-info</code>. A restart makes a new one until the first admin exists.</li>
+</ul>
