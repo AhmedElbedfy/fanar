@@ -4,6 +4,7 @@ One entry per version. Newest first.
 
 ## Unreleased
 
+- **Docs website:** the pages count visits with Athar, the author's own counter: no cookies, nothing stored in the browser. Security says what is sent. The Fanar program is unchanged and still makes no calls home.
 - **Docs:** Troubleshooting has "Forgot your username or password", with the commands for Windows, Linux and Docker, who can run them and what they show. Accounts points to the same steps.
 
 ## 1.17.0 (2026-12-26)
