@@ -12,7 +12,8 @@
   ]},
   {"name": "For a team", "pages": [
     {"slug": "server", "title": "Server mode", "desc": "Run one Fanar on a Windows Server as a service, over HTTPS on port 8443, for everyone on the office network."},
-    {"slug": "linux", "title": "Server mode on Linux", "desc": "Install Fanar's server mode on Debian, Ubuntu, RHEL and other Linux servers with one line, as a sandboxed systemd service."},
+    {"slug": "linux", "title": "Server mode on Linux", "desc": "Install Fanar's server mode on Debian, Ubuntu, RHEL, openSUSE and other Linux servers with one line, as a sandboxed systemd service, from a .deb, an .rpm or a tarball."},
+    {"slug": "docker", "title": "Server mode in Docker", "desc": "Run Fanar's server mode from its container image with Docker Compose: no capabilities, a read-only system, its data in a volume."},
     {"slug": "accounts", "title": "Users, roles and sign-in", "desc": "Accounts, the Admin, Operator and Viewer roles, two-step login, lockouts, Active Directory sign-in and the audit log."}
   ]},
   {"name": "Keeping it safe", "pages": [

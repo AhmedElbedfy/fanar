@@ -6,8 +6,8 @@
 #   packaging/linux/test.sh DIR NEXTDIR
 #
 # DIR has this version's .deb and .tar.gz (packaging/linux/build.sh), NEXTDIR
-# the same program packed as the next patch version. FANAR_METHOD=tar tests
-# the tarball install instead of the .deb. Turns on ufw or firewalld when
+# the same program packed as the next patch version. FANAR_METHOD=tar or rpm
+# tests that kind of install instead of the one install.sh picks. Turns on ufw or firewalld when
 # present, so the firewall rules are tested too.
 set -eu
 
@@ -52,10 +52,12 @@ fw_none() {
 out=$(sh "$repo/install.sh" --from "$dir") || { echo "$out"; fail "install.sh installs it"; }
 echo "$out" | sed 's/^/# /'
 ok "install.sh installs it"
-if [ -f /usr/lib/fanar/version ]; then how=tarball; else how=.deb; fi
+if [ -f /usr/lib/fanar/version ]; then how=tar
+elif command -v rpm >/dev/null 2>&1 && rpm -q fanar >/dev/null 2>&1; then how=rpm
+else how=deb; fi
 echo "# installed from the $how"
-if [ "${FANAR_METHOD:-}" = tar ]; then
-    check "FANAR_METHOD=tar installed the tarball" test $how = tarball
+if [ -n "${FANAR_METHOD:-}" ]; then
+    check "FANAR_METHOD=$FANAR_METHOD installed the $FANAR_METHOD" test $how = "$FANAR_METHOD"
 fi
 check "the service is active" systemctl is-active --quiet fanar
 check "it starts on boot" systemctl is-enabled --quiet fanar
@@ -75,6 +77,13 @@ check "install.sh showed the certificate fingerprint" sh -c "echo \"\$0\" | grep
 real=$(openssl x509 -in $data/tls/fanar.crt -noout -fingerprint -sha256 2>/dev/null | cut -d= -f2 || true)
 [ -z "$real" ] || check "the fingerprint is the certificate's" test "$real" = "$fp"
 check "the firewall allows 8443 from the local subnet" fw_has 8443
+if [ $how = rpm ]; then
+    check "rpm -V finds the package's files unchanged" rpm -V fanar
+    if command -v getenforce >/dev/null 2>&1 && [ "$(getenforce)" != Disabled ]; then
+        echo "# SELinux: $(getenforce), the service runs as $(ps -o label= -p "$pid")"
+        check "SELinux labels the program bin_t" sh -c 'ls -Z /usr/bin/fanar | grep -q bin_t'
+    fi
+fi
 
 # 2. The first admin, with the setup code, as a browser would.
 r=$(curl -sk -H 'Content-Type: application/json' -d "{\"code\":\"$code\",\"name\":\"admin\",\"password\":\"a long test password\"}" -w ' %{http_code}' https://127.0.0.1:8443/api/setup | tr -d '\n')

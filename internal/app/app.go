@@ -39,10 +39,11 @@ import (
 //	fanar user unlock NAME         end a lock now
 //	fanar user reset NAME [-totp]  new temporary password for an account
 //	fanar setup-info [-window]     server mode: addresses, setup code, certificate
+//	fanar health [-q]              server mode: exit code 0 when it answers (Docker's HEALTHCHECK)
 func Run() {
 	if len(os.Args) > 1 {
 		switch os.Args[1] {
-		case "service", "user", "setup-info", "-server", "--server":
+		case "service", "user", "setup-info", "health", "-server", "--server":
 			console()
 		}
 		switch os.Args[1] {
@@ -52,6 +53,8 @@ func Run() {
 			os.Exit(userCmd(os.Args[2:]))
 		case "setup-info":
 			os.Exit(setupInfoCmd(os.Args[2:]))
+		case "health":
+			os.Exit(healthCmd(os.Args[2:]))
 		}
 	}
 	port := flag.Int("port", 8470, "port: PC mode's local port, or with -server the port to listen on instead of the one in server.json (the MSI passes SERVERPORT this way)")

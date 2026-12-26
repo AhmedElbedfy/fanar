@@ -2,6 +2,22 @@
 
 One entry per version. Newest first.
 
+## 1.17.0 (2026-12-26)
+
+Server mode in Docker, and an .rpm for RHEL, Rocky, Alma, Fedora and openSUSE.
+
+- **Docker image:** `ghcr.io/ahmedelbedfy/fanar` for amd64 and arm64, tagged `X.Y.Z`, `X.Y` and `latest`. `docker compose up -d` with [packaging/docker/compose.yaml](packaging/docker/compose.yaml), then `docker exec fanar fanar setup-info` shows the setup code and the certificate fingerprint. The setup code is never in `docker logs`.
+- **Locked down:** the image is distroless static (no shell, no package manager), runs as user 65532 with no capabilities at all, `no-new-privileges` and a read-only system, its data in the volume `/var/lib/fanar` (0700, files 0600). The compose file publishes 8443 on IPv4 only, because Docker hands IPv6 connections in from its own private gateway address, which Fanar's `allow` list would let in.
+- **Built from the release:** each release's image is built around the program in that release's Linux tarball, after its SHA-256 is checked, run and checked with the compose file on amd64 and arm64, then pushed to GitHub's container registry by the release workflow. Dependabot keeps the pinned base image up to date.
+- **The data folder closed:** server mode on Linux makes its data folder 0700 at start when Fanar owns it and others may open it, and says so in `fanar.log` (a volume made by some Docker builders starts at 0755; the files were 0600 either way).
+- **fanar health:** exit code 0 when server mode answers on its port with the certificate it started with (the fingerprint in `server-info.json`). The image's health check runs it, so `docker ps` shows `healthy`.
+- **Ping without root on Linux:** without `CAP_NET_RAW`, Fanar now uses the unprivileged ICMP socket where `net.ipv4.ping_group_range` allows it. Docker allows it in every container, so the image needs no capability for ping. The systemd service still uses its raw socket.
+- **In the image** the log, `setup-info` and its hints say `docker exec fanar fanar ...` and `https://DOCKER-HOST:PORT/` instead of the container's own addresses, and after a restore Fanar exits so the restart policy starts it again to finish it. On Linux the setup-code line now says `sudo fanar-server info` instead of the Windows Start menu item.
+- **The .rpm:** each release gets `fanar-vX.Y.Z-linux-amd64.rpm` and `-arm64.rpm` with their `.sha256`: the same program, helper, sandboxed service, user and data folder as the .deb. `install.sh` installs it with dnf, yum or zypper on RHEL 8 and newer, Rocky, Alma, Fedora and openSUSE, after its SHA-256 check (the package isn't signed with a GPG key yet). A server installed from the tarball with 1.16.0 moves to the .rpm the next time the line runs, keeping its data. `dnf remove fanar` keeps the data, as `apt remove` does.
+- **SELinux:** the .rpm's files get the system's normal labels and the service runs as `unconfined_service_t`, inside its systemd sandbox, so no policy module is needed.
+- **Tested in CI** on every pull request: the image on amd64 and arm64 (28 checks: user, no capabilities, read-only, TLS 1.2, IPv4 only, health, setup code by `docker exec` and not in the log, fingerprint, first admin, `fanar user`, ping with no capability, a restart and a new container keeping the data, the volume's owner and mode, no shell); the .rpm in Rocky Linux 9 on amd64 and arm64 (dnf, firewalld on) and openSUSE Leap 15.6 (zypper); the .deb and tarball as before; the release does the same before it uploads. Not tested: SELinux enforcing, Docker Desktop, Podman, rootless Docker, Kubernetes, Proxmox.
+- **Docs:** a new page, Server mode in Docker; Server mode on Linux has the .rpm and SELinux; the FAQ, Server mode and Security follow.
+
 ## 1.16.0 (2026-12-25)
 
 No hand edits after the MSI: a Server mode install now works without touching `server.json`, and the steps that stay are in one Start menu item.

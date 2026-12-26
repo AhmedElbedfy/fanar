@@ -3,14 +3,14 @@
 <div class="tbl"><table>
   <thead><tr><th></th><th>Linux server</th></tr></thead>
   <tbody>
-    <tr><td>Systems</td><td>Any 64-bit Linux with systemd, on <strong>amd64</strong> (x86_64) or <strong>arm64</strong>. Debian, Ubuntu and Proxmox get the <code>.deb</code>; RHEL, Rocky, Alma, Fedora, SUSE and others get the tarball</td></tr>
-    <tr><td>Tested</td><td>On every pull request and release, in GitHub Actions: Ubuntu 24.04 on amd64 and arm64 (the .deb and the tarball, with ufw on) and Rocky Linux 9 (the tarball, with firewalld on)</td></tr>
+    <tr><td>Systems</td><td>Any 64-bit Linux with systemd, on <strong>amd64</strong> (x86_64) or <strong>arm64</strong>. Debian, Ubuntu and Proxmox get the <code>.deb</code>; RHEL, Rocky, Alma, Fedora and openSUSE the <code>.rpm</code> (from 1.17.0); others, such as Arch, the tarball. For Docker, see <a href="docker.html">Server mode in Docker</a></td></tr>
+    <tr><td>Tested</td><td>On every pull request and release, in GitHub Actions: Ubuntu 24.04 on amd64 and arm64 (the .deb, and the tarball on pull requests, with ufw on), Rocky Linux 9 on amd64 and arm64 (the .rpm with dnf, and the tarball on pull requests, with firewalld on) and openSUSE Leap 15.6 (the .rpm with zypper)</td></tr>
     <tr><td>Address</td><td><code>https://SERVER-NAME:8443/</code>, TLS 1.2 or newer</td></tr>
     <tr><td>Runs as</td><td>The system user <code>fanar</code>, in a systemd sandbox, starts on boot, restarts after a crash</td></tr>
     <tr><td>Data</td><td><span class="path">/var/lib/fanar</span>, which only <code>fanar</code> and root can open</td></tr>
   </tbody>
 </table></div>
-<p>The Linux builds are for server mode, from version 1.16.0. The window is the same as on Windows; see <a href="server.html">Server mode</a> for accounts, roles and the certificate.</p>
+<p>The Linux builds are for server mode, from version 1.16.0 (the <code>.rpm</code> from 1.17.0). The window is the same as on Windows; see <a href="server.html">Server mode</a> for accounts, roles and the certificate.</p>
 
 <h2 id="what-install-does">What the install does</h2>
 <div class="dia">
@@ -75,6 +75,7 @@ sudo sh install.sh</code></pre>
   <thead><tr><th>File</th><th>For</th></tr></thead>
   <tbody>
     <tr><td><code>fanar-vX.Y.Z-linux-amd64.deb</code></td><td>Debian, Ubuntu, Proxmox</td></tr>
+    <tr><td><code>fanar-vX.Y.Z-linux-amd64.rpm</code></td><td>RHEL 8 and newer, Rocky, Alma, Fedora, openSUSE (from 1.17.0)</td></tr>
     <tr><td><code>fanar-vX.Y.Z-linux-amd64.tar.gz</code></td><td>Any other systemd distribution: <code>fanar</code>, <code>fanar-server</code>, <code>fanar.service</code>, the license</td></tr>
     <tr><td><code>install.sh</code></td><td>The install line above</td></tr>
   </tbody>
@@ -84,7 +85,12 @@ sudo sh install.sh</code></pre>
 echo "$(cat $f.sha256)  $f" | sha256sum -c -
 sudo apt install ./$f
 sudo fanar-server info</code></pre>
-<p>Without internet on the server, copy the release files you need into one folder (the <code>.deb</code> or the <code>.tar.gz</code>, with their <code>.sha256</code>), copy <code>install.sh</code> too, and run <code>sudo sh install.sh --from FOLDER</code>. It checks the files the same way.</p>
+<p>The .rpm with dnf (or <code>sudo zypper install --allow-unsigned-rpm ./$f</code> on openSUSE). The package isn't signed with a key yet, so check its SHA-256 as here; <code>install.sh</code> does that for you:</p>
+<pre data-lang="bash"><code>f=fanar-vX.Y.Z-linux-amd64.rpm
+echo "$(cat $f.sha256)  $f" | sha256sum -c -
+sudo dnf install --nogpgcheck ./$f
+sudo fanar-server info</code></pre>
+<p>Without internet on the server, copy the release files you need into one folder (the <code>.deb</code>, <code>.rpm</code> or <code>.tar.gz</code>, with their <code>.sha256</code>, and always the <code>.tar.gz</code>, which <code>--from</code> reads the version from), copy <code>install.sh</code> too, and run <code>sudo sh install.sh --from FOLDER</code>. It checks the files the same way.</p>
 
 <h2 id="firewall">The firewall</h2>
 <p>When <strong>ufw</strong> is active or <strong>firewalld</strong> is running, the install opens TCP 8443 from each private IPv4 network the server is directly on, and nothing else. It remembers each rule in <span class="path">/etc/fanar/firewall</span>, moves them when the port changes, and removes them on uninstall. Fanar itself still refuses any address outside <code>allow</code> in <code>server.json</code>.</p>
@@ -123,11 +129,11 @@ CapabilityBoundingSet=CAP_NET_RAW CAP_NET_BIND_SERVICE</code></pre>
 <p>The <code>fanar user</code> commands find <span class="path">/var/lib/fanar</span> by themselves and run as the <code>fanar</code> account even with <code>sudo</code>, so the service can still read what they write.</p>
 
 <h2 id="update">Update</h2>
-<p>Run the install line again. It installs the newest release over the old one and restarts the service. The map, accounts, keys, history and certificate in <span class="path">/var/lib/fanar</span> stay as they are. It refuses to go back to an older version, because Fanar only moves its data forward. A given release: <code>sudo sh install.sh --version vX.Y.Z</code>. With the .deb by hand: <code>sudo apt install ./fanar-vX.Y.Z-linux-amd64.deb</code>.</p>
+<p>Run the install line again. It installs the newest release over the old one and restarts the service. The map, accounts, keys, history and certificate in <span class="path">/var/lib/fanar</span> stay as they are. It refuses to go back to an older version, because Fanar only moves its data forward. A given release: <code>sudo sh install.sh --version vX.Y.Z</code>. With the .deb by hand: <code>sudo apt install ./fanar-vX.Y.Z-linux-amd64.deb</code>; the .rpm: <code>sudo dnf install --nogpgcheck ./fanar-vX.Y.Z-linux-amd64.rpm</code>. A server installed from the tarball with 1.16.0 moves to the .rpm the next time the line runs, keeping its data.</p>
 
 <h2 id="uninstall">Uninstall</h2>
 <pre data-lang="bash"><code>curl -fsSL https://github.com/AhmedElbedfy/fanar/releases/latest/download/install.sh | sudo sh -s -- --uninstall</code></pre>
-<p>Or <code>sudo apt remove fanar</code> for the .deb. Either stops and removes the service, the program and the firewall rules Fanar opened. The data folder and the <code>fanar</code> user are kept, even with <code>apt purge</code>, so installing again picks up where you left off. To delete them too:</p>
+<p>Or <code>sudo apt remove fanar</code> for the .deb, <code>sudo dnf remove fanar</code> (or <code>zypper remove fanar</code>) for the .rpm. Each stops and removes the service, the program and the firewall rules Fanar opened. The data folder and the <code>fanar</code> user are kept, even with <code>apt purge</code> or <code>rpm -e</code>, so installing again picks up where you left off. To delete them too:</p>
 <pre data-lang="bash"><code>sudo rm -rf /var/lib/fanar &amp;&amp; sudo userdel fanar</code></pre>
 
 <h2 id="sandbox">What the service may do</h2>
@@ -140,10 +146,13 @@ CapabilityBoundingSet=CAP_NET_RAW CAP_NET_BIND_SERVICE</code></pre>
 </ul>
 <p>To see the unit: <code>systemctl cat fanar</code>. Change it only with <code>sudo systemctl edit fanar</code>, because an update replaces the unit file.</p>
 
+<h2 id="selinux">SELinux</h2>
+<p>On RHEL, Rocky, Alma and Fedora the .rpm's files get the system's normal labels (<code>bin_t</code> for the program, <code>var_lib_t</code> for the data), and systemd runs Fanar as <code>unconfined_service_t</code>, so it works with SELinux enforcing and needs no policy of its own. The systemd sandbox above still applies. Not tested yet with enforcing on a real server (the CI containers have SELinux off); tell us if <code>ausearch -m avc -c fanar</code> shows a denial.</p>
+
 <h2 id="proxmox">Proxmox and Docker</h2>
 <ul>
   <li><strong>Proxmox:</strong> make a Debian 12 or Ubuntu 24.04 container (LXC) or VM and run the install line inside it. The container needs a network on your office subnet. Not tested yet on Proxmox itself; the .deb is the same one tested on Ubuntu.</li>
-  <li><strong>Docker:</strong> not yet. The install needs systemd, so a plain container stops with a message. To try server mode in a container today, run <code>fanar -server -data /data</code> in it by hand.</li>
+  <li><strong>Docker:</strong> from 1.17.0 there is an image, <code>ghcr.io/ahmedelbedfy/fanar</code>. See <a href="docker.html">Server mode in Docker</a>. The install line needs systemd, so in a plain container it stops and points there.</li>
 </ul>
 
 <h2 id="troubleshooting">When something is wrong</h2>
@@ -151,6 +160,6 @@ CapabilityBoundingSet=CAP_NET_RAW CAP_NET_BIND_SERVICE</code></pre>
   <li><strong>"Fanar did not start":</strong> the install prints the service's last lines. Most often <code>server.json</code> has a mistake, or another program uses port 8443 (<code>sudo ss -ltnp 'sport = :8443'</code>). Fix it, then run <code>sudo fanar-server configure</code>.</li>
   <li><strong>The browser can't connect:</strong> check the firewall (<code>sudo ufw status</code> or <code>sudo firewall-cmd --list-rich-rules</code>), and that your PC's network is in <code>allow</code>.</li>
   <li><strong>"Wrong host":</strong> with a <code>hosts</code> list in <code>server.json</code>, the server's own names and addresses always work, and any other name, such as a DNS alias, must be in the list. See <a href="server.html#hosts">hosts</a> and <a href="troubleshooting.html#wrong-host">Wrong host</a>.</li>
-  <li><strong>Every device shows "ping needs root":</strong> Fanar was started by hand without the privilege. Use the service, or run it with <code>sudo setcap cap_net_raw+ep /usr/bin/fanar</code> on a test machine.</li>
+  <li><strong>Every device shows "ping needs root":</strong> Fanar was started by hand without <code>CAP_NET_RAW</code>, on a system whose <code>net.ipv4.ping_group_range</code> leaves its group out (from 1.17.0 Fanar uses the unprivileged ICMP socket where that range allows it, as in Docker and on most systemd distributions). Use the service, or on a test machine run <code>sudo setcap cap_net_raw+ep /usr/bin/fanar</code>.</li>
   <li><strong>Lost the setup code:</strong> <code>sudo fanar-server info</code>. A restart makes a new one until the first admin exists.</li>
 </ul>

@@ -6,7 +6,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Server mode on Linux · Fanar docs</title>
-<meta name="description" content="Install Fanar&#39;s server mode on Debian, Ubuntu, RHEL and other Linux servers with one line, as a sandboxed systemd service.">
+<meta name="description" content="Install Fanar&#39;s server mode on Debian, Ubuntu, RHEL, openSUSE and other Linux servers with one line, as a sandboxed systemd service, from a .deb, an .rpm or a tarball.">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#fbfdfd" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0c1c2a" media="(prefers-color-scheme: dark)">
@@ -23,7 +23,7 @@
 <header class="top">
   <button class="ib only-narrow" id="menu" type="button" aria-label="Open the list of pages" aria-controls="side" aria-expanded="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
   <a class="brand" href="index.html"><img src="assets/app-icon.svg" alt="" width="30" height="30"><b>Fanar</b><span class="tag">Docs</span></a>
-  <a class="ver" href="changelog.html" title="What changed in each version">v1.16.0</a>
+  <a class="ver" href="changelog.html" title="What changed in each version">v1.17.0</a>
   <div class="find" id="find">
     <label class="box"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><input id="q" type="search" placeholder="Search the docs" aria-label="Search the docs" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="hits" aria-autocomplete="list"><kbd>/</kbd></label>
     <div id="hits" role="listbox" aria-label="Search results" hidden></div>
@@ -58,6 +58,7 @@
       <ul>
         <li><a href="server.html"><i class="lamp" aria-hidden="true"></i>Server mode</a></li>
         <li><a href="linux.html" aria-current="page"><i class="lamp" aria-hidden="true"></i>Server mode on Linux</a></li>
+        <li><a href="docker.html"><i class="lamp" aria-hidden="true"></i>Server mode in Docker</a></li>
         <li><a href="accounts.html"><i class="lamp" aria-hidden="true"></i>Users, roles and sign-in</a></li>
       </ul>
     </div>
@@ -81,7 +82,7 @@
     <div class="seg theme-seg only-narrow" role="group" aria-label="Appearance">
       <button type="button" data-t="auto" aria-pressed="true">Auto</button><button type="button" data-t="light" aria-pressed="false">Light</button><button type="button" data-t="dark" aria-pressed="false">Dark</button>
     </div>
-    <p class="side-foot">Fanar v1.16.0 · <a href="changelog.html">What's new</a></p>
+    <p class="side-foot">Fanar v1.17.0 · <a href="changelog.html">What's new</a></p>
   </nav>
   <div class="scrim" id="scrim" hidden></div>
   <main class="main" id="text" tabindex="-1">
@@ -89,21 +90,21 @@
       <header class="doc-head">
         <p class="crumb">For a team</p>
         <h1>Server mode on Linux</h1>
-        <p class="desc">Install Fanar&#39;s server mode on Debian, Ubuntu, RHEL and other Linux servers with one line, as a sandboxed systemd service.</p>
+        <p class="desc">Install Fanar&#39;s server mode on Debian, Ubuntu, RHEL, openSUSE and other Linux servers with one line, as a sandboxed systemd service, from a .deb, an .rpm or a tarball.</p>
       </header>
       <p class="lede">Fanar's server mode on a Linux server, as the systemd service <code>fanar</code>, for everyone on the office network. One line installs it, starts it and prints everything you need to sign in. Nothing to edit by hand.</p>
 
 <div class="tbl"><table>
   <thead><tr><th></th><th>Linux server</th></tr></thead>
   <tbody>
-    <tr><td>Systems</td><td>Any 64-bit Linux with systemd, on <strong>amd64</strong> (x86_64) or <strong>arm64</strong>. Debian, Ubuntu and Proxmox get the <code>.deb</code>; RHEL, Rocky, Alma, Fedora, SUSE and others get the tarball</td></tr>
-    <tr><td>Tested</td><td>On every pull request and release, in GitHub Actions: Ubuntu 24.04 on amd64 and arm64 (the .deb and the tarball, with ufw on) and Rocky Linux 9 (the tarball, with firewalld on)</td></tr>
+    <tr><td>Systems</td><td>Any 64-bit Linux with systemd, on <strong>amd64</strong> (x86_64) or <strong>arm64</strong>. Debian, Ubuntu and Proxmox get the <code>.deb</code>; RHEL, Rocky, Alma, Fedora and openSUSE the <code>.rpm</code> (from 1.17.0); others, such as Arch, the tarball. For Docker, see <a href="docker.html">Server mode in Docker</a></td></tr>
+    <tr><td>Tested</td><td>On every pull request and release, in GitHub Actions: Ubuntu 24.04 on amd64 and arm64 (the .deb, and the tarball on pull requests, with ufw on), Rocky Linux 9 on amd64 and arm64 (the .rpm with dnf, and the tarball on pull requests, with firewalld on) and openSUSE Leap 15.6 (the .rpm with zypper)</td></tr>
     <tr><td>Address</td><td><code>https://SERVER-NAME:8443/</code>, TLS 1.2 or newer</td></tr>
     <tr><td>Runs as</td><td>The system user <code>fanar</code>, in a systemd sandbox, starts on boot, restarts after a crash</td></tr>
     <tr><td>Data</td><td><span class="path">/var/lib/fanar</span>, which only <code>fanar</code> and root can open</td></tr>
   </tbody>
 </table></div>
-<p>The Linux builds are for server mode, from version 1.16.0. The window is the same as on Windows; see <a href="server.html">Server mode</a> for accounts, roles and the certificate.</p>
+<p>The Linux builds are for server mode, from version 1.16.0 (the <code>.rpm</code> from 1.17.0). The window is the same as on Windows; see <a href="server.html">Server mode</a> for accounts, roles and the certificate.</p>
 
 <h2 id="what-install-does">What the install does</h2>
 <div class="dia">
@@ -168,6 +169,7 @@ sudo sh install.sh</code></pre>
   <thead><tr><th>File</th><th>For</th></tr></thead>
   <tbody>
     <tr><td><code>fanar-vX.Y.Z-linux-amd64.deb</code></td><td>Debian, Ubuntu, Proxmox</td></tr>
+    <tr><td><code>fanar-vX.Y.Z-linux-amd64.rpm</code></td><td>RHEL 8 and newer, Rocky, Alma, Fedora, openSUSE (from 1.17.0)</td></tr>
     <tr><td><code>fanar-vX.Y.Z-linux-amd64.tar.gz</code></td><td>Any other systemd distribution: <code>fanar</code>, <code>fanar-server</code>, <code>fanar.service</code>, the license</td></tr>
     <tr><td><code>install.sh</code></td><td>The install line above</td></tr>
   </tbody>
@@ -177,7 +179,12 @@ sudo sh install.sh</code></pre>
 echo "$(cat $f.sha256)  $f" | sha256sum -c -
 sudo apt install ./$f
 sudo fanar-server info</code></pre>
-<p>Without internet on the server, copy the release files you need into one folder (the <code>.deb</code> or the <code>.tar.gz</code>, with their <code>.sha256</code>), copy <code>install.sh</code> too, and run <code>sudo sh install.sh --from FOLDER</code>. It checks the files the same way.</p>
+<p>The .rpm with dnf (or <code>sudo zypper install --allow-unsigned-rpm ./$f</code> on openSUSE). The package isn't signed with a key yet, so check its SHA-256 as here; <code>install.sh</code> does that for you:</p>
+<pre data-lang="bash"><code>f=fanar-vX.Y.Z-linux-amd64.rpm
+echo "$(cat $f.sha256)  $f" | sha256sum -c -
+sudo dnf install --nogpgcheck ./$f
+sudo fanar-server info</code></pre>
+<p>Without internet on the server, copy the release files you need into one folder (the <code>.deb</code>, <code>.rpm</code> or <code>.tar.gz</code>, with their <code>.sha256</code>, and always the <code>.tar.gz</code>, which <code>--from</code> reads the version from), copy <code>install.sh</code> too, and run <code>sudo sh install.sh --from FOLDER</code>. It checks the files the same way.</p>
 
 <h2 id="firewall">The firewall</h2>
 <p>When <strong>ufw</strong> is active or <strong>firewalld</strong> is running, the install opens TCP 8443 from each private IPv4 network the server is directly on, and nothing else. It remembers each rule in <span class="path">/etc/fanar/firewall</span>, moves them when the port changes, and removes them on uninstall. Fanar itself still refuses any address outside <code>allow</code> in <code>server.json</code>.</p>
@@ -216,11 +223,11 @@ CapabilityBoundingSet=CAP_NET_RAW CAP_NET_BIND_SERVICE</code></pre>
 <p>The <code>fanar user</code> commands find <span class="path">/var/lib/fanar</span> by themselves and run as the <code>fanar</code> account even with <code>sudo</code>, so the service can still read what they write.</p>
 
 <h2 id="update">Update</h2>
-<p>Run the install line again. It installs the newest release over the old one and restarts the service. The map, accounts, keys, history and certificate in <span class="path">/var/lib/fanar</span> stay as they are. It refuses to go back to an older version, because Fanar only moves its data forward. A given release: <code>sudo sh install.sh --version vX.Y.Z</code>. With the .deb by hand: <code>sudo apt install ./fanar-vX.Y.Z-linux-amd64.deb</code>.</p>
+<p>Run the install line again. It installs the newest release over the old one and restarts the service. The map, accounts, keys, history and certificate in <span class="path">/var/lib/fanar</span> stay as they are. It refuses to go back to an older version, because Fanar only moves its data forward. A given release: <code>sudo sh install.sh --version vX.Y.Z</code>. With the .deb by hand: <code>sudo apt install ./fanar-vX.Y.Z-linux-amd64.deb</code>; the .rpm: <code>sudo dnf install --nogpgcheck ./fanar-vX.Y.Z-linux-amd64.rpm</code>. A server installed from the tarball with 1.16.0 moves to the .rpm the next time the line runs, keeping its data.</p>
 
 <h2 id="uninstall">Uninstall</h2>
 <pre data-lang="bash"><code>curl -fsSL https://github.com/AhmedElbedfy/fanar/releases/latest/download/install.sh | sudo sh -s -- --uninstall</code></pre>
-<p>Or <code>sudo apt remove fanar</code> for the .deb. Either stops and removes the service, the program and the firewall rules Fanar opened. The data folder and the <code>fanar</code> user are kept, even with <code>apt purge</code>, so installing again picks up where you left off. To delete them too:</p>
+<p>Or <code>sudo apt remove fanar</code> for the .deb, <code>sudo dnf remove fanar</code> (or <code>zypper remove fanar</code>) for the .rpm. Each stops and removes the service, the program and the firewall rules Fanar opened. The data folder and the <code>fanar</code> user are kept, even with <code>apt purge</code> or <code>rpm -e</code>, so installing again picks up where you left off. To delete them too:</p>
 <pre data-lang="bash"><code>sudo rm -rf /var/lib/fanar &amp;&amp; sudo userdel fanar</code></pre>
 
 <h2 id="sandbox">What the service may do</h2>
@@ -233,10 +240,13 @@ CapabilityBoundingSet=CAP_NET_RAW CAP_NET_BIND_SERVICE</code></pre>
 </ul>
 <p>To see the unit: <code>systemctl cat fanar</code>. Change it only with <code>sudo systemctl edit fanar</code>, because an update replaces the unit file.</p>
 
+<h2 id="selinux">SELinux</h2>
+<p>On RHEL, Rocky, Alma and Fedora the .rpm's files get the system's normal labels (<code>bin_t</code> for the program, <code>var_lib_t</code> for the data), and systemd runs Fanar as <code>unconfined_service_t</code>, so it works with SELinux enforcing and needs no policy of its own. The systemd sandbox above still applies. Not tested yet with enforcing on a real server (the CI containers have SELinux off); tell us if <code>ausearch -m avc -c fanar</code> shows a denial.</p>
+
 <h2 id="proxmox">Proxmox and Docker</h2>
 <ul>
   <li><strong>Proxmox:</strong> make a Debian 12 or Ubuntu 24.04 container (LXC) or VM and run the install line inside it. The container needs a network on your office subnet. Not tested yet on Proxmox itself; the .deb is the same one tested on Ubuntu.</li>
-  <li><strong>Docker:</strong> not yet. The install needs systemd, so a plain container stops with a message. To try server mode in a container today, run <code>fanar -server -data /data</code> in it by hand.</li>
+  <li><strong>Docker:</strong> from 1.17.0 there is an image, <code>ghcr.io/ahmedelbedfy/fanar</code>. See <a href="docker.html">Server mode in Docker</a>. The install line needs systemd, so in a plain container it stops and points there.</li>
 </ul>
 
 <h2 id="troubleshooting">When something is wrong</h2>
@@ -244,16 +254,16 @@ CapabilityBoundingSet=CAP_NET_RAW CAP_NET_BIND_SERVICE</code></pre>
   <li><strong>"Fanar did not start":</strong> the install prints the service's last lines. Most often <code>server.json</code> has a mistake, or another program uses port 8443 (<code>sudo ss -ltnp 'sport = :8443'</code>). Fix it, then run <code>sudo fanar-server configure</code>.</li>
   <li><strong>The browser can't connect:</strong> check the firewall (<code>sudo ufw status</code> or <code>sudo firewall-cmd --list-rich-rules</code>), and that your PC's network is in <code>allow</code>.</li>
   <li><strong>"Wrong host":</strong> with a <code>hosts</code> list in <code>server.json</code>, the server's own names and addresses always work, and any other name, such as a DNS alias, must be in the list. See <a href="server.html#hosts">hosts</a> and <a href="troubleshooting.html#wrong-host">Wrong host</a>.</li>
-  <li><strong>Every device shows "ping needs root":</strong> Fanar was started by hand without the privilege. Use the service, or run it with <code>sudo setcap cap_net_raw+ep /usr/bin/fanar</code> on a test machine.</li>
+  <li><strong>Every device shows "ping needs root":</strong> Fanar was started by hand without <code>CAP_NET_RAW</code>, on a system whose <code>net.ipv4.ping_group_range</code> leaves its group out (from 1.17.0 Fanar uses the unprivileged ICMP socket where that range allows it, as in Docker and on most systemd distributions). Use the service, or on a test machine run <code>sudo setcap cap_net_raw+ep /usr/bin/fanar</code>.</li>
   <li><strong>Lost the setup code:</strong> <code>sudo fanar-server info</code>. A restart makes a new one until the first admin exists.</li>
 </ul>
 
       <footer class="doc-foot">
         <nav class="pn" aria-label="Previous and next page">
           <a class="prev" href="server.html"><span>Previous</span><b>Server mode</b></a>
-          <a class="next" href="accounts.html"><span>Next</span><b>Users, roles and sign-in</b></a>
+          <a class="next" href="docker.html"><span>Next</span><b>Server mode in Docker</b></a>
         </nav>
-        <p class="edit"><a href="https://github.com/AhmedElbedfy/fanar/blob/main/docs-src/pages/linux.html">See this page's source on GitHub</a> · Fanar v1.16.0</p>
+        <p class="edit"><a href="https://github.com/AhmedElbedfy/fanar/blob/main/docs-src/pages/linux.html">See this page's source on GitHub</a> · Fanar v1.17.0</p>
       </footer>
     </article>
     <aside class="toc" aria-label="On this page">
@@ -269,6 +279,7 @@ CapabilityBoundingSet=CAP_NET_RAW CAP_NET_BIND_SERVICE</code></pre>
         <li class="l2"><a href="#update">Update</a></li>
         <li class="l2"><a href="#uninstall">Uninstall</a></li>
         <li class="l2"><a href="#sandbox">What the service may do</a></li>
+        <li class="l2"><a href="#selinux">SELinux</a></li>
         <li class="l2"><a href="#proxmox">Proxmox and Docker</a></li>
         <li class="l2"><a href="#troubleshooting">When something is wrong</a></li>
       </ul>
