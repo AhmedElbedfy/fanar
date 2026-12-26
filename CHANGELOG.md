@@ -2,6 +2,10 @@
 
 One entry per version. Newest first.
 
+## Unreleased
+
+- **Docs:** Troubleshooting has "Forgot your username or password", with the commands for Windows, Linux and Docker, who can run them and what they show. Accounts points to the same steps.
+
 ## 1.17.0 (2026-12-26)
 
 Server mode in Docker, and an .rpm for RHEL, Rocky, Alma, Fedora and openSUSE.
