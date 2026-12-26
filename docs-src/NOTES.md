@@ -20,7 +20,7 @@ docsgen also copies `ui/fonts` and `ui/icon.svg` into `docs/assets`, writes the 
 ## Rules
 
 - Every `h2` and `h3` needs an `id`; docsgen fails without one. Links between pages are checked.
-- No inline scripts, no `style` attributes, and one outside request only: each page has a strict Content Security Policy that lets in this site's own files and Athar, the author's visitor counter (`script-src` and `connect-src https://athar.ahmed-khaled-hussain.workers.dev`). Every other host stays blocked. `connect-src 'self'` is there so tools such as Lighthouse can read `llms.txt` from the page.
+- No inline scripts, no `style` attributes, and one outside request only: each page has a strict Content Security Policy that lets in this site's own files and Athar, the author's visitor counter (`script-src` and `connect-src https://athar.elbedfy.workers.dev`). Every other host stays blocked. `connect-src 'self'` is there so tools such as Lighthouse can read `llms.txt` from the page.
 - The referrer policy is `strict-origin`, not `no-referrer`: Athar tells the site from the `Origin` header, which `no-referrer` turns into `null`, so nothing would be counted. Other sites see only the host name, never the page.
 - The visit count belongs to this website only. Never add it to `ui/`: the program itself makes no calls home.
 - Diagrams are inline SVG with the `d-*` classes from `docs.css`, so they follow the theme.
