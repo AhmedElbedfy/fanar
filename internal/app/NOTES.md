@@ -16,6 +16,7 @@ As a service (Windows, or systemd with Fanar's unit), an error that stops server
 | `pcdata.go` | Where PC mode keeps its data, and the one-time copy from the one-line install |
 | `server.go` | Server mode (`serve`), the setup code for the first admin, `server-info.json`, `fanar service ...` and `fanar user list/unlock/reset` |
 | `setupinfo.go` | `fanar setup-info`: addresses, setup code, certificate fingerprint for an administrator. In the Docker image (`service.InContainer`) it names `https://DOCKER-HOST:PORT/` instead of the container's addresses. `setupinfo_windows.go`: the message box and asking Windows for administrator rights (`ShellExecute` "runas") |
+| `datadir_other.go` | `closeDataFolder`: at server mode's start on Linux and macOS, a data folder Fanar owns that others may open is set to 0700, with a line in `fanar.log`. Windows: nothing (the ACL) |
 | `health.go` | `fanar health [-q]`: exit code 0 when server mode answers `GET /api/ping` on 127.0.0.1 with the certificate whose fingerprint is in `server-info.json`. The Docker image's `HEALTHCHECK` |
 | `console_windows.go` | Lets the commands print in the terminal, since `fanar.exe` is a window app |
 

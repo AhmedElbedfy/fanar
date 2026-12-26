@@ -80,6 +80,9 @@ func serve(data string, port int, stop <-chan struct{}) error {
 			logf.WriteString(line)
 		}
 	}
+	if note := closeDataFolder(data); note != "" {
+		say("%s", note)
+	}
 	conf, err := https.Load(st.Path("server.json"))
 	if err != nil {
 		return err

@@ -112,6 +112,7 @@ check "the accounts are kept" sh -c 'docker exec fanar fanar user list | grep -q
 check "the certificate is kept" test "$(echo | openssl s_client -connect 127.0.0.1:8443 2>/dev/null | openssl x509 -noout -fingerprint -sha256)" = "$certsum"
 check "setup-info says the admin exists" sh -c 'docker exec fanar fanar setup-info | grep -q "An admin account exists"'
 mp=$(docker volume inspect -f '{{.Mountpoint}}' $vol)
+echo "# the volume's folder: $(stat -c '%a %u:%g' "$mp" 2>&1), $(docker info -f '{{.Driver}}' 2>/dev/null)"
 check "the data volume is 0700 and owned by 65532" test "$(stat -c '%a %u:%g' "$mp")" = "700 65532:65532"
 check "nothing in it is readable by others" test -z "$(find "$mp" -perm /077 -print -quit)"
 

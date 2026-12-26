@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"testing"
@@ -241,5 +242,23 @@ func TestSetupInfoContainer(t *testing.T) {
 	}
 	if _, err := setupInfo(t.TempDir(), 0); err == nil || !strings.Contains(err.Error(), "docker logs") {
 		t.Errorf("not started: %v", err)
+	}
+}
+
+// A data folder others may open is closed to 0700 at start.
+func TestCloseDataFolder(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows uses the folder's ACL")
+	}
+	dir := t.TempDir()
+	os.Chmod(dir, 0o755)
+	if note := closeDataFolder(dir); !strings.Contains(note, "0755") {
+		t.Errorf("note %q", note)
+	}
+	if fi, _ := os.Stat(dir); fi.Mode().Perm() != 0o700 {
+		t.Errorf("mode %o", fi.Mode().Perm())
+	}
+	if note := closeDataFolder(dir); note != "" {
+		t.Errorf("second time: %q", note)
 	}
 }
