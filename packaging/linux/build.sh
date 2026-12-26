@@ -7,9 +7,11 @@
 # makes, in OUTDIR, each with a .sha256 file holding only the hash:
 #   fanar-TAG-linux-ARCH.tar.gz   fanar, fanar-server, fanar.service, LICENSE
 #   fanar-TAG-linux-ARCH.deb      the Debian/Ubuntu package
+#   fanar-TAG-linux-ARCH.rpm      the RHEL/Rocky/Alma/Fedora/openSUSE package
 #
-# Needs dpkg-deb (any Debian or Ubuntu). Same input, same files: the dates
-# come from SOURCE_DATE_EPOCH (or the last commit), not the clock.
+# Needs dpkg-deb and rpmbuild (on Debian or Ubuntu: apt install rpm). Same
+# input, same files: the dates come from SOURCE_DATE_EPOCH (or the last
+# commit), not the clock.
 set -eu
 
 [ $# -eq 4 ] || { echo "Use: $0 BINARY TAG ARCH OUTDIR" >&2; exit 2; }
@@ -58,5 +60,24 @@ find "$r" -exec touch -h -d "@$SOURCE_DATE_EPOCH" {} +
 dpkg-deb --root-owner-group -Zxz --build "$r" "$out/$name.deb" >/dev/null
 sum "$out/$name.deb"
 
+# The .rpm, from the same files. Nothing is compiled: rpmbuild only packs
+# what is in SOURCES, for the target architecture.
+command -v rpmbuild >/dev/null 2>&1 || { echo "rpmbuild is missing (on Debian or Ubuntu: sudo apt install rpm)" >&2; exit 1; }
+case "$arch" in amd64) rarch=x86_64 ;; arm64) rarch=aarch64 ;; esac
+top=$work/rpm
+mkdir -p "$top/SOURCES" "$top/SPECS"
+install -m 0755 "$bin" "$top/SOURCES/fanar"
+install -m 0755 "$here/fanar-server" "$top/SOURCES/fanar-server"
+install -m 0644 "$here/fanar.service" "$top/SOURCES/fanar.service"
+install -m 0644 "$repo/LICENSE" "$top/SOURCES/LICENSE"
+sed -e "s/@VERSION@/$version/" "$here/rpm/fanar.spec" >"$top/SPECS/fanar.spec"
+# xz, not zstd, and SHA-256 file digests, so RHEL 8 and openSUSE 15 open it.
+rpmbuild --quiet -bb --target "$rarch-linux" \
+    --define "_topdir $top" --define "_binary_payload w6.xzdio" --define "_binary_filedigest_algorithm 8" \
+    "$top/SPECS/fanar.spec" >"$work/rpmbuild.log" 2>&1 || { cat "$work/rpmbuild.log" >&2; exit 1; }
+cp "$top/RPMS/$rarch/fanar-$version-1.$rarch.rpm" "$out/$name.rpm"
+sum "$out/$name.rpm"
+
 echo "$out/$name.tar.gz"
 echo "$out/$name.deb"
+echo "$out/$name.rpm"

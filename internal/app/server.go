@@ -125,7 +125,7 @@ func serve(data string, port int, stop <-chan struct{}) error {
 		a.SetSetupCode(code)
 		text := "Fanar has no accounts yet. Open Fanar in a browser and enter this setup code to create the first admin:\n\n    " + code + "\n\nThis file is deleted once the admin exists. The code changes each time Fanar starts.\n"
 		core.WriteAtomic(codeFile, []byte(text))
-		say("No accounts yet. The setup code for the first admin is in %s. An administrator on the server sees it with the addresses and the certificate fingerprint in Start > Fanar server setup, or with: fanar setup-info", codeFile)
+		say("No accounts yet. The setup code for the first admin is in %s. An administrator on the server sees it with the addresses and the certificate fingerprint with: %s", codeFile, service.Hint("setup-info"))
 		al.Add(audit.Entry{Action: "setup-code", OK: true, Detail: "written to setup-code.txt"})
 		go func() { // delete the code once it has been used
 			for {
@@ -144,13 +144,15 @@ func serve(data string, port int, stop <-chan struct{}) error {
 		os.Remove(codeFile)
 	}
 
-	// After a restore, a Windows service stops with an error, so Windows
-	// starts it again (its recovery settings) and the restore is finished at
-	// start. Run in a terminal, Fanar asks to be started again instead.
+	// After a restore, a service stops with an error, so Windows (its
+	// recovery settings), systemd (Restart=on-failure) or Docker (the
+	// container's restart policy) starts it again and the restore is
+	// finished at start. Run in a terminal, Fanar asks to be started again
+	// instead.
 	var restart func()
-	if service.IsService() {
+	if service.IsService() || service.InContainer() {
 		restart = func() {
-			say("Stopping so Windows starts Fanar again and finishes the restore.")
+			say("Stopping so Fanar is started again and finishes the restore.")
 			f.shutdown()
 			os.Exit(1)
 		}

@@ -198,10 +198,48 @@ func TestServePortAndInfo(t *testing.T) {
 	if r.StatusCode != 200 {
 		t.Errorf("localhost with a hosts list: %d", r.StatusCode)
 	}
+	// fanar health: the port answers with the certificate Fanar started
+	// with, and not with any other.
+	if err := health(dir, 5*time.Second); err != nil {
+		t.Errorf("health: %v", err)
+	}
+	other := t.TempDir()
+	b, _ := json.Marshal(serverInfo{Port: info.Port, Fingerprint: strings.Repeat("AB:", 31) + "AB"})
+	os.WriteFile(filepath.Join(other, infoFile), b, 0o600)
+	if err := health(other, 5*time.Second); err == nil || !strings.Contains(err.Error(), "not the one") {
+		t.Errorf("health with another fingerprint: %v", err)
+	}
+	if err := health(t.TempDir(), time.Second); err == nil {
+		t.Error("health without server-info.json passed")
+	}
 	log, _ := os.ReadFile(filepath.Join(dir, "fanar.log"))
 	for _, want := range []string{"instead of 8443", `the key "nope"`} {
 		if !strings.Contains(string(log), want) {
 			t.Errorf("no %q in fanar.log:\n%s", want, log)
 		}
+	}
+}
+
+// In the Docker image the container's own addresses mean nothing to a
+// browser, so setup-info names the Docker host and docker exec instead.
+func TestSetupInfoContainer(t *testing.T) {
+	t.Setenv("FANAR_CONTAINER", "docker")
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, infoFile), []byte(`{"version":"1.17.0","port":"8443","fingerprint":"AB:CD","started":1798200000}`), 0o600)
+	os.WriteFile(filepath.Join(dir, "users.json"), []byte(`{"users":[{"id":"a","name":"admin","role":"admin"}]}`), 0o600)
+	text, err := setupInfo(dir, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"https://DOCKER-HOST:PORT/", "container's port 8443", "docker exec fanar fanar user reset NAME", "AB:CD"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("no %q in:\n%s", want, text)
+		}
+	}
+	if strings.Contains(text, "https://localhost:") {
+		t.Errorf("localhost is the container's own:\n%s", text)
+	}
+	if _, err := setupInfo(t.TempDir(), 0); err == nil || !strings.Contains(err.Error(), "docker logs") {
+		t.Errorf("not started: %v", err)
 	}
 }

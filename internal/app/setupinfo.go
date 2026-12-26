@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"slices"
 	"strings"
 	"time"
@@ -17,6 +18,17 @@ import (
 	"fanar/internal/https"
 	"fanar/internal/service"
 )
+
+// ownAddresses writes the addresses this server answers to, one https://
+// line each.
+func ownAddresses(t *strings.Builder, port string) {
+	for _, n := range https.OwnNames() {
+		if ip := net.ParseIP(n); n == "localhost" || (ip != nil && (ip.IsLoopback() || ip.IsLinkLocalUnicast())) {
+			continue
+		}
+		fmt.Fprintf(t, "  https://%s/\n", net.JoinHostPort(n, port))
+	}
+}
 
 // infoFile is written by server mode each time it starts, with what
 // "fanar setup-info" needs that only the running server knows: the port it
@@ -91,7 +103,14 @@ func setupInfo(dir string, wait time.Duration) (string, error) {
 	}
 	b, err := read(infoFile)
 	if errors.Is(err, os.ErrNotExist) {
-		return "", fmt.Errorf("Fanar's server mode hasn't started yet with the data folder %s.\n\nCheck that the Fanar service is running (in Services, or with Get-Service Fanar in PowerShell), and read fanar.log in that folder for the reason it stopped", dir)
+		how := "Check that the Fanar service is running (in Services, or with Get-Service Fanar in PowerShell)"
+		switch {
+		case service.InContainer():
+			how = "Check that the container runs server mode (docker ps, and docker logs with its name)"
+		case runtime.GOOS == "linux":
+			how = "Check that the Fanar service is running (systemctl status fanar, and journalctl -u fanar)"
+		}
+		return "", fmt.Errorf("Fanar's server mode hasn't started yet with the data folder %s.\n\n%s, and read fanar.log in that folder for the reason it stopped", dir, how)
 	}
 	if err != nil {
 		return "", err
@@ -103,13 +122,14 @@ func setupInfo(dir string, wait time.Duration) (string, error) {
 
 	var t strings.Builder
 	fmt.Fprintf(&t, "Fanar server %s, started %s\n\nOpen Fanar in a browser on the office network:\n", info.Version, time.Unix(info.Started, 0).Format("2006-01-02 15:04"))
-	for _, n := range https.OwnNames() {
-		if ip := net.ParseIP(n); n == "localhost" || (ip != nil && (ip.IsLoopback() || ip.IsLinkLocalUnicast())) {
-			continue
-		}
-		fmt.Fprintf(&t, "  https://%s/\n", net.JoinHostPort(n, info.Port))
+	if service.InContainer() {
+		// The container's own addresses are Docker's, not ones a browser
+		// can reach.
+		fmt.Fprintf(&t, "  https://DOCKER-HOST:PORT/\nwith the Docker host's name or address, and the host port published for the container's port %s (the example compose file publishes 8443).\n\n", info.Port)
+	} else {
+		ownAddresses(&t, info.Port)
+		fmt.Fprintf(&t, "On this server: https://%s/\n\n", net.JoinHostPort("localhost", info.Port))
 	}
-	fmt.Fprintf(&t, "On this server: https://%s/\n\n", net.JoinHostPort("localhost", info.Port))
 
 	a, err := auth.Open(filepath.Join(dir, "users.json"))
 	if err != nil {
@@ -126,7 +146,7 @@ func setupInfo(dir string, wait time.Duration) (string, error) {
 			t.WriteString("There is no account yet, but no setup code either. Restart the Fanar service to make one.\n\n")
 		}
 	} else {
-		t.WriteString("An admin account exists, so there is no setup code. Sign in with it. For a lost password: fanar user reset NAME\n\n")
+		t.WriteString("An admin account exists, so there is no setup code. Sign in with it. For a lost password: " + service.Hint("user reset NAME") + "\n\n")
 	}
 	fmt.Fprintf(&t, "If the browser warns about the certificate (it does the first time, because Fanar made its own), go on only if the certificate it shows has this SHA-256 fingerprint:\n\n  %s", info.Fingerprint)
 	return t.String(), nil

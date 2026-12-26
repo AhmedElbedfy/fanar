@@ -60,3 +60,15 @@ func TestAsDataOwnerLeavesOthersAlone(t *testing.T) {
 		t.Error(err)
 	}
 }
+
+func TestHint(t *testing.T) {
+	t.Setenv("FANAR_CONTAINER", "docker")
+	if h := Hint("setup-info"); !strings.HasPrefix(h, "docker exec fanar fanar setup-info") {
+		t.Errorf("container: %q", h)
+	}
+	t.Setenv("FANAR_CONTAINER", "")
+	t.Setenv("FANAR_SERVICE", "systemd")
+	if h := Hint("setup-info"); runtime.GOOS == "linux" && h != "sudo fanar-server info" {
+		t.Errorf("systemd: %q", h)
+	}
+}
