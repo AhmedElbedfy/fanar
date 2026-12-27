@@ -6,7 +6,7 @@ Version 1.17.0. What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
 
 **Documentation:** https://ahmedelbedfy.github.io/fanar/ is the full site, with search, diagrams and light and dark themes. It is built from [`docs-src/`](docs-src/) into [`docs/`](docs/) with `go run ./tools/docsgen`, and GitHub Pages publishes it from `docs/` on `main`.
 
-![The map with the main firewall down, using made-up test data](docs/preview.png)
+![Fanar in dark mode with the sample map: a branch router is down, and the switch and POS behind it show as unreachable](docs/assets/screens/fanar-map-dark.png)
 
 ## What it does
 
@@ -23,6 +23,15 @@ Version 1.17.0. What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
 | **Inventory** | Asset details, renewals (certificates, FortiGate licenses, typed dates) and configuration backups over SSH |
 | **For a team** | Server mode on Windows Server, Linux (.deb, .rpm, tarball) or Docker: HTTPS, accounts with Admin, Operator and Viewer roles, two-step login, Active Directory sign-in, lockouts, an audit log and a status page for the helpdesk |
 | **Security** | Keys sealed with Windows DPAPI, nothing sent out unless you turn it on, SNMP and SSH only read, every release built by GitHub with a SHA-256 checksum |
+
+## Screenshots
+
+All from the sample map, with documentation addresses.
+
+| | |
+|---|---|
+| ![The map in light mode](docs/assets/screens/fanar-map-light.png) **The map**, light mode | ![The Now page](docs/assets/screens/fanar-now.png) **Now**: only what is broken |
+| ![The Devices page](docs/assets/screens/fanar-devices.png) **Devices**: state, latency and uptime | ![The server mode sign-in page](docs/assets/screens/fanar-sign-in.png) **Server mode** sign-in |
 
 ## Contents
 
