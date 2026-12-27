@@ -1,6 +1,6 @@
 # Fanar (فنار)
 
-A light network monitor for Windows. Draw your network, see at a glance what is up and what is down, and get an alert when something goes down. Run it on one PC for yourself, or on a Windows Server for your team.
+A light network monitor. Draw your network, see at a glance what is up and what is down, and get an alert when something goes down. Run it on one Windows PC for yourself, or as a server for your team on Windows Server, Linux or Docker.
 
 Version 1.17.0. What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
 
@@ -21,7 +21,7 @@ Version 1.17.0. What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
 | **Alerts** | Windows notifications, sound, Telegram, Discord and email (SMTP or Microsoft 365); quiet hours, escalation, acknowledge, alerts grouped by area |
 | **Reports and records** | Uptime for 24 hours, 7 and 30 days; a weekly PDF report; notes on outages; CSV export; Wazuh and syslog |
 | **Inventory** | Asset details, renewals (certificates, FortiGate licenses, typed dates) and configuration backups over SSH |
-| **For a team** | Server mode on Windows Server: HTTPS, accounts with Admin, Operator and Viewer roles, two-step login, Active Directory sign-in, lockouts, an audit log and a status page for the helpdesk |
+| **For a team** | Server mode on Windows Server, Linux (.deb, .rpm, tarball) or Docker: HTTPS, accounts with Admin, Operator and Viewer roles, two-step login, Active Directory sign-in, lockouts, an audit log and a status page for the helpdesk |
 | **Security** | Keys sealed with Windows DPAPI, nothing sent out unless you turn it on, SNMP and SSH only read, every release built by GitHub with a SHA-256 checksum |
 
 ## Contents
@@ -332,11 +332,11 @@ Without SNMP, or on devices that share no neighbour list, Fanar cannot see the c
 
 | You type | Fanar pings |
 |---|---|
-| `10.20.30.0/24` or `10.20.30.0` | that subnet (at most a /20) |
-| `10.20.30.7` | that one address |
+| `192.0.2.0/24` or `192.0.2.0` | that subnet (at most a /20) |
+| `192.0.2.7` | that one address |
 | `192.168.x.200-210` | .200 to .210 in every subnet from 192.168.0 to 192.168.255 (2,816 addresses) |
 | `10.1-40.0.254` | the .254 of 10.1.0 to 10.40.0 |
-| `10.20.1,5,9-12.1` | the .1 of 10.20.1, 10.20.5 and 10.20.9 to 10.20.12 |
+| `172.16.1,5,9-12.1` | the .1 of 172.16.1, 172.16.5 and 172.16.9 to 172.16.12 |
 
 `x` or `*` means any value: 0 to 255, or 1 to 254 in the last part. Before anything is sent, the window shows how many addresses the text covers, in how many subnets, and how long it may take. More than 1,024 addresses asks first, and one scan covers at most 16,384. Fanar sends at most 200 pings a second, and one scan runs at a time. In server mode only admins can scan, and each scan goes to the audit log with what was typed and how many addresses it covered.
 
@@ -362,7 +362,7 @@ Open Fanar's address in the phone's browser (server mode, on the office Wi-Fi or
 ## Colors and version
 
 - The counters at the top are grey at zero. **Down** turns red only when a device is down, with a soft red background and dark red text; **Warning** turns amber the same way. Text in red, amber and green reads at 4.5:1 or better in both themes.
-- The running version shows at the bottom of the side bar and in **Settings > About**: `v1.13.0` for a release from GitHub, or `1.13.0 dev (commit abc1234)` for a build of your own from `build.bat`. The helpdesk status page doesn't show it.
+- The running version shows at the bottom of the side bar and in **Settings > About**: `v1.17.0` for a release from GitHub, or `1.17.0 dev (commit abc1234)` for a build of your own from `build.bat`. The helpdesk status page doesn't show it.
 
 ## Alerts in Telegram and Discord
 
@@ -752,11 +752,11 @@ Set `Version` in `internal/core/version.go` (and in `res/fanar.rc` and `res/fana
 ```bash
 git checkout main
 git pull
-git tag v1.13.0
-git push origin v1.13.0
+git tag v1.17.0
+git push origin v1.17.0
 ```
 
-Or make the release on GitHub's **Releases > Draft a new release** page with a new tag `v1.13.0` on `main`.
+Or make the release on GitHub's **Releases > Draft a new release** page with a new tag `v1.17.0` on `main`.
 
 ### How fanar.exe is built
 

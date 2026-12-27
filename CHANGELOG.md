@@ -4,6 +4,9 @@ One entry per version. Newest first.
 
 ## Unreleased
 
+- **Shared links show a preview:** every docs page now has a canonical address and Open Graph and Twitter tags, so a link to the docs in LinkedIn, X or a chat app shows Fanar's title, the page's description and a 1280x640 picture of the map (made-up test data). The site also gets `sitemap.xml`, `robots.txt` and a "page not found" page with links back to the docs.
+- **README and docs say where Fanar runs:** one Windows PC, or a team server on Windows Server, Linux or Docker, instead of Windows only. The release steps and the version example show the current version.
+- **Example addresses:** the scan examples in README and the docs use documentation addresses (192.0.2.0/24) and 172.16.x for the cross-subnet pattern, instead of 10.20.x.
 - **Docs website:** the pages count visits with Athar, the author's own counter: no cookies, nothing stored in the browser. Security says what is sent. The Fanar program is unchanged and still makes no calls home.
 - **Docs:** Troubleshooting has "Forgot your username or password", with the commands for Windows, Linux and Docker, who can run them and what they show. Accounts points to the same steps.
 
@@ -79,6 +82,7 @@ A Now page for when something breaks, Search everything with Ctrl K, and hover c
 - **Search everything (Ctrl K, or Cmd K on a Mac):** type part of a device's name, its IP address, type or notes, a map's name, or what you want to do (add a device, paste a list, scan, edit the map, wall screen, dark mode, check every device, acknowledge all, uptime report, outage notes, sign out) and press Enter. Before you type it lists what is down or warning. Matching ignores case and the Arabic letter forms people type either way (أ إ آ and ا, ة and ه, ى and ي). Actions follow the role: a viewer is not offered changes, and scans are for admins in server mode. The search box's list also offers it.
 - **Hover cards:** rest the mouse on a device on the map, or on its name in Devices, to see its latency now, its 24-hour average and uptime, a graph of the last 24 hours (red where it did not answer), its last change, and Check now, Acknowledge, maintenance for an hour, its web page and Details, without opening the panel. Mouse only, and not while you edit or drag.
 - **The download carries the version in its name**, such as `fanar-v1.14.0.exe` and `fanar-v1.14.0.exe.sha256`, so copies are easy to tell apart. The one-line install and `service install` still install it as `fanar.exe`, so the Start menu shortcut, Start with Windows and the service keep working after updates. `install.ps1` takes both the new name and the old `fanar.exe` of earlier releases.
+- **Read-only Cisco login for backups:** the steps the window shows now add `access-class FANAR-SSH in` on `line vty 0 15`, keep a line for the admin network so nobody locks themselves out, and warn about `aaa new-model`. Before, the steps made the FANAR-SSH access list but never attached it, so any address that could reach the switch could try the login. If you set up a switch from the older steps, add that line. (Added to this entry on 2026-12-27; the fix shipped in 1.14.0.)
 - Nothing new talks to the server: the three use the routes the window already had (`/api/history`, `/api/check`, `/api/ack`, and map changes through `/api/config`), so roles and the audit log work as before. Search ranking has tests in `ui/pick.test.mjs`.
 
 ## 1.13.0 (2026-12-20)

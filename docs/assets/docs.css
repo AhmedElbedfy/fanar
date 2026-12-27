@@ -343,3 +343,8 @@ details>div{padding:0 18px 6px 34px}
 .bs2{stop-color:var(--up);stop-opacity:0}
 .d-arrow{fill:var(--chart)}
 .d-t.on-ink{fill:var(--paper)}
+
+/* 404.html: the page GitHub Pages shows for an address that doesn't exist. */
+.nf{max-width:560px;margin:14vh auto 0;padding:0 24px}
+.nf h1{margin:28px 0 10px}
+.nf ul{padding-left:20px}

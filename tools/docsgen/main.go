@@ -68,6 +68,11 @@ type view struct {
 	Prev    *Page
 	Next    *Page
 	Source  string
+	// URL is the page's own address on the site, for the canonical link and
+	// the preview tags that LinkedIn, X and chat apps read.
+	URL string
+	// Image is the 1280x640 picture those apps show beside a shared link.
+	Image string
 }
 
 type navGroup struct {
@@ -85,6 +90,8 @@ const (
 	outDir   = "docs"
 	repoURL  = "https://github.com/AhmedElbedfy/fanar"
 	siteURL  = "https://ahmedelbedfy.github.io/fanar/"
+	sitePath = "/fanar/" // where GitHub Pages serves the site, for 404.html
+	image    = "assets/social-preview.png"
 	maxEntry = 700 // characters of text kept per search entry
 )
 
@@ -204,7 +211,8 @@ func Build(root string) (map[string][]byte, error) {
 			return nil, err
 		}
 		v := view{Page: p, Version: core.Version, Content: template.HTML(bodies[p.Slug]), TOC: heads[p.Slug],
-			Source: repoURL + "/blob/main/" + srcDir + "/pages/" + p.Slug + ".html"}
+			Source: repoURL + "/blob/main/" + srcDir + "/pages/" + p.Slug + ".html",
+			URL:    pageURL(p.Slug), Image: siteURL + image}
 		if p.Slug == "changelog" {
 			v.Source = repoURL + "/blob/main/CHANGELOG.md"
 		}
@@ -236,6 +244,9 @@ func Build(root string) (map[string][]byte, error) {
 	out["assets/search-index.js"] = []byte("// Made by tools/docsgen. Do not edit.\nwindow.FANAR_DOCS_INDEX = " + string(js) + ";\n")
 	out[".nojekyll"] = []byte{}
 	out["llms.txt"] = llmsTxt(groups)
+	out["sitemap.xml"] = sitemap(pages)
+	out["robots.txt"] = []byte("User-agent: *\nAllow: /\n\nSitemap: " + siteURL + "sitemap.xml\n")
+	out["404.html"] = notFound()
 
 	if err := copyDir(filepath.Join(src, "assets"), "assets", out); err != nil {
 		return nil, err
@@ -250,7 +261,68 @@ func Build(root string) (map[string][]byte, error) {
 		return nil, err
 	}
 	out["assets/app-icon.svg"] = icon
+	if out[image] == nil {
+		return nil, fmt.Errorf("docs-src/%s is missing: it is the picture shown beside shared links", image)
+	}
 	return out, nil
+}
+
+// pageURL is a page's address on the site. The overview is the site's root,
+// so search engines and shared links use one address for it.
+func pageURL(slug string) string {
+	if slug == "index" {
+		return siteURL
+	}
+	return siteURL + slug + ".html"
+}
+
+// sitemap lists every page for search engines, in side-bar order. It has no
+// dates, so the file only changes when pages are added or removed.
+func sitemap(pages []Page) []byte {
+	var b strings.Builder
+	b.WriteString(`<?xml version="1.0" encoding="UTF-8"?>` + "\n")
+	b.WriteString(`<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">` + "\n")
+	for _, p := range pages {
+		b.WriteString("  <url><loc>" + html.EscapeString(pageURL(p.Slug)) + "</loc></url>\n")
+	}
+	b.WriteString("</urlset>\n")
+	return []byte(b.String())
+}
+
+// notFound is the page GitHub Pages shows for an address that doesn't exist.
+// It can be served at any depth, so it uses addresses from the site's root
+// instead of relative ones, and it loads no script: it only points back to
+// the docs. Search engines are told not to index it.
+func notFound() []byte {
+	a := sitePath + "assets/"
+	return []byte(`<!doctype html>
+<html lang="en" data-theme="day">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self'; style-src 'self'; script-src 'none'; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="strict-origin">
+<meta name="robots" content="noindex">
+<title>Page not found · Fanar docs</title>
+<meta name="color-scheme" content="light dark">
+<link rel="icon" type="image/svg+xml" href="` + a + `icon.svg">
+<link rel="stylesheet" href="` + a + `docs.css">
+</head>
+<body class="p-404">
+<main class="nf" id="text">
+  <a class="brand" href="` + sitePath + `"><img src="` + a + `app-icon.svg" alt="" width="30" height="30"><b>Fanar</b><span class="tag">Docs</span></a>
+  <h1>This page isn't here</h1>
+  <p>The address may be mistyped, or the page has moved. These are the usual places to go next:</p>
+  <ul>
+    <li><a href="` + sitePath + `">Overview</a></li>
+    <li><a href="` + sitePath + `install.html">Install and update</a></li>
+    <li><a href="` + sitePath + `troubleshooting.html">Troubleshooting</a></li>
+    <li><a href="` + repoURL + `">Fanar on GitHub</a></li>
+  </ul>
+</main>
+</body>
+</html>
+`)
 }
 
 // llmsTxt is a short Markdown map of the docs for AI tools, made from

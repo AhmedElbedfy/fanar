@@ -7,6 +7,17 @@
 <meta name="referrer" content="strict-origin">
 <title>{{if eq .Page.Slug "index"}}Fanar documentation{{else}}{{.Page.Title}} · Fanar docs{{end}}</title>
 <meta name="description" content="{{.Page.Desc}}">
+<link rel="canonical" href="{{.URL}}">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Fanar">
+<meta property="og:title" content="{{if eq .Page.Slug "index"}}Fanar: a light network monitor with a map you draw{{else}}{{.Page.Title}} · Fanar docs{{end}}">
+<meta property="og:description" content="{{.Page.Desc}}">
+<meta property="og:url" content="{{.URL}}">
+<meta property="og:image" content="{{.Image}}">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="Fanar's map with a firewall down and the branches behind it unreachable, using made-up test data">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#fbfdfd" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0c1c2a" media="(prefers-color-scheme: dark)">

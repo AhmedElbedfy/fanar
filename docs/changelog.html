@@ -7,6 +7,17 @@
 <meta name="referrer" content="strict-origin">
 <title>Changelog · Fanar docs</title>
 <meta name="description" content="What changed in each version of Fanar.">
+<link rel="canonical" href="https://ahmedelbedfy.github.io/fanar/changelog.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Fanar">
+<meta property="og:title" content="Changelog · Fanar docs">
+<meta property="og:description" content="What changed in each version of Fanar.">
+<meta property="og:url" content="https://ahmedelbedfy.github.io/fanar/changelog.html">
+<meta property="og:image" content="https://ahmedelbedfy.github.io/fanar/assets/social-preview.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="Fanar's map with a firewall down and the branches behind it unreachable, using made-up test data">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#fbfdfd" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0c1c2a" media="(prefers-color-scheme: dark)">
@@ -96,6 +107,9 @@
       <p class="lede">Newest first. This page is made from <a href="https://github.com/AhmedElbedfy/fanar/blob/main/CHANGELOG.md"><code>CHANGELOG.md</code></a> in the repository.</p>
 <h2 id="unreleased">Unreleased</h2>
 <ul class="changes">
+<li><strong>Shared links show a preview:</strong> every docs page now has a canonical address and Open Graph and Twitter tags, so a link to the docs in LinkedIn, X or a chat app shows Fanar&#39;s title, the page&#39;s description and a 1280x640 picture of the map (made-up test data). The site also gets <code>sitemap.xml</code>, <code>robots.txt</code> and a &#34;page not found&#34; page with links back to the docs.</li>
+<li><strong>README and docs say where Fanar runs:</strong> one Windows PC, or a team server on Windows Server, Linux or Docker, instead of Windows only. The release steps and the version example show the current version.</li>
+<li><strong>Example addresses:</strong> the scan examples in README and the docs use documentation addresses (192.0.2.0/24) and 172.16.x for the cross-subnet pattern, instead of 10.20.x.</li>
 <li><strong>Docs website:</strong> the pages count visits with Athar, the author&#39;s own counter: no cookies, nothing stored in the browser. Security says what is sent. The Fanar program is unchanged and still makes no calls home.</li>
 <li><strong>Docs:</strong> Troubleshooting has &#34;Forgot your username or password&#34;, with the commands for Windows, Linux and Docker, who can run them and what they show. Accounts points to the same steps.</li>
 </ul>
@@ -165,6 +179,7 @@
 <li><strong>Search everything (Ctrl K, or Cmd K on a Mac):</strong> type part of a device&#39;s name, its IP address, type or notes, a map&#39;s name, or what you want to do (add a device, paste a list, scan, edit the map, wall screen, dark mode, check every device, acknowledge all, uptime report, outage notes, sign out) and press Enter. Before you type it lists what is down or warning. Matching ignores case and the Arabic letter forms people type either way (أ إ آ and ا, ة and ه, ى and ي). Actions follow the role: a viewer is not offered changes, and scans are for admins in server mode. The search box&#39;s list also offers it.</li>
 <li><strong>Hover cards:</strong> rest the mouse on a device on the map, or on its name in Devices, to see its latency now, its 24-hour average and uptime, a graph of the last 24 hours (red where it did not answer), its last change, and Check now, Acknowledge, maintenance for an hour, its web page and Details, without opening the panel. Mouse only, and not while you edit or drag.</li>
 <li><strong>The download carries the version in its name</strong>, such as <code>fanar-v1.14.0.exe</code> and <code>fanar-v1.14.0.exe.sha256</code>, so copies are easy to tell apart. The one-line install and <code>service install</code> still install it as <code>fanar.exe</code>, so the Start menu shortcut, Start with Windows and the service keep working after updates. <code>install.ps1</code> takes both the new name and the old <code>fanar.exe</code> of earlier releases.</li>
+<li><strong>Read-only Cisco login for backups:</strong> the steps the window shows now add <code>access-class FANAR-SSH in</code> on <code>line vty 0 15</code>, keep a line for the admin network so nobody locks themselves out, and warn about <code>aaa new-model</code>. Before, the steps made the FANAR-SSH access list but never attached it, so any address that could reach the switch could try the login. If you set up a switch from the older steps, add that line. (Added to this entry on 2026-12-27; the fix shipped in 1.14.0.)</li>
 <li>Nothing new talks to the server: the three use the routes the window already had (<code>/api/history</code>, <code>/api/check</code>, <code>/api/ack</code>, and map changes through <code>/api/config</code>), so roles and the audit log work as before. Search ranking has tests in <code>ui/pick.test.mjs</code>.</li>
 </ul>
 <h2 id="v1-13-0" class="ver">1.13.0 <span class="date">2026-12-20</span></h2>
