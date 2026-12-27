@@ -1,12 +1,12 @@
 # Fanar
 
-> Fanar is a light network monitor for Windows: draw your network, see at a glance what is up and what is down, and get an alert when something goes down.
+> Fanar is a light network monitor: draw your network, see at a glance what is up and what is down, and get an alert when something goes down, on one Windows PC or as a team server on Windows Server, Linux or Docker.
 
 This is the documentation for Fanar 1.17.0. Fanar runs in PC mode (one person, this PC only) or server mode (a team, over HTTPS on the office network, with accounts). Source code: https://github.com/AhmedElbedfy/fanar
 
 ## Get started
 
-- [Overview](https://ahmedelbedfy.github.io/fanar/index.html): Fanar is a light network monitor for Windows: draw your network, see at a glance what is up and what is down, and get an alert when something goes down.
+- [Overview](https://ahmedelbedfy.github.io/fanar/index.html): Fanar is a light network monitor: draw your network, see at a glance what is up and what is down, and get an alert when something goes down, on one Windows PC or as a team server on Windows Server, Linux or Docker.
 - [Install and update](https://ahmedelbedfy.github.io/fanar/install.html): Put Fanar on a Windows PC with one line, check the download, start it with Windows, and update it later.
 - [First run and the window](https://ahmedelbedfy.github.io/fanar/first-run.html): What you see when Fanar opens, what each color and shape means, the keys, and a sample map to try.
 

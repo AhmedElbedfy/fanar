@@ -169,3 +169,43 @@ func TestLlmsTxt(t *testing.T) {
 		}
 	}
 }
+
+// Every page tells search engines and link previews its own address and
+// picture, and the site has a sitemap, robots.txt and a 404 page that works
+// at any depth.
+func TestSharing(t *testing.T) {
+	files, err := Build(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, want := range map[string]string{
+		"index.html":   `<link rel="canonical" href="https://ahmedelbedfy.github.io/fanar/">`,
+		"install.html": `<link rel="canonical" href="https://ahmedelbedfy.github.io/fanar/install.html">`,
+	} {
+		s := string(files[name])
+		for _, w := range []string{want, `property="og:image" content="https://ahmedelbedfy.github.io/fanar/assets/social-preview.png"`, `name="twitter:card" content="summary_large_image"`, `property="og:description"`} {
+			if !strings.Contains(s, w) {
+				t.Errorf("%s has no %s", name, w)
+			}
+		}
+	}
+	if len(files["assets/social-preview.png"]) == 0 {
+		t.Error("the preview picture was not copied")
+	}
+	sm := string(files["sitemap.xml"])
+	if !strings.Contains(sm, "<loc>https://ahmedelbedfy.github.io/fanar/</loc>") || !strings.Contains(sm, "<loc>https://ahmedelbedfy.github.io/fanar/docker.html</loc>") || strings.Contains(sm, "index.html") {
+		t.Errorf("sitemap.xml is wrong:\n%s", sm)
+	}
+	if !strings.Contains(string(files["robots.txt"]), "Sitemap: https://ahmedelbedfy.github.io/fanar/sitemap.xml") {
+		t.Error("robots.txt doesn't name the sitemap")
+	}
+	nf := string(files["404.html"])
+	for _, w := range []string{`href="/fanar/assets/docs.css"`, `name="robots" content="noindex"`, `script-src 'none'`} {
+		if !strings.Contains(nf, w) {
+			t.Errorf("404.html has no %s", w)
+		}
+	}
+	if strings.Contains(nf, `href="assets/`) || strings.Contains(nf, "<script") {
+		t.Error("404.html uses a relative address or a script")
+	}
+}

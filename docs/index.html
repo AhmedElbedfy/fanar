@@ -6,7 +6,18 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self' https://athar.elbedfy.workers.dev; font-src 'self'; connect-src 'self' https://athar.elbedfy.workers.dev; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin">
 <title>Fanar documentation</title>
-<meta name="description" content="Fanar is a light network monitor for Windows: draw your network, see at a glance what is up and what is down, and get an alert when something goes down.">
+<meta name="description" content="Fanar is a light network monitor: draw your network, see at a glance what is up and what is down, and get an alert when something goes down, on one Windows PC or as a team server on Windows Server, Linux or Docker.">
+<link rel="canonical" href="https://ahmedelbedfy.github.io/fanar/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Fanar">
+<meta property="og:title" content="Fanar: a light network monitor with a map you draw">
+<meta property="og:description" content="Fanar is a light network monitor: draw your network, see at a glance what is up and what is down, and get an alert when something goes down, on one Windows PC or as a team server on Windows Server, Linux or Docker.">
+<meta property="og:url" content="https://ahmedelbedfy.github.io/fanar/">
+<meta property="og:image" content="https://ahmedelbedfy.github.io/fanar/assets/social-preview.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="Fanar's map with a firewall down and the branches behind it unreachable, using made-up test data">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#fbfdfd" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0c1c2a" media="(prefers-color-scheme: dark)">
@@ -91,13 +102,13 @@
       <div class="hero">
   <div>
     <h1>Fanar <span class="ar" lang="ar">فنار</span></h1>
-    <p class="lede">A light network monitor for Windows. Draw your network, see at a glance what is up and what is down, and get an alert when something goes down. Run it on one PC for yourself, or on a Windows or Linux server for your team.</p>
+    <p class="lede">A light network monitor. Draw your network, see at a glance what is up and what is down, and get an alert when something goes down. Run it on one Windows PC for yourself, or as a server for your team on Windows Server, Linux or Docker.</p>
     <div class="acts">
       <a class="btn main" href="install.html"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m-5-5 5 5 5-5M4 20h16"/></svg>Install Fanar</a>
       <a class="btn" href="first-run.html"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></svg>Take the tour</a>
       <a class="btn" href="server.html"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="7" rx="1.5"/><rect x="3" y="13" width="18" height="7" rx="1.5"/><path d="M7 7.5h.01M7 16.5h.01"/></svg>Server mode</a>
     </div>
-    <p class="note-line">Version 1.17.0 · Windows 10, 11 and Windows Server, and Linux servers · one program, no database, no cloud</p>
+    <p class="note-line">Version 1.17.0 · Windows 10, 11 and Windows Server, Linux servers and Docker · one program, no database, no cloud</p>
   </div>
   <svg class="beacon" viewBox="0 0 260 250" role="img" aria-label="A lighthouse, Fanar's sign">
     <defs><radialGradient id="beamGrad" cx="130" cy="74" r="135" gradientUnits="userSpaceOnUse"><stop offset="0" class="bs1"/><stop offset="1" class="bs2"/></radialGradient></defs>
@@ -133,7 +144,7 @@
   <a class="card warn" href="first-run.html#now"><span class="ci"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg></span><b>When it breaks</b><span>A Now page with only what is down, the longest first; Ctrl K to jump anywhere; hover cards with the last 24 hours.</span></a>
   <a class="card land" href="alerts.html#report"><span class="ci"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V4M4 20h16"/><path d="m7 15 4-5 3 3 5-6"/></svg></span><b>Reports and records</b><span>Uptime for 24 hours, 7 and 30 days, a weekly PDF, outage notes, CSV export, Wazuh and syslog.</span></a>
   <a class="card land" href="backup.html#config"><span class="ci"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9M10 13h4"/></svg></span><b>Inventory</b><span>Asset details, renewals of certificates and licenses, and nightly configuration backups over SSH.</span></a>
-  <a class="card draw" href="server.html"><span class="ci"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M21 20c0-2.6-1.6-4.8-4-5.6"/></svg></span><b>For a team</b><span>HTTPS on Windows Server, roles, two-step login, Active Directory, an audit log and a helpdesk page.</span></a>
+  <a class="card draw" href="server.html"><span class="ci"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M21 20c0-2.6-1.6-4.8-4-5.6"/></svg></span><b>For a team</b><span>HTTPS on Windows Server, Linux or Docker, roles, two-step login, Active Directory, an audit log and a helpdesk page.</span></a>
   <a class="card draw" href="security.html"><span class="ci"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/></svg></span><b>Security</b><span>Keys sealed with Windows DPAPI, SNMP and SSH only read, every release checked with SHA-256.</span></a>
 </div>
 

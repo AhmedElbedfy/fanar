@@ -1,6 +1,6 @@
 [
   {"name": "Get started", "pages": [
-    {"slug": "index", "title": "Overview", "desc": "Fanar is a light network monitor for Windows: draw your network, see at a glance what is up and what is down, and get an alert when something goes down."},
+    {"slug": "index", "title": "Overview", "desc": "Fanar is a light network monitor: draw your network, see at a glance what is up and what is down, and get an alert when something goes down, on one Windows PC or as a team server on Windows Server, Linux or Docker."},
     {"slug": "install", "title": "Install and update", "desc": "Put Fanar on a Windows PC with one line, check the download, start it with Windows, and update it later."},
     {"slug": "first-run", "title": "First run and the window", "desc": "What you see when Fanar opens, what each color and shape means, the keys, and a sample map to try."}
   ]},
