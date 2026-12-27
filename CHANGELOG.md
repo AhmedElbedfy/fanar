@@ -4,6 +4,7 @@ One entry per version. Newest first.
 
 ## Unreleased
 
+- **Screenshots:** README and the docs show the current window from the sample map: the map in dark and light mode, Now, Devices and the server sign-in page. The link preview picture is made from the dark map.
 - **Shared links show a preview:** every docs page now has a canonical address and Open Graph and Twitter tags, so a link to the docs in LinkedIn, X or a chat app shows Fanar's title, the page's description and a 1280x640 picture of the map (made-up test data). The site also gets `sitemap.xml`, `robots.txt` and a "page not found" page with links back to the docs.
 - **README and docs say where Fanar runs:** one Windows PC, or a team server on Windows Server, Linux or Docker, instead of Windows only. The release steps and the version example show the current version.
 - **Example addresses:** the scan examples in README and the docs use documentation addresses (192.0.2.0/24) and 172.16.x for the cross-subnet pattern, instead of 10.20.x.

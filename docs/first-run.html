@@ -107,8 +107,8 @@
       <p class="lede">Fanar draws your network like a nautical chart: pale water, buff land for the areas you draw, and lights that mean something. Red is used for one thing only: a device that is down.</p>
 
 <figure>
-  <img src="preview.png" width="1440" height="860" alt="Fanar's window in dark mode: the counters at the top, a map of a head office and many branches, and on the right a list of what needs attention and what changed.">
-  <figcaption>The window in dark mode: the counters at the top, the map, and on the right what needs attention and what changed. Made-up test data.</figcaption>
+  <img src="assets/screens/fanar-map-dark.png" width="1899" height="902" alt="Fanar's window in dark mode with the sample map: This PC links to Cloudflare DNS and Google DNS, which are up, and to a sample branch whose router is down in red, with the branch switch and POS behind it shown as unreachable. The side bar lists Map, Now, Devices, ISP links, Alerts and Settings, and the panel on the right lists what needs attention and what changed.">
+  <figcaption>The window in dark mode with the sample map: the router is down, so the switch and POS behind it show as unreachable instead of down.</figcaption>
 </figure>
 
 <h2 id="window">The window</h2>
@@ -152,6 +152,11 @@
   <dt>Settings</dt><dd>How often to check, how many missed checks make a device down, how long to wait and what counts as slow. Each value says what it does. <span class="ui">Appearance</span> has <span class="ui">Auto</span> (follows Windows), <span class="ui">Light</span> and <span class="ui">Dark</span>.</dd>
 </dl>
 
+<figure>
+  <img src="assets/screens/fanar-devices.png" width="1900" height="910" loading="lazy" alt="The Devices page with six devices: the branch router down, the branch POS and switch unreachable, and Cloudflare DNS, Google DNS and This PC up, each with its address, type, latency, 24-hour average, missed checks and uptime for 24 hours, 7 days and 30 days.">
+  <figcaption>Devices: every device with its state, address, latency and uptime. Sample map, documentation addresses.</figcaption>
+</figure>
+
 <h2 id="now">When something breaks: Now</h2>
 <p>Open <span class="ui">Now</span>, second in the side bar. It lists only what is down, warning or going down and up, the one down longest first, so the oldest problem is always on top. The side bar shows how many there are on <span class="ui">Now</span>.</p>
 <ul>
@@ -160,6 +165,10 @@
   <li>At the top: tiles for down, warning, unreachable, going down and up, and in maintenance (click one to list those devices), with <span class="ui">Acknowledge all</span> and <span class="ui">Check all now</span>.</li>
   <li>Below: what is in maintenance now, each with <span class="ui">End</span>.</li>
 </ul>
+<figure>
+  <img src="assets/screens/fanar-now.png" width="1902" height="900" loading="lazy" alt="The Now page: tiles for 1 down, 0 warnings, 2 unreachable, 0 going down and up and 0 in maintenance, then the branch router, down for 32 seconds, with why it is down and the buttons Acknowledge, Add a note, Check now, Show on map and Maintenance.">
+  <figcaption>Now: only what is broken, with why and what to do next.</figcaption>
+</figure>
 <p>In server mode a viewer sees the page and <span class="ui">Check now</span>; operators and admins also acknowledge and start or end maintenance. The page updates by itself, and waits while a maintenance list on it is open.</p>
 
 <h2 id="find">Search everything: Ctrl K</h2>

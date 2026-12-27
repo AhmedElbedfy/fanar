@@ -13,8 +13,9 @@ The documentation site, written by hand. `go run ./tools/docsgen` builds it into
 | `assets/docs.css` | The look. Colors and fonts are copied from `ui/style.css`; keep them in step |
 | `assets/docs.js` | Theme, phone menu, search, copy buttons, tabs, heading links, "On this page" |
 | `assets/theme.js` | Sets light or dark before the page is drawn |
+| `assets/screens/` | Screenshots of the window from the sample map (documentation addresses only), used by the pages and README. Trim the edges and strip metadata before adding one |
 | `assets/icon.svg` | The docs' own favicon, different from the app's so the tabs differ |
-| `assets/social-preview.png` | The 1280x640 picture LinkedIn, X and chat apps show beside a shared docs link (Open Graph and Twitter tags in `layout.html`). It is the map from `docs/preview.png`, made-up test data only. docsgen fails without it |
+| `assets/social-preview.png` | The 1280x640 picture LinkedIn, X and chat apps show beside a shared docs link (Open Graph and Twitter tags in `layout.html`). It is made from `assets/screens/fanar-map-dark.png`, the sample map only. docsgen fails without it |
 
 docsgen also copies `ui/fonts` and `ui/icon.svg` into `docs/assets`, writes the search index, `llms.txt` (a Markdown map of the pages for AI tools, made from `nav.json`), `sitemap.xml` (every page, no dates), `robots.txt` and `404.html` (GitHub Pages shows it for any missing address, so it uses addresses from `/fanar/`, not relative ones, and loads no script), and puts the version from `internal/core` where a page says `@VERSION@`.
 
